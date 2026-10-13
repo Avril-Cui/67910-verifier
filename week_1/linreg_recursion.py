@@ -79,30 +79,34 @@ def simulate(
 
     err = np.empty((n_gens, S))
     sigma2 = np.empty((n_gens, S))
-
     noise_scale = np.full(S, float(sigma))
-    w_hat = w_star  # generation 1 labels come from the true parameter
-    XtY_sum = np.zeros((S, d))
-    YtY_sum = np.zeros(S)
+    w_hat = w_star.copy()
+    rss_total = np.zeros(S)
 
     for n in range(1, n_gens + 1):
         E = rng.standard_normal((S, T))
-        Y = Xw(w_hat) + noise_scale[:, None] * E
+
+        # OLS coefficient and residual for the standard-normal noise.
+        u = _batched_solve(XtX, Xt(E))
+        noise_resid = E - Xw(u)
+
+        # The new batch's OLS coefficient is the old w_hat + delta.
+        delta = noise_scale[:, None] * u
+        rss_batch = noise_scale**2 * np.einsum(
+            "st,st->s", noise_resid, noise_resid
+        )
 
         if mode == REPLACE:
-            XtY = Xt(Y)
-            w_hat = _batched_solve(XtX, XtY)
-            resid = Y - Xw(w_hat)
-            rss = np.einsum("st,st->s", resid, resid)
+            w_hat = w_hat + delta
+            rss = rss_batch
             dof = T - d
-        else: # accumulate
-            # training set is all n batches stacked: X_n^T X_n = n X^T X,
-            # X_n^T Y_n = sum_i X^T Y_i, Y_n^T Y_n = sum_i Y_i^T Y_i.
-            XtY_sum += Xt(Y)
-            YtY_sum += np.einsum("st,st->s", Y, Y)
-            w_hat = _batched_solve(n * XtX, XtY_sum)
-            # RSS = Y^T Y - w_hat^T X^T Y at the OLS solution.
-            rss = YtY_sum - np.einsum("sd,sd->s", w_hat, XtY_sum)
+        else:
+            # exact pooled-RSS update for repeated design matrix X
+            between = np.einsum("sd,sde,se->s", delta, XtX, delta)
+            rss_total += rss_batch + ((n - 1) / n) * between
+
+            w_hat = w_hat + delta / n
+            rss = rss_total
             dof = n * T - d
 
         s2 = rss / dof
