@@ -1,6 +1,6 @@
 # Week 1: Linear-regression recursion (Gerstgrasser setup)
 
-Simulations for [`gerstgrasser_setup.md`](gerstgrasser_setup.md).
+Simulations for [`linear_model_set_up.md`](linear_model_set_up.md).
 
 | File | Contents |
 |---|---|
