@@ -18,20 +18,28 @@ $$
 A(Xw + E) = w + AE, \qquad AE \sim \mathcal N\big(0,\ \sigma^2 (X^\top X)^{-1}\big).
 $$
 
-**Synthetic labels (generation $n \ge 2$)** Sections 2 and 3 label the **same inputs** $X$, plus fresh noise at the true level. Section 4 re-estimates the noise.
+**Training mixture.** Following Eq. 1 of the plan, generation $n$ trains on a weighted mixture of the newest synthetic batch, the previous training set, and fresh real data:
 $$
-\widehat Y_n = X \hat w_{n-1} + E_n, \qquad E_n \sim \mathcal N(0, \sigma^2 I_T)\ \text{independent of everything before.}
+P_n = \alpha_n\,\widehat Y_n + \beta_n\,P_{n-1} + \gamma_n\,Y^{\text{real}}_n, \qquad \alpha_n+\beta_n+\gamma_n = 1,
 $$
-
+fitted by weighted OLS. The weights act as loss weights on each batch.
+ 
+| Regime | $\alpha_n$ | $\beta_n$ | $\gamma_n$ |
+|---|---|---|---|
+| Replacement (Section 2) | $1$ | $0$ | $0$ |
+| Accumulation (Section 3) | $\frac1n$ | $\frac{n-1}{n}$ | $0$ |
+| Replenishment (Section 4) | $\alpha$ | $\beta$ | $\gamma > 0$ |
+ 
 **Test error.** For a fresh test point $y = x^\top w^\star + \varepsilon$, with $x \sim \mathcal N(0, I_d)$:
 $$
 \mathcal E_{\text{test}}(\hat w) = \mathbb E\big[(x^\top \hat w - y)^2\big] - \sigma^2 = \mathbb E\,\lVert \hat w - w^\star \rVert_2^2 .
 $$
-
+ 
 **Key fact (inverse Wishart).** If the rows of $X$ are i.i.d. $\mathcal N(0, I_d)$, then
 $$
 \mathbb E\big[(X^\top X)^{-1}\big] = \frac{1}{T - d - 1}\, I_d .
 $$
+ 
 
 ---
 
@@ -102,7 +110,43 @@ $$
 
 The noise injected at generation $i$ is diluted by the $i$ batches already in the pool, so its weight is $1/i$ and its variance contribution is $1/i^2$. The series converges, so the error stays **bounded** at no more than $\pi^2/6 \approx 1.64$ times the error of the real-data-only fit.
 
+
 ---
+## 4. Replenishment
+Replenishment keeps all three weights positive and constant: $\alpha, \beta, \gamma > 0$.
+ 
+**Key identity: the fit of a mixture is the mixture of the fits.** Every batch uses the same $X$, so weighted OLS on $P_n$ equals the same weighted average of the separate fits. The fit of $P_{n-1}$ is $\hat w_{n-1}$ by definition, so
+$$
+\hat w_n = \alpha_n A\widehat Y_n + \beta_n \hat w_{n-1} + \gamma_n A Y^{\text{real}}_n .
+$$
+ 
+**General recursion (any weights).** Substitute $A\widehat Y_n = \hat w_{n-1} + AE_n$ and $AY^{\text{real}}_n = w^\star + AE'_n$, and write $e_n = \hat w_n - w^\star$:
+$$
+e_n = (1-\gamma_n)\,e_{n-1} + \alpha_n AE_n + \gamma_n AE'_n .
+$$
+The new noise is independent of $e_{n-1}$. Write $v_n = \mathbb E\lVert e_n\rVert^2 / c$, where $c = \frac{\sigma^2 d}{T-d-1}$ is the error of the real-data fit. Then
+$$
+\boxed{v_n = (1-\gamma_n)^2\, v_{n-1} + \alpha_n^2 + \gamma_n^2}, \qquad v_1 = 1 .
+$$
+This single recursion covers all three regimes, since
+- **Replacement** $(1,0,0)$: $v_n = v_{n-1} + 1 = n$, matching Section 2.
+- **Accumulation** $(\tfrac1n, \tfrac{n-1}{n}, 0)$: $v_n = v_{n-1} + \tfrac{1}{n^2}$, matching Section 3.
+
+**Constant weights.** With $q = (1-\gamma)^2$,
+$$
+v_n = q^{\,n-1} + (\alpha^2+\gamma^2)\,\frac{1-q^{\,n-1}}{1-q}
+\;\longrightarrow\;
+v_\infty = \frac{\alpha^2+\gamma^2}{\gamma(2-\gamma)} .
+$$
+ 
+**What this shows.**
+- **Any $\gamma > 0$ bounds the error.** Old errors shrink by $(1-\gamma)$ each generation.
+- **Retention helps.** For fixed $\gamma$, moving weight from $\alpha$ to $\beta$ lowers $v_\infty$, because retained data average away synthetic noise.
+- **Beating the real-data fit.** $v_\infty < 1$ exactly when $\alpha^2 < 2\gamma(1-\gamma)$. For example, $(\alpha,\beta,\gamma) = (0.4, 0.4, 0.2)$ gives $v_\infty = 0.56$, while $(0.5, 0.4, 0.1)$ gives $1.37$.
+- **The gain comes from real data, not synthetic data.** After $n$ generations, the run has used $n$ real batches. **Real-only pooling** (OLS on all real batches, ignoring synthetic data) gets $v_n = 1/n$, which beats every replenishment setting. This is the fair baseline for any claimed improvement.
+- **If $P_0$ is reused instead of fresh.** If the $\gamma$ term re-adds the original $Y_1$, the recursion becomes $e_n = (1-\gamma)e_{n-1} + \alpha AE_n + \gamma e_1$. The coefficient on $e_1$ stays $1$, so $v_\infty = 1 + \frac{\alpha^2}{\gamma(2-\gamma)} \ge 1$: the model can never beat the real-data fit. We use fresh real data, which is what "replenishment" means.
+---
+ 
 
 ## 4. Re-estimated Noise (Shumailov's Mechanism)
 
