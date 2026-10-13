@@ -148,7 +148,7 @@ $$
 ---
  
 
-## 4. Re-estimated Noise (Shumailov's Mechanism)
+## 5. Re-estimated Noise (Shumailov's Mechanism)
 
 **Why add a second variant.** In Sections 2–3 the synthetic noise is re-added at the **true** $\sigma$, so the only possible failure is **drift** in $\hat w_n$. Shumailov et al. re-estimate the spread as well as the centre, which adds a second failure, **variance collapse** (loss of tails and diversity). We get the same mechanism by re-estimating $\sigma$ from residuals and using that estimate to generate the next labels.
 
@@ -159,7 +159,13 @@ $$
 $$
 where $\text{RSS}_n$ is the residual sum of squares of the generation-$n$ fit on its own training set. That set is $T$ labels under replacement and $nT$ under accumulation.
 
-### 4.1 Replacement: derivation
+**Under replenishment.** We use
+$$
+\hat\sigma_n^2 = \frac{\sum_b \omega_b\,\lVert Y_b - X\hat w_n\rVert^2}{T - d\sum_b\omega_b^2},
+$$
+where $\omega_b$ is the weight of stored batch $b$ (the weights sum to 1). This reduces to the replacement and accumulation estimates and is unbiased when all batches share a mean. Because synthetic batches are centred on $X\hat w_{n-1}$ and real batches on $Xw^\star$, the gap between them is counted as residual, so $\hat\sigma_n^2$ slightly overestimates $\sigma^2$ under replenishment.
+
+### 5.1 Replacement: derivation
 
 Let $H = XA$ be the hat matrix. Since $(I-H)X = 0$, the residual of the generation-$n$ fit is pure noise:
 $$
@@ -181,7 +187,41 @@ This matches Shumailov's Gaussian result: the expected distance from the truth d
 
 ---
 
-## 5. Summary
+## 6. Baselines
+
+Two kinds of baseline answer different questions. **Recursion baselines** say which method is best *inside* the loop. **Reference levels** say whether running the loop helps *at all*. Claiming that a method *improves* the learner, rather than merely slowing its degradation, needs both.
+
+Errors are shown divided by $c = \frac{\sigma^2 d}{T-d-1}$.
+
+### 6.1 Reference levels (no recursion)
+
+| Baseline | Error $/c$ | Purpose |
+|---|---|---|
+| **Real-only fit** ($\hat w_1$, never retrain) | $1$ | Separates *stabilizing* from *improving*: a method must beat this to claim improvement |
+| **Real-only pooling** (OLS on all real batches used so far) | $1/n$ | For replenishment: what the same real data achieve without any synthetic data |
+| **Real + reference set** (OLS on real data plus the reference set $R$) | $\frac{T-d-1}{T+\lvert R\rvert-d-1}$ | For methods that use $R$ (KL selection, KL regularization): separates the method's gain from simply having more real data |
+
+### 6.2 Recursion baselines (same regime and weights as the method)
+
+| Baseline | Definition | Purpose |
+|---|---|---|
+| **No verification** | The current recursion (Sections 2–4) | Main comparison: does verification help at all? |
+| **Random discard** | Discard synthetic labels at random, at the **same acceptance rate** as the method being compared | Separates "better labels" from "fewer labels", since the verified training set shrinks (Option A) |
+| **Oracle verifier** | Accept iff $\lvert \tilde y - x^\top w^\star\rvert \le \tau$, using the true $w^\star$; tune $\tau$ to the same acceptance rate | Upper bound on what any verifier could achieve |
+| **Single imperfect verifier** | Yi et al.: accept iff $\lvert \tilde y - x^\top\theta_c\rvert \le r\lVert x\rVert + \sigma_c$, with bias $\Delta = \lVert\theta_c - w^\star\rVert$ and selectivity $r$ | What complementary verifiers must beat (the best single verifier among those voting) |
+
+**Built-in checks for KL-regularized training.**
+- $\lambda = 0$ should reproduce the no-verification baseline.
+- $\lambda \to \infty$ should reproduce the real-only fit.
+
+### 6.3 Implementation order
+
+1. **Now:** no verification, random discard, oracle verifier, real-only fit, real-only pooling.
+2. **With the methods:** real + reference set (with KL selection and KL regularization) and the single imperfect verifier (with complementary verifiers).
+
+---
+
+## 7. Summary
 
 Test error is shown divided by $c = \frac{\sigma^2 d}{T-d-1}$.
 
@@ -198,7 +238,7 @@ Test error is shown divided by $c = \frac{\sigma^2 d}{T-d-1}$.
 
 ---
 
-## 6. Simulation Protocol
+## 8. Simulation Protocol
 
 1. **Parameters.**
    - **Variant A:** for example $d = 10$, $T = 50$, $\sigma = 1$, $N = 10$.
