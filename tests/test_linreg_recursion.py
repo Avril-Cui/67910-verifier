@@ -1,10 +1,10 @@
-"""Sanity checks for linreg_recursion.py. Run with `python test_linreg_recursion.py` or pytest."""
+"""Sanity checks for linreg_recursion.py. Run with `python -m tests.test_linreg_recursion` or pytest."""
 
 import math
 
 import numpy as np
 
-from linreg_recursion import (
+from linear.linreg_recursion import (
     ACCUMULATE,
     NO_VERIFIER,
     ORACLE,

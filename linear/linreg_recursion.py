@@ -1,6 +1,6 @@
 """
 Linear-regression recursion: replacement vs. accumulation vs. replenishment.
-Implements the setup in ``linear_model_set_up.md``:
+Implements the setup in ``docs/linear_model_set_up.md``:
 
 * Variant A (Gerstgrasser et al. 2024): synthetic labels get fresh noise at the
     true variance sigma^2.
@@ -38,6 +38,8 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
+
+from util.stats import summarize
 
 REPLACE = "replace"
 ACCUMULATE = "accumulate"
@@ -350,13 +352,3 @@ def theory_sigma2_typical_replace(n: np.ndarray, d: int, T: int, sigma: float) -
     return sigma**2 * np.exp(np.asarray(n, dtype=float) * mean_log_xi(T, d))
 
 
-def summarize(x: np.ndarray) -> dict[str, np.ndarray]:
-    """Per-generation statistics over seeds. x: (n_gens, n_seeds)."""
-    S = x.shape[1]
-    return {
-        "mean": x.mean(axis=1),
-        "se": x.std(axis=1, ddof=1) / np.sqrt(S),
-        "median": np.median(x, axis=1),
-        "q25": np.quantile(x, 0.25, axis=1),
-        "q75": np.quantile(x, 0.75, axis=1),
-    }

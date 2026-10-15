@@ -1,4 +1,4 @@
-"""Run the Section 6 simulation protocol of linear_model_set_up.md.
+"""Run the Section 6 simulation protocol of docs/linear_model_set_up.md.
 
 Three regimes (replacement, accumulation, replenishment) x two noise variants
 (A: fixed sigma, B: re-estimated sigma).
@@ -24,10 +24,8 @@ for _var in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "VECL
     os.environ.setdefault(_var, "1")
 
 import argparse
-import csv
 import math
 from pathlib import Path
-from statistics import NormalDist
 
 import matplotlib
 
@@ -35,7 +33,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from linreg_recursion import (
+from util.stats import bonferroni_z, summarize
+from util.csv_io import write_csv
+from util.plotting import style_axis, _plot_mode_panel
+from linear.labels import mode_label
+
+from linear.linreg_recursion import (
     ACCUMULATE,
     DEFAULT_REPLENISH_WEIGHTS,
     MODES,
@@ -45,7 +48,6 @@ from linreg_recursion import (
     mean_log_xi,
     replenish_v_inf,
     simulate,
-    summarize,
     theory_err_mixture,
     theory_err_real_only,
     theory_sigma2_typical_replace,
@@ -58,45 +60,10 @@ MARKERS = {REPLACE: "o", ACCUMULATE: "s", REPLENISH: "^"}
 REF_COLOR = "#6b6b6b"  # theory / reference lines
 
 
-def mode_label(mode, weights):
-    if mode == REPLENISH:
-        a, b, g = weights
-        return f"replenish ({a:g}, {b:g}, {g:g})"
-    return mode
-
-
-def bonferroni_z(n_tests, alpha=0.05):
-    """Two-sided critical z for a family of n_tests at family-wise level alpha.
-
-    The per-generation z-scores share seeds (each trajectory is cumulative), so they
-    are strongly correlated; Bonferroni is a valid, conservative bound regardless.
-    """
-    return NormalDist().inv_cdf(1 - alpha / (2 * n_tests))
-
-
 def run_modes(d, T, sigma, n_gens, n_seeds, seed, reestimate, weights):
     """All three regimes on the same X, w*, and noise draws."""
     return {mode: simulate(d, T, sigma, n_gens, n_seeds, mode, reestimate, seed=seed, weights=weights)
             for mode in MODES}
-
-
-def write_csv(path, n, columns):
-    with open(path, "w", newline="") as f:
-        writer = csv.writer(f)
-        writer.writerow(["n", *columns.keys()])
-        for i in range(len(n)):
-            writer.writerow([int(n[i]), *(f"{v[i]:.6g}" for v in columns.values())])
-
-
-def style_axis(ax, xlabel="generation $n$", ylabel=None, log=False):
-    if log:
-        ax.set_yscale("log")
-    ax.set_xlabel(xlabel)
-    if ylabel:
-        ax.set_ylabel(ylabel)
-    ax.grid(alpha=0.25, which="major")
-    for side in ("top", "right"):
-        ax.spines[side].set_visible(False)
 
 
 # ---------------------------------------------------------------------------
@@ -172,15 +139,6 @@ def variant_a(args, out: Path):
 # ---------------------------------------------------------------------------
 # Variant B: re-estimated sigma
 # ---------------------------------------------------------------------------
-
-def _plot_mode_panel(ax, n, st, scale, color, marker):
-    """Mean (solid), median (dashed), IQR band for one regime."""
-    ax.fill_between(n, st["q25"] / scale, st["q75"] / scale, color=color, alpha=0.15, lw=0,
-                    label="IQR")
-    ax.plot(n, st["mean"] / scale, "-", lw=2, color=color, label="mean")
-    ax.plot(n, st["median"] / scale, "--", lw=2, color=color, label="median",
-            marker=marker, markevery=max(1, len(n) // 8), ms=5)
-
 
 def variant_b(args, out: Path):
     d, T, sigma, N, S, W = args.d, args.T, args.sigma, args.gens, args.seeds, args.weights

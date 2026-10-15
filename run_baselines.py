@@ -1,4 +1,4 @@
-"""Baselines of Section 6 (linear_model_set_up.md), implementation step 1.
+"""Baselines of Section 6 (docs/linear_model_set_up.md), implementation step 1.
 
 Recursion baselines (inside each regime): no verification, random discard, oracle
 verifier. Random discard and the oracle keep the same number of synthetic labels
@@ -30,7 +30,6 @@ for _var in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "VECL
     os.environ.setdefault(_var, "1")
 
 import argparse
-import csv
 from pathlib import Path
 
 import matplotlib
@@ -39,7 +38,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from linreg_recursion import (
+from util.stats import bonferroni_z, summarize
+from util.csv_io import write_long_csv, summary_rows
+from util.plotting import style_axis, shared_legend
+from linear.labels import mode_label, method_label
+
+from linear.linreg_recursion import (
     DEFAULT_REPLENISH_WEIGHTS,
     MODES,
     NO_VERIFIER,
@@ -53,12 +57,10 @@ from linreg_recursion import (
     error_scale,
     n_accepted,
     simulate,
-    summarize,
     theory_err_mixture,
     theory_err_real_only,
     theory_err_replace_discard,
 )
-from run_experiments import bonferroni_z, mode_label, style_axis
 
 # Categorical palette, fixed order (validated for CVD separation); markers give a
 # second encoding. Color = method; each regime gets its own panel.
@@ -66,13 +68,6 @@ COLORS = {NO_VERIFIER: "#2a78d6", RANDOM_DISCARD: "#eb6834", ORACLE: "#1baf7a"}
 MARKERS = {NO_VERIFIER: "o", RANDOM_DISCARD: "s", ORACLE: "^"}
 REF_COLOR = "#6b6b6b"
 REF_STYLE = {REAL_FIT: ":", REAL_POOL: "--"}
-
-
-def method_label(verifier, k=None, T=None):
-    if verifier == NO_VERIFIER:
-        return "no verification"
-    name = "random discard" if verifier == RANDOM_DISCARD else "oracle verifier"
-    return f"{name} (keep {k}/{T})" if k is not None else name
 
 
 REF_LABEL = {REAL_FIT: r"real-only fit ($\hat w_1$)", REAL_POOL: "real-only pooling"}
@@ -88,28 +83,6 @@ def run_all(args, reestimate):
     for ref in (REAL_FIT, REAL_POOL):
         out[ref] = simulate(d, T, sigma, N, S, ref, reestimate, seed=args.seed)
     return out
-
-
-def shared_legend(fig, handles, labels, ncol):
-    """One legend under all panels (every panel shows the same methods)."""
-    fig.legend(handles, labels, loc="lower center", ncol=ncol, fontsize=9, frameon=False,
-               bbox_to_anchor=(0.5, 0.0))
-
-
-def write_long_csv(path, rows):
-    keys = list(rows[0].keys())
-    with open(path, "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=keys)
-        w.writeheader()
-        for r in rows:
-            w.writerow({k: (f"{v:.6g}" if isinstance(v, float) else v) for k, v in r.items()})
-
-
-def summary_rows(variant, label_mode, label_method, n, x, metric):
-    st = summarize(x)
-    return [dict(variant=variant, regime=label_mode, method=label_method, metric=metric, n=int(n[i]),
-                 **{k: float(st[k][i]) for k in ("mean", "se", "median", "q25", "q75")})
-            for i in range(len(n))]
 
 
 # ---------------------------------------------------------------------------
