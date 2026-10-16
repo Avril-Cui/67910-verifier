@@ -7,19 +7,19 @@ Implements the setup in ``docs/linear_model_set_up.md``:
 * Variant B (Shumailov-style): sigma is re-estimated from the residuals of each
     fit and used to generate the next generation's labels.
 
-All three regimes are the training mixture (Eq. 1 of the plan)
+All three regimes use per-row weighted least squares with coefficients
     P_n = alpha_n Yhat_n + beta_n P_{n-1} + gamma_n Y_n^real,
-fitted by weighted OLS, with
+with
     replacement   (alpha, beta, gamma) = (1, 0, 0)
     accumulation  (alpha, beta, gamma) = (1/n, (n-1)/n, 0)
     replenishment (alpha, beta, gamma) = constant, gamma > 0 (fresh real batch).
+These coefficients are source proportions only when the source weight totals match.
 
 Baselines (Section 6 of the setup):
-* Recursion baselines, via ``verifier``: no verification, random discard, and the
-  oracle verifier (accept iff |y - x^T w*| <= tau). The verifiers keep exactly
-  k = round(accept_rate * T) synthetic labels per generation (tau is the per-batch
-  k-th smallest |y - x^T w*|, so random discard and the oracle are matched). Rejected
-  labels are dropped (Option A): the training set shrinks.
+* Recursion baselines: no verification uses all M candidates; random discard
+  samples k uniformly; oracle filters |y - x^T w*| <= oracle_threshold then
+  samples k uniformly among eligible candidates, without replacement.
+  Insufficient eligible candidates raise an error; no retries or skipped rounds.
 * Reference levels, as extra modes: real-only fit (w_hat_1, never retrained) and
   real-only pooling (OLS on every real batch used so far, the same fresh real batches
   replenishment sees).
@@ -30,7 +30,7 @@ from __future__ import annotations
 import os
 
 # The batched solves are tiny (d x d), so multithreaded BLAS mostly adds overhead
-# (about 6x slower here). Must be set before numpy is imported; override by exporting.
+# Set these before importing numpy; explicitly exported values take precedence.
 for _var in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
     os.environ.setdefault(_var, "1")
 
@@ -40,6 +40,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from util.stats import summarize
+from linear.verifiers import DEFAULT_ORACLE_THRESHOLD, oracle_eligible, uniform_mask
 
 REPLACE = "replace"
 ACCUMULATE = "accumulate"
@@ -55,7 +56,7 @@ RANDOM_DISCARD = "random"
 ORACLE = "oracle"
 VERIFIERS = (NO_VERIFIER, RANDOM_DISCARD, ORACLE)
 
-# (alpha, beta, gamma) for replenishment; Section 4 example, v_inf = 5/9 ~ 0.56.
+# Per-row replenishment coefficients. Equal complete designs give v_inf = 5/9.
 DEFAULT_REPLENISH_WEIGHTS = (0.4, 0.4, 0.2)
 
 
@@ -70,9 +71,13 @@ class RunResult:
     reestimate_sigma: bool
     weights: tuple[float, float, float] | None  # replenishment (alpha, beta, gamma)
     verifier: str  # filter applied to synthetic labels
-    n_accept: int  # synthetic labels kept per generation (T when verifier == "none")
+    n_accept: int  # synthetic labels kept per generation (M when verifier == "none")
     err: np.ndarray # ||w_hat_n - w_star||^2  (excess test error)
     sigma2: np.ndarray # sigma_hat_n^2 (weighted RSS / effective dof)
+    initial_size: int
+    candidate_size: int
+    oracle_threshold: float
+    eligible_counts: np.ndarray  # before uniform sampling; zero in real-only rounds
 
 
 def _batched_solve(A: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -112,38 +117,46 @@ def n_accepted(T: int, d: int, verifier: str, accept_rate: float) -> int:
 
 def simulate(
     d: int, # num features
-    T: int, # num data points
+    T: int, # fallback initial and candidate sample count
     sigma: float, # true std
     n_gens: int, # num of generations
-    n_seeds: int, # num indep runs
+    n_seeds: int, # number of independent simulated trajectories
     mode: str, # replace, accumulate, replenish, or a reference mode
     reestimate_sigma: bool,
     seed: int = 0,
     weights=DEFAULT_REPLENISH_WEIGHTS, # (alpha, beta, gamma), replenish only
     verifier: str = NO_VERIFIER, # none, random, or oracle
-    accept_rate: float = 1.0, # fraction of synthetic labels kept (verifiers only)
+    accept_rate: float = 1.0, # fallback k/M for filtered methods
+    initial_size: int | None = None,  # N0; defaults to T
+    candidate_size: int | None = None,  # M each synthetic round; defaults to T
+    k: int | None = None,  # exact count for random/oracle; ignored by no-verification
+    oracle_threshold: float = DEFAULT_ORACLE_THRESHOLD,
 ) -> RunResult:
     """Run one case (regime x fixed/re-estimated sigma x verifier).
 
-    For each seed: draw X (T x d, rows N(0, I_d)) and w_star ~ N(0, I_d) once,
-    generate real labels Y_1 = X w_star + sigma E_1, then for n >= 2 generate
-    Y_n = X w_hat_{n-1} + s_{n-1} E_n, where s = sigma (Variant A) or
-    s = sigma_hat_{n-1} (Variant B), and E_n ~ N(0, I_T). The verifier keeps a
-    subset of the rows of Y_n (generation 1 is real data and is never filtered).
+    Draw N0 real inputs once. When M=N0, synthetic candidates reuse those inputs
+    (a shared fixed design). Otherwise draw a separate fixed M-row
+    Gaussian design on an independent stream. Fresh real batches reuse the N0
+    real inputs and true sigma. N0 and M each default to T.
 
-    Replenishment and real-only pooling also add a fresh real batch
-    Y_n^real = X w_star + sigma E'_n each generation (always at the true sigma).
+    Generation 1 fits all N0 real labels, without verification. Later generations
+    generate M labels with true sigma (A) or the previous residual estimate (B).
+    Random discard and oracle both train on exactly k selected labels. The oracle
+    applies its fixed absolute tolerance first, then samples uniformly; it never
+    ranks by error. The same selection protocol is used in A and B.
 
     Training is weighted least squares on every stored batch b, with per-row loss
-    weight omega_b (mixture weights; old batches are scaled by beta each generation).
-    With full batches the omega_b sum to 1 and the fit of the mixture is the mixture
-    of the fits; with discards the batches have different row counts.
+    weight omega_b; retained batches are scaled by beta each generation.
+    With equal complete designs the fit is the weighted mixture of batch fits.
+    With different designs or selection we solve the full weighted normal equations.
+    Accumulation gives equal per-row weight, even when N0 differs from k.
 
     sigma_hat_n^2 = weighted RSS / (sum of row weights - tr(G^{-1} K)), with
     G = sum_b omega_b X_b^T X_b and K = sum_b omega_b^2 X_b^T X_b: the unbiased
     weighted-least-squares estimate for independent batches with a common mean. It
     reduces to RSS / (k - d) for replacement, RSS / (#rows - d) for accumulation, and
-    weighted RSS / (T - d sum_b omega_b^2) for full-batch replenishment.
+    weighted RSS / (T - d sum_b omega_b^2) for equal-size full-batch replenishment.
+    Filtering and recursive dependence do not preserve the unbiased-noise interpretation.
 
     Calls with the same ``seed`` and sizes consume the random stream in the same
     order, so all cases share X, w_star and the standard-normal draws E_n
@@ -154,20 +167,32 @@ def simulate(
         raise ValueError(f"mode must be one of {MODES + REFERENCE_MODES}, got {mode!r}")
     if verifier not in VERIFIERS:
         raise ValueError(f"verifier must be one of {VERIFIERS}, got {verifier!r}")
-    if T <= d + 1:
-        raise ValueError("need T > d + 1 so that X^T X is invertible")
+    N0 = T if initial_size is None else initial_size
+    M = T if candidate_size is None else candidate_size
+    for name, size in (("N0", N0), ("M", M)):
+        if isinstance(size, bool) or not isinstance(size, (int, np.integer)) or size <= d + 1:
+            raise ValueError(f"need integer {name} > d + 1, got {size}")
+    if np.isnan(oracle_threshold) or oracle_threshold < 0:
+        raise ValueError("oracle_threshold must be nonnegative (or inf)")
     if mode == REPLENISH:
         weights = check_weights(weights)
-    k = n_accepted(T, d, verifier, accept_rate)
+    if k is not None and (isinstance(k, bool) or not isinstance(k, (int, np.integer))
+                          or not d < k <= M):
+        raise ValueError(f"need integer d < k <= M, got d={d}, k={k}, M={M}")
+    k = M if verifier == NO_VERIFIER else (n_accepted(M, d, verifier, accept_rate) if k is None else k)
 
     rng = np.random.default_rng(seed)
     rng_real = np.random.default_rng([seed, 1])  # fresh real batches
     rng_select = np.random.default_rng([seed, 2])  # random-discard choices
     S = n_seeds # total num of sims for expectation estimates
-    X = rng.standard_normal((S, T, d)) # each x is a standard normal
+    X_real = rng.standard_normal((S, N0, d))
     w_star = rng.standard_normal((S, d))
 
-    XtX = np.einsum("std,ste->sde", X, X)
+    X_candidates = (X_real if M == N0 else
+                    np.random.default_rng([seed, 3]).standard_normal((S, M, d)))
+    G_real = np.einsum("std,ste->sde", X_real, X_real)
+    G_candidates = (G_real if M == N0 else
+                    np.einsum("std,ste->sde", X_candidates, X_candidates))
 
     def Xt(v):  # X^T v, v: (S, T) -> (S, d)
         return np.einsum("std,st->sd", X, v)
@@ -180,6 +205,7 @@ def simulate(
 
     err = np.empty((n_gens, S))
     sigma2 = np.empty((n_gens, S))
+    eligible_counts = np.zeros((n_gens, S), dtype=int)
     noise_scale = np.full(S, float(sigma))
     w_hat = w_star.copy()
 
@@ -194,10 +220,12 @@ def simulate(
     wsum = np.zeros(S)
     within = np.zeros(S)
     between = np.zeros(S)
-    rows = np.arange(S)[:, None]
 
     for n in range(1, n_gens + 1):
-        E = rng.standard_normal((S, T))
+        X = X_real if n == 1 else X_candidates
+        XtX = G_real if n == 1 else G_candidates
+        batch_size = N0 if n == 1 else M
+        E = rng.standard_normal((S, batch_size))
         if n == 1:
             alpha, beta, gamma = 1.0, 0.0, 0.0  # real fit (labels centred on w_star)
         else:
@@ -211,17 +239,20 @@ def simulate(
         if alpha > 0:
             noise = noise_scale[:, None] * E
             if n == 1 or verifier == NO_VERIFIER:
-                mask = np.ones((S, T))
+                mask = np.ones((S, batch_size))
                 G_s = XtX
             else:
-                if verifier == RANDOM_DISCARD:
-                    score = rng_select.random((S, T))
-                else:  # oracle: |y - x^T w_star|
-                    score = np.abs(Xw(w_hat - w_star) + noise)
-                keep = np.argpartition(score, k - 1, axis=1)[:, :k]
-                mask = np.zeros((S, T))
-                mask[rows, keep] = 1.0
+                eligible = (np.ones((S, M), dtype=bool) if verifier == RANDOM_DISCARD else
+                            oracle_eligible(Xw(w_hat - w_star) + noise, oracle_threshold))
+                try:
+                    mask = uniform_mask(eligible, k, rng_select).astype(float)
+                except ValueError as exc:
+                    raise ValueError(f"generation {n}, {mode}/{verifier}, "
+                                     f"oracle_threshold={oracle_threshold}: {exc}") from exc
+                eligible_counts[n - 1] = eligible.sum(axis=1)
                 G_s = np.einsum("st,std,ste->sde", mask, X, X)
+            if n > 1 and verifier == NO_VERIFIER:
+                eligible_counts[n - 1] = M
             g_s = Xt(mask * noise)  # = G_s a_s
             a_s = _batched_solve(G_s, g_s)
             resid = mask * (noise - Xw(a_s))
@@ -238,16 +269,16 @@ def simulate(
 
         # Fresh real batch: Y = X w_star + sigma E'.
         if gamma > 0:
-            E_r = rng_real.standard_normal((S, T))
-            u_r = _batched_solve(XtX, Xt(E_r))
-            resid_r = E_r - Xw(u_r)
+            E_r = rng_real.standard_normal((S, N0))
+            u_r = _batched_solve(G_real, np.einsum("std,st->sd", X_real, E_r))
+            resid_r = E_r - np.einsum("std,sd->st", X_real, u_r)
             within_r = sigma**2 * np.einsum("st,st->s", resid_r, resid_r)
             a_r = (w_star - w_hat) + sigma * u_r
-            step += gamma * np.einsum("sde,se->sd", XtX, a_r)
-            G_new = G_new + gamma * XtX
-            K = K + gamma**2 * XtX
-            wsum_new = wsum_new + gamma * T
-            parts.append((gamma, XtX, a_r))
+            step += gamma * np.einsum("sde,se->sd", G_real, a_r)
+            G_new = G_new + gamma * G_real
+            K = K + gamma**2 * G_real
+            wsum_new = wsum_new + gamma * N0
+            parts.append((gamma, G_real, a_r))
         else:
             within_r = 0.0
 
@@ -273,7 +304,9 @@ def simulate(
 
     return RunResult(mode=mode, reestimate_sigma=reestimate_sigma,
                      weights=tuple(weights) if mode == REPLENISH else None,
-                     verifier=verifier, n_accept=k, err=err, sigma2=sigma2)
+                     verifier=verifier, n_accept=k, err=err, sigma2=sigma2,
+                     initial_size=N0, candidate_size=M, oracle_threshold=oracle_threshold,
+                     eligible_counts=eligible_counts)
 
 
 def error_scale(d: int, T: int, sigma: float) -> float:

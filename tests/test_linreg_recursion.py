@@ -97,30 +97,40 @@ def test_replenish_matches_explicit_weighted_lstsq():
             np.testing.assert_allclose(r.sigma2[:, 0], s2, rtol=1e-8, atol=1e-12)
 
 
-def _reference_general(d, T, sigma, n_gens, mode, weights, verifier, k, reestimate_sigma, seed):
+def _reference_general(d, T, sigma, n_gens, mode, weights, verifier, k, reestimate_sigma, seed,
+                       initial_size=None, candidate_size=None, oracle_threshold=np.inf):
     """Literal version of everything: store accepted rows per batch, weighted lstsq."""
     rng = np.random.default_rng(seed)
     rng_real = np.random.default_rng([seed, 1])
     rng_select = np.random.default_rng([seed, 2])
-    X = rng.standard_normal((1, T, d))[0]
+    N0 = T if initial_size is None else initial_size
+    M = T if candidate_size is None else candidate_size
+    X_real = rng.standard_normal((1, N0, d))[0]
     w_star = rng.standard_normal((1, d))[0]
+    X_candidates = (X_real if M == N0 else
+                    np.random.default_rng([seed, 3]).standard_normal((1, M, d))[0])
     w_hat, scale = w_star, sigma
     batches, errs, sig2s = [], [], []  # (X_b, Y_b, omega_b)
     for n in range(1, n_gens + 1):
-        Y = X @ w_hat + scale * rng.standard_normal((1, T))[0]
+        X = X_real if n == 1 else X_candidates
+        size = len(X)
+        Y = X @ w_hat + scale * rng.standard_normal((1, size))[0]
         alpha, beta, gamma = (1.0, 0.0, 0.0) if n == 1 else mixture_weights(mode, n, weights)
         batches = [(Xb, Yb, beta * o) for Xb, Yb, o in batches]
         if alpha > 0:
-            keep = np.arange(T)
+            keep = np.arange(size)
             if n > 1 and verifier != NO_VERIFIER:
-                if verifier == RANDOM_DISCARD:
-                    score = rng_select.random((1, T))[0]
-                else:
-                    score = np.abs(Y - X @ w_star)
-                keep = np.argpartition(score, k - 1)[:k]
+                eligible = np.ones(size, dtype=bool)
+                if verifier == ORACLE:
+                    eligible = np.abs(Y - X @ w_star) <= oracle_threshold
+                assert eligible.sum() >= k
+                priorities = rng_select.random((1, size))[0]
+                # Full sort is independent of the simulator's partition implementation.
+                keep = np.flatnonzero(eligible)
+                keep = keep[np.argsort(priorities[keep])[:k]]
             batches.append((X[keep], Y[keep], alpha))
         if gamma > 0:
-            batches.append((X, X @ w_star + sigma * rng_real.standard_normal((1, T))[0], gamma))
+            batches.append((X_real, X_real @ w_star + sigma * rng_real.standard_normal((1, N0))[0], gamma))
         batches = [b for b in batches if b[2] > 0]
         sw = np.concatenate([np.full(len(Yb), np.sqrt(o)) for _, Yb, o in batches])
         Xn = np.vstack([Xb for Xb, _, _ in batches])
@@ -146,7 +156,7 @@ def test_verifiers_and_references_match_explicit_weighted_lstsq():
     for mode, verifier in cases:
         for reest in (False, True):
             r = simulate(d, T, sigma, N, 1, mode, reest, seed=11, weights=(0.5, 0.3, 0.2),
-                         verifier=verifier, accept_rate=k / T)
+                         verifier=verifier, accept_rate=k / T, oracle_threshold=np.inf)
             err, s2 = _reference_general(d, T, sigma, N, mode, (0.5, 0.3, 0.2), verifier, k, reest, seed=11)
             np.testing.assert_allclose(r.err[:, 0], err, rtol=1e-7, atol=1e-12,
                                        err_msg=f"{mode}/{verifier}/{reest}")
@@ -206,6 +216,65 @@ def test_digamma():
 def test_accumulate_theory_limit():
     big = theory_err_accumulate(np.array([10_000]), d=10, T=50, sigma=1.0)[0]
     assert abs(big / (10 / 39) - math.pi**2 / 6) < 1e-3
+
+
+def test_unequal_sizes_match_explicit_weighted_lstsq():
+    for N0, M in ((12, 300), (40, 20)):
+        for mode in (REPLACE, ACCUMULATE, REPLENISH, REAL_FIT, REAL_POOL):
+            for reest in (False, True):
+                for verifier in (NO_VERIFIER, RANDOM_DISCARD, ORACLE):
+                    threshold = 0.3 if M == 300 else np.inf
+                    result = simulate(3, 12, 0.7, 8, 1, mode, reest, seed=11,
+                                      initial_size=N0, candidate_size=M, k=8,
+                                      verifier=verifier, oracle_threshold=threshold)
+                    err, s2 = _reference_general(3, 12, 0.7, 8, mode, (0.4, 0.4, 0.2),
+                                                 verifier, 8, reest, seed=11,
+                                                 initial_size=N0, candidate_size=M,
+                                                 oracle_threshold=threshold)
+                    np.testing.assert_allclose(result.err[:, 0], err, rtol=1e-7, atol=1e-12)
+                    np.testing.assert_allclose(result.sigma2[:, 0], s2, rtol=1e-7, atol=1e-12)
+
+
+def test_oracle_uniform_selection_and_threshold():
+    from linear.verifiers import oracle_eligible, uniform_mask
+    errors = np.tile([0.0, 0.05, 0.1, 0.1001, -0.1], (10000, 1))
+    eligible = oracle_eligible(errors, 0.1)
+    mask = uniform_mask(eligible, 2, np.random.default_rng(0))
+    assert np.all(mask.sum(axis=1) == 2)
+    assert not mask[:, 3].any()
+    # Equal probability for all passing labels, including boundary errors.
+    assert np.all(np.abs(mask[:, [0, 1, 2, 4]].mean(axis=0) - 0.5) < 0.025)
+    np.testing.assert_array_equal(mask, uniform_mask(eligible, 2, np.random.default_rng(0)))
+    for mode in MODES_FOR_TEST:
+        for reest in (False, True):
+            with np.testing.assert_raises_regex(ValueError, "generation 2.*only 0 eligible"):
+                simulate(3, 12, 1.0, 2, 2, mode, reest, verifier=ORACLE,
+                         k=5, oracle_threshold=0.0)
+    with np.testing.assert_raises_regex(ValueError, "only 2 eligible"):
+        uniform_mask(np.array([[True, False, True]]), 3, np.random.default_rng(0))
+    for tau in (-1, np.nan):
+        with np.testing.assert_raises(ValueError):
+            oracle_eligible(errors, tau)
+
+
+MODES_FOR_TEST = (REPLACE, ACCUMULATE, REPLENISH)
+
+
+def test_initial_fit_independent_of_candidate_budget_and_noise_variant():
+    runs = [simulate(3, 12, 1.0, 3, 5, mode, reest, seed=7,
+                     initial_size=12, candidate_size=M, verifier=RANDOM_DISCARD, k=8)
+            for M in (12, 50, 100) for mode in MODES_FOR_TEST for reest in (False, True)]
+    for result in runs[1:]:
+        np.testing.assert_array_equal(result.err[0], runs[0].err[0])
+        np.testing.assert_array_equal(result.sigma2[0], runs[0].sigma2[0])
+    # With all candidates eligible, oracle is exactly the matched random control.
+    for reest in (False, True):
+        kwargs = dict(d=3, T=12, sigma=1.0, n_gens=5, n_seeds=4,
+                      mode=REPLACE, reestimate_sigma=reest, candidate_size=50, k=8)
+        oracle = simulate(**kwargs, verifier=ORACLE, oracle_threshold=np.inf)
+        random = simulate(**kwargs, verifier=RANDOM_DISCARD)
+        np.testing.assert_array_equal(oracle.err, random.err)
+        np.testing.assert_array_equal(oracle.sigma2, random.sigma2)
 
 
 if __name__ == "__main__":

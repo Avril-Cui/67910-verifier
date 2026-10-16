@@ -1,53 +1,147 @@
 # Recursive synthetic-data verification
 
-Linear-Gaussian experiments for studying drift, variance collapse, and verification across recursive training generations.
+This repository studies how filtering synthetic training data affects prediction
+error and variance across generations of linear regression models. Each generation
+produces synthetic labels that are used to fit the next model.
 
-## Structure
+Two experiment runners are available:
 
-```text
-run_baselines.py       # Baseline comparisons and acceptance-rate sweep
-run_experiments.py     # Unfiltered recursion experiments and theory checks
-linear/
-  linreg_recursion.py   # Simulator and analytical theory curves
-  labels.py            # Regime and verifier display labels
-util/
-  plotting.py          # Shared axes, legends, and distribution panels
-  stats.py             # Summary statistics and Bonferroni thresholds
-  csv_io.py            # CSV writers and summary rows
-tests/                 # Explicit least-squares reference checks
-docs/                  # Mathematical setup and outstanding work
-results/               # Saved experiment figures and CSVs
-  baselines/           # Baseline figures and CSVs
-requirements.txt
-```
+- `run_experiments.py`: unfiltered replacement, accumulation, and replenishment,
+  with checks against fixed-design theory.
+- `run_baselines.py`: a privileged oracle verifier compared with uniform random
+  selection, using the same candidate and selected-training counts.
 
-See [the mathematical setup](docs/linear_model_set_up.md) and [dataset-size follow-up](docs/data_size.md).
+## Quick start
 
-## Run
-
-From the repository root:
+Install dependencies and run the simulator checks from the repository root:
 
 ```bash
-pip install -r requirements.txt
-python -m tests.test_linreg_recursion
-python run_experiments.py
-python run_experiments.py --variant B --T 15 --gens 500 --seeds 5000
-python run_experiments.py --weights 0.5 0.4 0.1
-python run_baselines.py
-python run_baselines.py --variant A --accept-rate 0.5 --no-sweep
+python3 -m pip install -r requirements.txt
+python3 -m tests.test_linreg_recursion
 ```
 
-Both runners accept `--out` to override their output directory. Defaults are `results/` and `results/baselines/`, respectively.
+Reproduce the saved verifier comparisons in `results/baselines/`:
 
-## Implementation notes
+```bash
+python3 run_baselines.py \
+  --N0 50 --M 1000 --d 10 --k 35 --sigma 1 \
+  --oracle-threshold 0.1 --gens 10 \
+  --seeds 1000 --sweep-seeds 1000 --seed 0 \
+  --out results/baselines
+```
 
-Notes:
-- All three regimes use one update for the mixture $P_n = \alpha_n \widehat Y_n + \beta_n P_{n-1} + \gamma_n Y^{\text{real}}_n$: the fit of the mixture is the mixture of the per-batch fits (all batches share X). The tests check it against an explicit (weighted) least-squares fit on every stored batch.
-- Replenishment adds a fresh real batch (true σ) each generation, drawn from a separate random stream so the other regimes' draws are unchanged. Default weights (0.4, 0.4, 0.2), the Section 4 example.
-- $\hat\sigma_n^2$ = weighted RSS / $(T - d\sum_b \omega_b^2)$, with $\omega_b$ the weight of each stored batch. This reduces to RSS/(T−d) for replacement and RSS/(nT−d) for accumulation.
-- All six cases share X, w*, and the standard-normal noise draws for a given `--seed` (common random numbers).
-- Indexing: generation 1 is the fit on real data. `sigma2[n]` is $\hat\sigma^2$ from the generation-n fit, and it sets the noise scale of the generation-(n+1) labels in Variant B.
-- Pass checks use Bonferroni-corrected z-tests, because the per-generation means share seeds and are correlated. Variant B checks mean $\hat\sigma^2=\sigma^2$ only for $n\leq 10$. After that the lognormal tail that carries the mean is undersampled.
-- Baselines: random discard and the oracle keep exactly k = round(accept_rate · T) synthetic labels per generation (oracle: the k with smallest |y − xᵀw\*|, i.e. τ tuned per batch), so they are matched. Rejected labels are dropped (Option A). Batches then have different rows, so training is weighted least squares with per-row loss weight ω_b. Under replenishment this means discarding synthetic labels also shifts weight toward the real batch.
-- k must exceed d, so with T = 20 (Variant B) the acceptance rate must be above 0.5.
-- Multithreaded BLAS is turned off by default (about 6× faster for these tiny batched solves). Export `OPENBLAS_NUM_THREADS` to override.
+This runs both noise variants and a selected-count sweep for Variant A. Use
+`--no-sweep` to omit the sweep or `--variant A` / `--variant B` to select a variant.
+Use a different `--out` directory to preserve the saved results.
+
+Run the unfiltered theory experiments separately:
+
+```bash
+python3 run_experiments.py
+```
+
+Run either script with `--help` for its full set of options.
+
+## Experiment setup
+
+Real labels follow `y = x @ w_star + noise`, with Gaussian inputs in `d`
+dimensions and Gaussian noise of standard deviation `sigma`. Generation 1 fits
+ordinary least squares to all `N0` real observations. Each subsequent generation
+produces `M` synthetic candidate labels.
+
+| Parameter | Meaning | Saved baseline setting |
+| --- | --- | --- |
+| `--N0` | Initial real sample count; also fresh-real batch size | 50 |
+| `--M` | Synthetic candidates generated per round | 1000 |
+| `--k` | Synthetic samples selected for training | 35 |
+| `--d` | Number of input features | 10 |
+| `--oracle-threshold` | Maximum accepted absolute label error | 0.1 |
+| `--gens` | Generations, including the initial real fit | 10 |
+| `--seeds` | Independent simulated trajectories | 1000 |
+| `--seed` | Random-stream initialization | 0 |
+
+`--T` supplies a shared fallback for `N0` and `M` (default 50). If `--k` is omitted,
+`--accept-rate` sets `k = round(accept_rate * M)`. The explicit command above uses
+35 selected samples, independently of the candidate budget. Small candidate pools
+may not supply enough passing labels for the default threshold.
+
+### Selection methods
+
+- **Random selection:** choose exactly `k` candidates uniformly without replacement.
+- **Oracle verification:** accept candidates satisfying
+  `abs(y - x @ w_star) <= threshold`, then choose exactly `k` passing candidates
+  uniformly without replacement. The oracle has access to the true regression
+  parameter and serves as a privileged-information benchmark.
+
+If fewer than `k` candidates pass in any trajectory, the experiment stops with an
+error. The candidate budget and threshold remain fixed. Setting
+`--oracle-threshold inf` makes oracle selection identical to random selection.
+
+### Training regimes and noise variants
+
+| Regime | Training data |
+| --- | --- |
+| Replacement | The newly selected synthetic batch |
+| Accumulation | Initial real data and all selected synthetic batches, with equal row weights |
+| Replenishment | New synthetic data, retained data, and a fresh batch of real labels, with per-row weights `(0.4, 0.4, 0.2)` |
+
+**Variant A** generates synthetic noise at the fixed true standard deviation.
+**Variant B** uses the previous model's estimated residual standard deviation.
+Sizes, selection rules, and random streams are otherwise matched. Fresh real
+labels use the true noise scale in both variants.
+
+Inputs are drawn once and reused across generations. If `N0 == M`, real and
+synthetic batches share the input matrix; otherwise, synthetic candidates have a
+separate fixed input matrix. Fresh real labels use the initial real inputs with
+new independent noise.
+
+Replenishment weights act per row, so they are not fixed source proportions when
+batch sizes differ. Its fresh real labels also provide additional supervision.
+These choices, and fixed inputs, define this baseline protocol; see
+[protocol assumptions](docs/data_size.md) for their implications and differences
+from the project plan.
+
+## Reading the results
+
+`results/baselines/` contains:
+
+- `baselines_A.png` and `baselines_A_summary.csv`: parameter error across generations.
+- `baselines_B.png` and `baselines_B_summary.csv`: parameter error and estimated noise variance.
+- `baselines_A_sweep.png` and `baselines_A_sweep.csv`: generation-10 error as `k` varies, with `M` and the threshold fixed.
+- `run_status.txt`: run configuration, validation, and source provenance.
+
+The frozen **real-only fit** measures improvement over initialization.
+**Real-only pooling**, shown for replenishment, fits all fresh real observations
+available to that regime and measures the benefit of the same real-data access.
+
+Error is `||w_hat - w_star||²`, equal to excess population prediction MSE for
+isotropic inputs. Plots divide it by the initial expected error
+`c = sigma² * d / (N0 - d - 1)`. Full noisy-label prediction MSE additionally
+includes `sigma²`. Lower parameter error alone does not establish distribution
+preservation: filtering can improve the mean while reducing noise variance.
+
+Variant A plots means with standard errors; Variant B plots means and medians.
+CSVs include configuration metadata and oracle eligibility counts before
+subsampling. Eligibility counts are zero at generation 1, when no filtering occurs.
+The selected-count sweep also changes effective source proportions under
+replenishment's per-row weighting.
+
+## Repository layout
+
+```text
+run_baselines.py          Verifier comparisons and selected-count sweep
+run_experiments.py        Unfiltered experiments and theory checks
+linear/
+  linreg_recursion.py     Simulator and analytical curves
+  verifiers.py           Oracle eligibility and uniform sampling
+  labels.py              Plot labels
+util/                    Plotting, summary statistics, and CSV output
+tests/                  Explicit least-squares and selection checks
+docs/                   Mathematical setup and protocol assumptions
+results/                Saved figures and numerical summaries
+```
+
+See [the mathematical setup](docs/linear_model_set_up.md) for derivations and the
+assumptions under which each theory check applies. The implemented experiments
+cover linear baselines; distribution-aware selection, regularization,
+complementary imperfect verifiers, and language-model experiments are future work.

@@ -1,0 +1,22 @@
+Completed: Variant A, Variant B, and the Variant A selected-count sweep.
+Configuration: N0=50, M=1000, d=10, k=35, sigma=1, oracle_threshold=0.1,
+generations=10, simulations=1000, sweep_simulations=1000, seed=0,
+replenishment per-row weights=(0.4,0.4,0.2).
+Methods: uniform random selection and threshold-filtered uniform oracle selection.
+References: frozen real-only fit and fresh-real pooling (replenishment).
+Inputs: fixed across generations. Replenishment uses fresh independent real labels.
+
+Reproduction command:
+python3 run_baselines.py --N0 50 --M 1000 --d 10 --k 35 --sigma 1 --oracle-threshold 0.1 --gens 10 --seeds 1000 --sweep-seeds 1000 --seed 0 --out results/baselines
+
+Validation: all 12 simulator tests passed; applicable Variant A theory checks
+passed. Result files copied byte-for-byte from the completed verifier comparison
+run. Documentation and comments were subsequently cleaned; executable syntax
+was verified unchanged.
+
+Source provenance: generated from uncommitted changes based on revision
+a230478c516fbb4ab8fbe1243676a5a2d7030c67.
+Source SHA256 after documentation/comment cleanup:
+run_baselines.py 9d63ed0a46e32e9fac831cb2166f84d245c25dea1ba6e349e140a95b4db66d11
+linear/linreg_recursion.py f942785120c00c4a3bd6156d86d7e503d854f89cf4a45a5127c7c39309fc9b4e
+linear/verifiers.py 165d461d21b16bcceedf9f8ad892413cbd9532618757a995a387e1c5e83fbbc2
