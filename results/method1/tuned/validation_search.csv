@@ -1,0 +1,150 @@
+variant,regime,delta,status,mean,se,median,accepted_mean,changed_round_fraction,reason
+A,replace,inf,feasible,2.56726,0.140713,2.19783,50,0,
+A,replace,0.5,infeasible,,,,,,"generation 2, simulation 0, replace: greedy KL constraint infeasible: KL=3.55797 > delta=0.5 at n_min=12; no retry or silent threshold relaxation"
+A,replace,1,infeasible,,,,,,"generation 2, simulation 1, replace: greedy KL constraint infeasible: KL=5.98659 > delta=1 at n_min=12; no retry or silent threshold relaxation"
+A,replace,2,infeasible,,,,,,"generation 2, simulation 1, replace: greedy KL constraint infeasible: KL=5.98659 > delta=2 at n_min=12; no retry or silent threshold relaxation"
+A,replace,3,infeasible,,,,,,"generation 6, simulation 58, replace: greedy KL constraint infeasible: KL=6.37761 > delta=3 at n_min=12; no retry or silent threshold relaxation"
+A,replace,4,infeasible,,,,,,"generation 8, simulation 67, replace: greedy KL constraint infeasible: KL=11.4932 > delta=4 at n_min=12; no retry or silent threshold relaxation"
+A,replace,6,feasible,2.55501,0.137999,2.19783,49.9644,0.00666667,
+A,replace,8,feasible,2.56726,0.140713,2.19783,50,0,
+A,replace,12,feasible,2.56726,0.140713,2.19783,50,0,
+A,replace,16,feasible,2.56726,0.140713,2.19783,50,0,
+A,replace,32,feasible,2.56726,0.140713,2.19783,50,0,
+A,replace,64,feasible,2.56726,0.140713,2.19783,50,0,
+A,replace,4.89898,feasible,2.50878,0.129125,2.19783,49.8867,0.0166667,
+A,replace,6.9282,feasible,2.5614,0.139079,2.19783,49.9911,0.00222222,
+A,replace,4.42673,infeasible,,,,,,"generation 8, simulation 67, replace: greedy KL constraint infeasible: KL=11.4932 > delta=4.42673 at n_min=12; no retry or silent threshold relaxation"
+A,replace,5.42161,feasible,2.53646,0.13397,2.19783,49.9411,0.01,
+A,replace,4.65687,infeasible,,,,,,"generation 8, simulation 67, replace: greedy KL constraint infeasible: KL=11.4932 > delta=4.65687 at n_min=12; no retry or silent threshold relaxation"
+A,replace,5.15367,feasible,2.52532,0.131984,2.19783,49.9189,0.0144444,
+A,replace,4.77639,feasible,2.50188,0.127975,2.19783,49.8622,0.0222222,
+A,replace,5.02471,feasible,2.51831,0.130728,2.19783,49.9011,0.0155556,
+A,replace,4.71625,infeasible,,,,,,"generation 8, simulation 67, replace: greedy KL constraint infeasible: KL=11.4932 > delta=4.71625 at n_min=12; no retry or silent threshold relaxation"
+A,replace,4.8373,feasible,2.50209,0.128039,2.19783,49.8711,0.0211111,
+A,replace,4.74623,infeasible,,,,,,"generation 8, simulation 67, replace: greedy KL constraint infeasible: KL=11.4932 > delta=4.74623 at n_min=12; no retry or silent threshold relaxation"
+A,replace,4.80675,feasible,2.50312,0.128164,2.19783,49.8656,0.0211111,
+A,accumulate,inf,feasible,0.411015,0.0219575,0.370805,50,0,
+A,accumulate,0.5,infeasible,,,,,,"generation 2, simulation 0, accumulate: greedy KL constraint infeasible: KL=0.712346 > delta=0.5 at n_min=12; no retry or silent threshold relaxation"
+A,accumulate,1,infeasible,,,,,,"generation 2, simulation 1, accumulate: greedy KL constraint infeasible: KL=1.98339 > delta=1 at n_min=12; no retry or silent threshold relaxation"
+A,accumulate,2,infeasible,,,,,,"generation 2, simulation 35, accumulate: greedy KL constraint infeasible: KL=2.04833 > delta=2 at n_min=12; no retry or silent threshold relaxation"
+A,accumulate,3,feasible,0.411015,0.0219575,0.370805,50,0,
+A,accumulate,4,feasible,0.411015,0.0219575,0.370805,50,0,
+A,accumulate,6,feasible,0.411015,0.0219575,0.370805,50,0,
+A,accumulate,8,feasible,0.411015,0.0219575,0.370805,50,0,
+A,accumulate,12,feasible,0.411015,0.0219575,0.370805,50,0,
+A,accumulate,16,feasible,0.411015,0.0219575,0.370805,50,0,
+A,accumulate,32,feasible,0.411015,0.0219575,0.370805,50,0,
+A,accumulate,64,feasible,0.411015,0.0219575,0.370805,50,0,
+A,accumulate,2.44949,feasible,0.408083,0.021704,0.372015,49.9311,0.0233333,
+A,accumulate,3.4641,feasible,0.411015,0.0219575,0.370805,50,0,
+A,accumulate,2.21336,feasible,0.402369,0.0213679,0.3698,49.77,0.0477778,
+A,accumulate,2.71081,feasible,0.410957,0.0219432,0.370805,49.9933,0.00222222,
+A,accumulate,2.10398,feasible,0.396132,0.020735,0.3698,49.6256,0.0755556,
+A,accumulate,2.32844,feasible,0.405805,0.0214678,0.3698,49.8556,0.03,
+A,accumulate,2.05133,feasible,0.393402,0.0202983,0.367605,49.5133,0.0933333,
+A,accumulate,2.15798,feasible,0.399671,0.021052,0.3698,49.7033,0.0644444,
+A,accumulate,2.0255,feasible,0.391418,0.0201877,0.367605,49.4511,0.108889,
+A,accumulate,2.07749,feasible,0.395386,0.020655,0.3698,49.5756,0.0855556,
+A,accumulate,2.01271,infeasible,,,,,,"generation 2, simulation 35, accumulate: greedy KL constraint infeasible: KL=2.04833 > delta=2.01271 at n_min=12; no retry or silent threshold relaxation"
+A,accumulate,2.03838,feasible,0.392503,0.0201729,0.367605,49.4811,0.107778,
+A,replenish,inf,feasible,0.143621,0.0063914,0.13231,50,0,
+A,replenish,0.5,infeasible,,,,,,"generation 2, simulation 0, replenish: greedy KL constraint infeasible: KL=0.654805 > delta=0.5 at n_min=12; no retry or silent threshold relaxation"
+A,replenish,1,infeasible,,,,,,"generation 2, simulation 1, replenish: greedy KL constraint infeasible: KL=1.85365 > delta=1 at n_min=12; no retry or silent threshold relaxation"
+A,replenish,2,feasible,0.143405,0.00648779,0.13046,49.4933,0.0744444,
+A,replenish,3,feasible,0.143621,0.0063914,0.13231,50,0,
+A,replenish,4,feasible,0.143621,0.0063914,0.13231,50,0,
+A,replenish,6,feasible,0.143621,0.0063914,0.13231,50,0,
+A,replenish,8,feasible,0.143621,0.0063914,0.13231,50,0,
+A,replenish,12,feasible,0.143621,0.0063914,0.13231,50,0,
+A,replenish,16,feasible,0.143621,0.0063914,0.13231,50,0,
+A,replenish,32,feasible,0.143621,0.0063914,0.13231,50,0,
+A,replenish,64,feasible,0.143621,0.0063914,0.13231,50,0,
+A,replenish,1.41421,infeasible,,,,,,"generation 2, simulation 1, replenish: greedy KL constraint infeasible: KL=1.85365 > delta=1.41421 at n_min=12; no retry or silent threshold relaxation"
+A,replenish,2.44949,feasible,0.143644,0.00639548,0.13231,49.9611,0.0144444,
+A,replenish,1.68179,infeasible,,,,,,"generation 2, simulation 1, replenish: greedy KL constraint infeasible: KL=1.85365 > delta=1.68179 at n_min=12; no retry or silent threshold relaxation"
+A,replenish,2.21336,feasible,0.143068,0.00638995,0.132087,49.8067,0.0377778,
+A,replenish,1.83401,feasible,0.141907,0.00642509,0.130327,48.9589,0.146667,
+A,replenish,2.10398,feasible,0.142915,0.00639597,0.132087,49.6744,0.0544444,
+A,replenish,2.32844,feasible,0.143305,0.00638886,0.132569,49.9022,0.0211111,
+A,replenish,1.75625,infeasible,,,,,,"generation 2, simulation 1, replenish: greedy KL constraint infeasible: KL=1.85365 > delta=1.75625 at n_min=12; no retry or silent threshold relaxation"
+A,replenish,1.91521,feasible,0.142688,0.00647527,0.130128,49.2567,0.113333,
+A,replenish,1.79471,infeasible,,,,,,"generation 2, simulation 1, replenish: greedy KL constraint infeasible: KL=1.85365 > delta=1.79471 at n_min=12; no retry or silent threshold relaxation"
+A,replenish,1.87417,feasible,0.142829,0.00643849,0.13046,49.1133,0.13,
+A,replenish,1.81425,infeasible,,,,,,"generation 2, simulation 1, replenish: greedy KL constraint infeasible: KL=1.85365 > delta=1.81425 at n_min=12; no retry or silent threshold relaxation"
+A,replenish,1.85398,feasible,0.14193,0.00647073,0.130128,49.0389,0.138889,
+B,replace,inf,feasible,73.9978,21.3687,14.9859,20,0,
+B,replace,0.5,infeasible,,,,,,"generation 2, simulation 0, replace: greedy KL constraint infeasible: KL=12.8751 > delta=0.5 at n_min=12; no retry or silent threshold relaxation"
+B,replace,2,infeasible,,,,,,"generation 2, simulation 0, replace: greedy KL constraint infeasible: KL=12.8751 > delta=2 at n_min=12; no retry or silent threshold relaxation"
+B,replace,4,infeasible,,,,,,"generation 2, simulation 0, replace: greedy KL constraint infeasible: KL=12.8751 > delta=4 at n_min=12; no retry or silent threshold relaxation"
+B,replace,8,infeasible,,,,,,"generation 2, simulation 0, replace: greedy KL constraint infeasible: KL=12.8751 > delta=8 at n_min=12; no retry or silent threshold relaxation"
+B,replace,16,infeasible,,,,,,"generation 2, simulation 1, replace: greedy KL constraint infeasible: KL=31.8595 > delta=16 at n_min=12; no retry or silent threshold relaxation"
+B,replace,24,infeasible,,,,,,"generation 2, simulation 1, replace: greedy KL constraint infeasible: KL=31.8595 > delta=24 at n_min=12; no retry or silent threshold relaxation"
+B,replace,32,infeasible,,,,,,"generation 2, simulation 33, replace: greedy KL constraint infeasible: KL=32.6407 > delta=32 at n_min=12; no retry or silent threshold relaxation"
+B,replace,48,infeasible,,,,,,"generation 3, simulation 1, replace: greedy KL constraint infeasible: KL=79.1641 > delta=48 at n_min=12; no retry or silent threshold relaxation"
+B,replace,64,infeasible,,,,,,"generation 3, simulation 1, replace: greedy KL constraint infeasible: KL=79.1641 > delta=64 at n_min=12; no retry or silent threshold relaxation"
+B,replace,128,infeasible,,,,,,"generation 5, simulation 33, replace: greedy KL constraint infeasible: KL=254.839 > delta=128 at n_min=12; no retry or silent threshold relaxation"
+B,replace,256,infeasible,,,,,,"generation 8, simulation 50, replace: greedy KL constraint infeasible: KL=692.269 > delta=256 at n_min=12; no retry or silent threshold relaxation"
+B,replace,1024,infeasible,,,,,,"generation 11, simulation 50, replace: greedy KL constraint infeasible: KL=1351.49 > delta=1024 at n_min=12; no retry or silent threshold relaxation"
+B,replace,10000,infeasible,,,,,,"generation 19, simulation 65, replace: greedy KL constraint infeasible: KL=10235.2 > delta=10000 at n_min=12; no retry or silent threshold relaxation"
+B,replace,1e+06,feasible,73.9978,21.3687,14.9859,20,0,
+B,replace,100000,infeasible,,,,,,"generation 38, simulation 14, replace: greedy KL constraint infeasible: KL=137040 > delta=100000 at n_min=12; no retry or silent threshold relaxation"
+B,replace,316228,infeasible,,,,,,"generation 47, simulation 14, replace: greedy KL constraint infeasible: KL=332129 > delta=316228 at n_min=12; no retry or silent threshold relaxation"
+B,replace,562341,infeasible,,,,,,"generation 106, simulation 91, replace: greedy KL constraint infeasible: KL=687010 > delta=562341 at n_min=12; no retry or silent threshold relaxation"
+B,replace,749894,infeasible,,,,,,"generation 154, simulation 91, replace: greedy KL constraint infeasible: KL=750765 > delta=749894 at n_min=12; no retry or silent threshold relaxation"
+B,replace,865964,feasible,73.9978,21.3687,14.9859,20,0,
+B,replace,805842,feasible,73.9978,21.3687,14.9859,20,0,
+B,replace,930572,feasible,73.9978,21.3687,14.9859,20,0,
+B,accumulate,inf,feasible,1.76993,0.145984,1.4085,20,0,
+B,accumulate,0.5,infeasible,,,,,,"generation 2, simulation 0, accumulate: greedy KL constraint infeasible: KL=7.48041 > delta=0.5 at n_min=12; no retry or silent threshold relaxation"
+B,accumulate,2,infeasible,,,,,,"generation 2, simulation 0, accumulate: greedy KL constraint infeasible: KL=7.48041 > delta=2 at n_min=12; no retry or silent threshold relaxation"
+B,accumulate,4,infeasible,,,,,,"generation 2, simulation 0, accumulate: greedy KL constraint infeasible: KL=7.48041 > delta=4 at n_min=12; no retry or silent threshold relaxation"
+B,accumulate,8,infeasible,,,,,,"generation 2, simulation 1, accumulate: greedy KL constraint infeasible: KL=21.6933 > delta=8 at n_min=12; no retry or silent threshold relaxation"
+B,accumulate,16,infeasible,,,,,,"generation 2, simulation 1, accumulate: greedy KL constraint infeasible: KL=21.6933 > delta=16 at n_min=12; no retry or silent threshold relaxation"
+B,accumulate,24,infeasible,,,,,,"generation 3, simulation 1, accumulate: greedy KL constraint infeasible: KL=25.7773 > delta=24 at n_min=12; no retry or silent threshold relaxation"
+B,accumulate,32,infeasible,,,,,,"generation 33, simulation 1, accumulate: greedy KL constraint infeasible: KL=32.0526 > delta=32 at n_min=12; no retry or silent threshold relaxation"
+B,accumulate,48,feasible,1.76993,0.145984,1.4085,20,0,
+B,accumulate,64,feasible,1.76993,0.145984,1.4085,20,0,
+B,accumulate,128,feasible,1.76993,0.145984,1.4085,20,0,
+B,accumulate,256,feasible,1.76993,0.145984,1.4085,20,0,
+B,accumulate,1024,feasible,1.76993,0.145984,1.4085,20,0,
+B,accumulate,10000,feasible,1.76993,0.145984,1.4085,20,0,
+B,accumulate,1e+06,feasible,1.76993,0.145984,1.4085,20,0,
+B,accumulate,39.1918,feasible,1.76993,0.145984,1.4085,20,0,
+B,accumulate,55.4256,feasible,1.76993,0.145984,1.4085,20,0,
+B,accumulate,35.4138,infeasible,,,,,,"generation 33, simulation 1, accumulate: greedy KL constraint infeasible: KL=35.432 > delta=35.4138 at n_min=12; no retry or silent threshold relaxation"
+B,accumulate,43.3729,feasible,1.76993,0.145984,1.4085,20,0,
+B,accumulate,37.255,feasible,1.76993,0.145984,1.4085,20,0,
+B,accumulate,41.2294,feasible,1.76993,0.145984,1.4085,20,0,
+B,accumulate,36.3227,feasible,1.76993,0.145984,1.4085,20,0,
+B,accumulate,38.2111,feasible,1.76993,0.145984,1.4085,20,0,
+B,accumulate,35.8654,infeasible,,,,,,"generation 33, simulation 1, accumulate: greedy KL constraint infeasible: KL=35.868 > delta=35.8654 at n_min=12; no retry or silent threshold relaxation"
+B,accumulate,36.7859,feasible,1.76993,0.145984,1.4085,20,0,
+B,accumulate,36.0933,feasible,1.7692,0.145695,1.4085,19.9999,3.34448e-05,
+B,accumulate,36.5536,feasible,1.76993,0.145984,1.4085,20,0,
+B,replenish,inf,feasible,0.617357,0.0402272,0.479843,20,0,
+B,replenish,0.5,infeasible,,,,,,"generation 2, simulation 0, replenish: greedy KL constraint infeasible: KL=6.0046 > delta=0.5 at n_min=12; no retry or silent threshold relaxation"
+B,replenish,2,infeasible,,,,,,"generation 2, simulation 0, replenish: greedy KL constraint infeasible: KL=6.0046 > delta=2 at n_min=12; no retry or silent threshold relaxation"
+B,replenish,4,infeasible,,,,,,"generation 2, simulation 0, replenish: greedy KL constraint infeasible: KL=6.0046 > delta=4 at n_min=12; no retry or silent threshold relaxation"
+B,replenish,8,infeasible,,,,,,"generation 2, simulation 1, replenish: greedy KL constraint infeasible: KL=16.4468 > delta=8 at n_min=12; no retry or silent threshold relaxation"
+B,replenish,16,infeasible,,,,,,"generation 2, simulation 1, replenish: greedy KL constraint infeasible: KL=16.4468 > delta=16 at n_min=12; no retry or silent threshold relaxation"
+B,replenish,24,feasible,0.617357,0.0402272,0.479843,20,0,
+B,replenish,32,feasible,0.617357,0.0402272,0.479843,20,0,
+B,replenish,48,feasible,0.617357,0.0402272,0.479843,20,0,
+B,replenish,64,feasible,0.617357,0.0402272,0.479843,20,0,
+B,replenish,128,feasible,0.617357,0.0402272,0.479843,20,0,
+B,replenish,256,feasible,0.617357,0.0402272,0.479843,20,0,
+B,replenish,1024,feasible,0.617357,0.0402272,0.479843,20,0,
+B,replenish,10000,feasible,0.617357,0.0402272,0.479843,20,0,
+B,replenish,1e+06,feasible,0.617357,0.0402272,0.479843,20,0,
+B,replenish,19.5959,feasible,0.617357,0.0402272,0.479843,19.9996,0.000100334,
+B,replenish,27.7128,feasible,0.617357,0.0402272,0.479843,20,0,
+B,replenish,17.7069,infeasible,,,,,,"generation 3, simulation 1, replenish: greedy KL constraint infeasible: KL=18.8048 > delta=17.7069 at n_min=12; no retry or silent threshold relaxation"
+B,replenish,21.6864,feasible,0.617357,0.0402272,0.479843,20,0,
+B,replenish,18.6275,infeasible,,,,,,"generation 3, simulation 1, replenish: greedy KL constraint infeasible: KL=19.1742 > delta=18.6275 at n_min=12; no retry or silent threshold relaxation"
+B,replenish,20.6147,feasible,0.617357,0.0402272,0.479843,19.9998,6.68896e-05,
+B,replenish,19.1056,infeasible,,,,,,"generation 3, simulation 1, replenish: greedy KL constraint infeasible: KL=19.3 > delta=19.1056 at n_min=12; no retry or silent threshold relaxation"
+B,replenish,20.0989,feasible,0.617357,0.0402272,0.479843,19.9998,6.68896e-05,
+B,replenish,19.3492,infeasible,,,,,,"generation 3, simulation 1, replenish: greedy KL constraint infeasible: KL=19.3681 > delta=19.3492 at n_min=12; no retry or silent threshold relaxation"
+B,replenish,19.8458,feasible,0.617357,0.0402272,0.479843,19.9997,0.000100334,
+B,replenish,19.4722,feasible,0.617357,0.0402272,0.479843,19.9995,0.000100334,
+B,replenish,19.7205,feasible,0.617357,0.0402272,0.479843,19.9996,0.000100334,

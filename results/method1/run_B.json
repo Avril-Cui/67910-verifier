@@ -1,0 +1,41 @@
+{
+  "d": 10,
+  "T": 20,
+  "N0": 20,
+  "M": 20,
+  "sigma": 1.0,
+  "gens": 300,
+  "seeds": 100,
+  "seed": 0,
+  "delta": 0.5,
+  "n_min": 12,
+  "reference_size": 100,
+  "ridge": 1e-06,
+  "weights": [
+    0.4,
+    0.4,
+    0.2
+  ],
+  "on_infeasible": "keep_min",
+  "variant": "B",
+  "out": "results/method1",
+  "reference_stream": "[seed, 5]",
+  "distribution": "joint (x, y), weighted Gaussian MLE with ridge",
+  "constraint": "KL(reference || next training mixture)",
+  "failures": {
+    "B_replace_unfiltered": 0,
+    "B_replace_KL selection": 29900,
+    "B_accumulate_unfiltered": 0,
+    "B_accumulate_KL selection": 29900,
+    "B_replenish_unfiltered": 0,
+    "B_replenish_KL selection": 29900
+  },
+  "bound_violations": {
+    "B_replace_unfiltered": 29900,
+    "B_replace_KL selection": 29900,
+    "B_accumulate_unfiltered": 29900,
+    "B_accumulate_KL selection": 29900,
+    "B_replenish_unfiltered": 29900,
+    "B_replenish_KL selection": 29900
+  }
+}

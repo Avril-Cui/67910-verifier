@@ -10,6 +10,8 @@ Experiment runners:
   with checks against fixed-design theory.
 - `run_method3.py`: frozen imperfect verifiers and complementary approval voting
   (see [definition and comparisons](docs/method_3.md)).
+- `run_method1.py`: Gaussian KL-guided batch selection on the next training
+  mixture (see [objective and usage](docs/method_1.md)).
 - `run_method2.py`: Method 2 KL regularization with a frozen initial model,
   fixed reference inputs, and overlays on the original A/B setups
   (see [objective and usage](docs/method_2.md)).
@@ -148,5 +150,5 @@ results/                Saved figures and numerical summaries
 
 See [the mathematical setup](docs/linear_model_set_up.md) for derivations and the
 assumptions under which each theory check applies. The implemented experiments
-cover linear baselines, KL-regularized training, and complementary imperfect
-verifiers; distribution-aware selection and language-model experiments are future work.
+cover linear baselines, KL-guided batch selection, KL-regularized training, and
+complementary imperfect verifiers; language-model experiments are future work.
