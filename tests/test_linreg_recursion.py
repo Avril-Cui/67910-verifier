@@ -88,7 +88,7 @@ def _reference_replenish(d, T, sigma, n_gens, weights, reestimate_sigma, seed):
 
 
 def test_replenish_matches_explicit_weighted_lstsq():
-    for weights in ((0.4, 0.4, 0.2), (0.5, 0.2, 0.3)):
+    for weights in ((0.4, 0.4, 0.2), (0.5, 0.2, 0.3), (1.0, 0.0, 0.0), (0.6, 0.0, 0.4)):
         for reest in (False, True):
             r = simulate(d=4, T=12, sigma=0.7, n_gens=12, n_seeds=1, mode=REPLENISH,
                          reestimate_sigma=reest, seed=123, weights=weights)
@@ -116,6 +116,12 @@ def _reference_general(d, T, sigma, n_gens, mode, weights, verifier, k, reestima
         size = len(X)
         Y = X @ w_hat + scale * rng.standard_normal((1, size))[0]
         alpha, beta, gamma = (1.0, 0.0, 0.0) if n == 1 else mixture_weights(mode, n, weights)
+        if n == 1:
+            original_Y = Y
+        if mode == REPLENISH and n > 1:
+            beta /= sum(o * len(Yb) for _, Yb, o in batches)
+            alpha /= (M if verifier == NO_VERIFIER else k)
+            gamma /= N0
         batches = [(Xb, Yb, beta * o) for Xb, Yb, o in batches]
         if alpha > 0:
             keep = np.arange(size)
@@ -128,7 +134,7 @@ def _reference_general(d, T, sigma, n_gens, mode, weights, verifier, k, reestima
                 # Full sort is independent of the simulator's partition implementation.
                 keep = np.flatnonzero(eligible)
                 keep = keep[np.argsort(priorities[keep])[:k]]
-            batches.append((X[keep], Y[keep], alpha))
+            batches.append((X, original_Y, alpha) if n == 1 else (X[keep], Y[keep], alpha))
         if gamma > 0:
             batches.append((X_real, X_real @ w_star + sigma * rng_real.standard_normal((1, N0))[0], gamma))
         batches = [b for b in batches if b[2] > 0]
@@ -165,7 +171,7 @@ def test_verifiers_and_references_match_explicit_weighted_lstsq():
 
 
 def test_reference_levels():
-    """Real-only fit never moves; real-only pooling uses replenishment's real batches."""
+    """Frozen fit and pooling on the same real batches supplied to replenishment."""
     fit = simulate(5, 20, 1.0, 6, 200, REAL_FIT, False, seed=3)
     np.testing.assert_allclose(fit.err, np.broadcast_to(fit.err[0], fit.err.shape))
     pool = simulate(5, 20, 1.0, 400, 2000, REAL_POOL, False, seed=3)
@@ -182,7 +188,7 @@ def test_replenish_theory():
                                theory_err_accumulate(n, 10, 50, 1.0))
     far = theory_err_mixture(np.array([500]), 10, 50, 1.0, REPLENISH, (0.4, 0.4, 0.2))[0]
     assert abs(far / (10 / 39) - replenish_v_inf((0.4, 0.4, 0.2))) < 1e-10
-    assert abs(replenish_v_inf((0.4, 0.4, 0.2)) - 5 / 9) < 1e-12  # doc: 0.56
+    assert abs(replenish_v_inf((0.4, 0.4, 0.2)) - 5 / 9) < 1e-12
 
 
 def test_common_random_numbers_generation_1():
@@ -275,6 +281,33 @@ def test_initial_fit_independent_of_candidate_budget_and_noise_variant():
         random = simulate(**kwargs, verifier=RANDOM_DISCARD)
         np.testing.assert_array_equal(oracle.err, random.err)
         np.testing.assert_array_equal(oracle.sigma2, random.sigma2)
+
+
+def test_retained_only_data_preserves_fit_and_noise():
+    for reest in (False, True):
+        r = simulate(4, 15, 0.7, 30, 20, REPLENISH, reest,
+                     weights=(0.0, 1.0, 0.0), candidate_size=50, k=8)
+        np.testing.assert_allclose(r.err, np.broadcast_to(r.err[0], r.err.shape), atol=1e-12)
+        np.testing.assert_allclose(r.sigma2, np.broadcast_to(r.sigma2[0], r.sigma2.shape), atol=1e-12)
+
+
+def test_new_real_batch_is_independent_of_initial_labels():
+    for reest in (False, True):
+        r = simulate(4, 15, .7, 5, 20, REPLENISH, reest, weights=(0., 0., 1.))
+        assert not np.array_equal(r.err[0], r.err[1])
+        one = simulate(4, 15, .7, 5, 1, REPLENISH, reest, weights=(0., 0., 1.))
+        err, s2 = _reference_general(4, 15, .7, 5, REPLENISH,
+                                    (0., 0., 1.), NO_VERIFIER, 15, reest, 0)
+        np.testing.assert_allclose(one.err[:, 0], err, atol=1e-12)
+        np.testing.assert_allclose(one.sigma2[:, 0], s2, atol=1e-12)
+
+
+def test_fresh_real_replenishment_matches_population_theory():
+    n = np.arange(1, 11)
+    r = simulate(4, 20, 1.0, 10, 5000, REPLENISH, False, seed=23)
+    theory = theory_err_mixture(n, 4, 20, 1.0, REPLENISH)
+    se = r.err.std(axis=1, ddof=1) / np.sqrt(5000)
+    assert np.max(np.abs(r.err.mean(axis=1) - theory) / se) < 4
 
 
 if __name__ == "__main__":

@@ -7,13 +7,11 @@ Implements the setup in ``docs/linear_model_set_up.md``:
 * Variant B (Shumailov-style): sigma is re-estimated from the residuals of each
     fit and used to generate the next generation's labels.
 
-All three regimes use per-row weighted least squares with coefficients
-    P_n = alpha_n Yhat_n + beta_n P_{n-1} + gamma_n Y_n^real,
-with
-    replacement   (alpha, beta, gamma) = (1, 0, 0)
-    accumulation  (alpha, beta, gamma) = (1/n, (n-1)/n, 0)
-    replenishment (alpha, beta, gamma) = constant, gamma > 0 (fresh real batch).
-These coefficients are source proportions only when the source weight totals match.
+Replacement fits the newest batch. Accumulation pools all observations with
+uniform row weights. Replenishment uses the normalized distribution mixture
+    P_n = alpha Q_n + beta P_{n-1} + gamma R_n,
+where R_n contains fresh real labels on the original real inputs. Synthetic inputs stay
+fixed across generations in all regimes.
 
 Baselines (Section 6 of the setup):
 * Recursion baselines: no verification uses all M candidates; random discard
@@ -21,8 +19,7 @@ Baselines (Section 6 of the setup):
   samples k uniformly among eligible candidates, without replacement.
   Insufficient eligible candidates raise an error; no retries or skipped rounds.
 * Reference levels, as extra modes: real-only fit (w_hat_1, never retrained) and
-  real-only pooling (OLS on every real batch used so far, the same fresh real batches
-  replenishment sees).
+  real-only pooling (OLS on all real batches supplied to replenishment).
 """
 
 from __future__ import annotations
@@ -56,7 +53,7 @@ RANDOM_DISCARD = "random"
 ORACLE = "oracle"
 VERIFIERS = (NO_VERIFIER, RANDOM_DISCARD, ORACLE)
 
-# Per-row replenishment coefficients. Equal complete designs give v_inf = 5/9.
+# Normalized replenishment source masses. Equal complete designs give v_inf = 5/9.
 DEFAULT_REPLENISH_WEIGHTS = (0.4, 0.4, 0.2)
 
 
@@ -136,8 +133,8 @@ def simulate(
 
     Draw N0 real inputs once. When M=N0, synthetic candidates reuse those inputs
     (a shared fixed design). Otherwise draw a separate fixed M-row
-    Gaussian design on an independent stream. Fresh real batches reuse the N0
-    real inputs and true sigma. N0 and M each default to T.
+    Gaussian design on an independent stream. Replenishment introduces one fresh real-label batch per round;
+    historical real and synthetic labels remain unchanged. N0 and M each default to T.
 
     Generation 1 fits all N0 real labels, without verification. Later generations
     generate M labels with true sigma (A) or the previous residual estimate (B).
@@ -146,7 +143,8 @@ def simulate(
     ranks by error. The same selection protocol is used in A and B.
 
     Training is weighted least squares on every stored batch b, with per-row loss
-    weight omega_b; retained batches are scaled by beta each generation.
+    weight omega_b. Replenishment normalizes each source before applying its mass;
+    retained batches keep their existing labels.
     With equal complete designs the fit is the weighted mixture of batch fits.
     With different designs or selection we solve the full weighted normal equations.
     Accumulation gives equal per-row weight, even when N0 differs from k.
@@ -155,13 +153,14 @@ def simulate(
     G = sum_b omega_b X_b^T X_b and K = sum_b omega_b^2 X_b^T X_b: the unbiased
     weighted-least-squares estimate for independent batches with a common mean. It
     reduces to RSS / (k - d) for replacement, RSS / (#rows - d) for accumulation, and
-    weighted RSS / (T - d sum_b omega_b^2) for equal-size full-batch replenishment.
+    weighted RSS / (T - d sum_b omega_b^2) for equal-size full-batch replenishment,
+    where omega_b is the weight of each independently generated batch.
     Filtering and recursive dependence do not preserve the unbiased-noise interpretation.
 
     Calls with the same ``seed`` and sizes consume the random stream in the same
     order, so all cases share X, w_star and the standard-normal draws E_n
-    (common random numbers). Fresh real batches E'_n and the random-discard choices
-    come from separate streams, so they do not change the other cases' draws.
+    (common random numbers). Selection uses a separate stream. Replenishment and REAL_POOL share
+    an independent fresh-real stream.
     """
     if mode not in MODES + REFERENCE_MODES:
         raise ValueError(f"mode must be one of {MODES + REFERENCE_MODES}, got {mode!r}")
@@ -230,6 +229,12 @@ def simulate(
             alpha, beta, gamma = 1.0, 0.0, 0.0  # real fit (labels centred on w_star)
         else:
             alpha, beta, gamma = mixture_weights(mode, n, weights)
+            if mode == REPLENISH:
+                # Convert source masses into row weights; the retained pool has
+                # its own total weight. Historical labels remain unchanged.
+                alpha /= k
+                beta /= float(wsum[0])
+                gamma /= N0
 
         step = np.zeros((S, d))  # G_new (w_hat_n - w_hat_{n-1}) before solving
         G_new = beta * G
@@ -267,7 +272,7 @@ def simulate(
             K = beta**2 * K
             wsum_new = beta * wsum
 
-        # Fresh real batch: Y = X w_star + sigma E'.
+        # Introduce one new real batch; retained batches keep their original labels.
         if gamma > 0:
             E_r = rng_real.standard_normal((S, N0))
             u_r = _batched_solve(G_real, np.einsum("std,st->sd", X_real, E_r))
@@ -327,7 +332,9 @@ def theory_err_mixture(n: np.ndarray, d: int, T: int, sigma: float,
                        mode: str, weights=DEFAULT_REPLENISH_WEIGHTS) -> np.ndarray:
     """E||w_hat_n - w*||^2 with fixed sigma, any regime (Section 4 recursion).
 
-    v_n = (1 - gamma_n)^2 v_{n-1} + alpha_n^2 + gamma_n^2, v_1 = 1, error = c v_n.
+    v_n = (1 - gamma_n)^2 v_{n-1} + alpha_n^2 + gamma_n^2, v_1 = 1.
+    New real labels supply independent information each generation.
+    Assumes equal complete designs, no filtering, and fixed generation noise.
     """
     n = np.asarray(n, dtype=int)
     v = np.empty(n.max())
@@ -338,7 +345,7 @@ def theory_err_mixture(n: np.ndarray, d: int, T: int, sigma: float,
     return error_scale(d, T, sigma) * v[n - 1]
 
 def replenish_v_inf(weights=DEFAULT_REPLENISH_WEIGHTS) -> float:
-    """Limit of error / c under constant-weight replenishment: (a^2 + g^2) / (g (2 - g))."""
+    """Fresh-real replenishment limit: (a^2 + g^2) / (g (2 - g)), unfiltered fixed noise."""
     alpha, _, gamma = check_weights(weights)
     if gamma <= 0:
         raise ValueError("v_inf is finite only for gamma > 0")

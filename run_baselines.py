@@ -88,7 +88,8 @@ def write_summary(path, rows, args):
                    oracle_threshold=args.oracle_threshold, seed=args.seed,
                    d=args.d, sigma=args.sigma, generations=args.gens,
                    simulations=args.sweep_seeds if "n_accept" in row else args.seeds,
-                   alpha=args.weights[0], beta=args.weights[1], gamma=args.weights[2])
+                   alpha=args.weights[0], beta=args.weights[1], gamma=args.weights[2],
+                   replenishment_protocol="normalized_fresh_real", input_design="fixed")
     write_long_csv(path, rows)
 
 

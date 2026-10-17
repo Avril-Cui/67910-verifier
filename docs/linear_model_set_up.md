@@ -1,5 +1,26 @@
 # Linear-Regression Recursion: Replacement vs. Accumulation (Gerstgrasser et al. 2024, with a Shumailov-style variant)
 
+## Implemented protocol and scope of the derivations
+
+The simulator accepts N0 initial real labels and M synthetic candidates per round
+(both fall back to T), with exactly k selected labels for random/oracle.
+Sections 1–4 derive the unfiltered equal-size fixed-design case; their formulas
+require those assumptions unless an extension is explicitly stated.
+When N0 differs from M, the synthetic design is independently drawn once and reused;
+new real batches use the original inputs with fresh independent label noise. Equal-design mixture theory
+below should not be applied to unequal designs without a new derivation.
+
+Oracle eligibility is |y - x^T w*| <= tau with a fixed tolerance (default 0.1).
+Choose k uniformly from eligible candidates, without replacement. Stop if fewer
+than k pass. Random discard samples k from all M. A and B use this identical
+sampling protocol and differ only in generation-noise scale. This is a binary
+verification analogue of Yi et al.; it does not reproduce their structured
+covariate design or assume that their exact theorems transfer unchanged.
+
+Accumulation is pooled OLS with equal per-row weights, including when N0 differs
+from k. Replenishment normalizes each source and applies fixed mixture masses
+to the selected synthetic batch, retained distribution, and a fresh real-label batch. Historical real and synthetic labels are retained unchanged.
+
 ## 1. Setup
 
 **Data.** Fix a design matrix $X \in \mathbb{R}^{T \times d}$ whose rows are drawn once as $x \sim \mathcal N(0, I_d)$, with $T > d + 1$ so that $X^\top X$ is invertible. The true parameter is $w^\star \in \mathbb{R}^d$ and the noise level is $\sigma^2$.
@@ -18,11 +39,11 @@ $$
 A(Xw + E) = w + AE, \qquad AE \sim \mathcal N\big(0,\ \sigma^2 (X^\top X)^{-1}\big).
 $$
 
-**Training mixture.** Following Eq. 1 of the plan, generation $n$ trains on a weighted mixture of the newest synthetic batch, the previous training set, and fresh real data:
+**Training mixture.** For the equal-size complete-design case, generation $n$ trains on a weighted mixture of the newest synthetic batch, the previous training set, and a fresh real-label batch:
 $$
 P_n = \alpha_n\,\widehat Y_n + \beta_n\,P_{n-1} + \gamma_n\,Y^{\text{real}}_n, \qquad \alpha_n+\beta_n+\gamma_n = 1,
 $$
-fitted by weighted OLS. The weights act as loss weights on each batch.
+fitted by weighted OLS. Replenishment normalizes each source to unit mass before applying its coefficient. Accumulation instead gives all stored observations equal row weights.
  
 | Regime | $\alpha_n$ | $\beta_n$ | $\gamma_n$ |
 |---|---|---|---|
@@ -113,6 +134,11 @@ The noise injected at generation $i$ is diluted by the $i$ batches already in th
 
 ---
 ## 4. Replenishment
+
+Each new real batch uses the original inputs and newly sampled independent noise.
+All historical real and synthetic labels remain unchanged. Source losses are
+normalized before applying alpha, beta, gamma; the derivation below assumes
+equal complete designs and no filtering.
 Replenishment keeps all three weights positive and constant: $\alpha, \beta, \gamma > 0$.
  
 **Key identity: the fit of a mixture is the mixture of the fits.** Every batch uses the same $X$, so weighted OLS on $P_n$ equals the same weighted average of the separate fits. The fit of $P_{n-1}$ is $\hat w_{n-1}$ by definition, so
@@ -159,11 +185,11 @@ $$
 $$
 where $\text{RSS}_n$ is the residual sum of squares of the generation-$n$ fit on its own training set. That set is $T$ labels under replacement and $nT$ under accumulation.
 
-**Under replenishment.** We use
+**Under replenishment with equal complete designs.** We use
 $$
 \hat\sigma_n^2 = \frac{\sum_b \omega_b\,\lVert Y_b - X\hat w_n\rVert^2}{T - d\sum_b\omega_b^2},
 $$
-where $\omega_b$ is the weight of stored batch $b$ (the weights sum to 1). This reduces to the replacement and accumulation estimates and is unbiased when all batches share a mean. Because synthetic batches are centred on $X\hat w_{n-1}$ and real batches on $Xw^\star$, the gap between them is counted as residual, so $\hat\sigma_n^2$ slightly overestimates $\sigma^2$ under replenishment.
+where $\omega_b$ is the weight of independently generated batch $b$ (the weights sum to 1). This reduces to the replacement and accumulation estimates and has an unbiased interpretation for independent homoskedastic errors sharing a common mean. Recursive dependence, selection, and differing batch means prevent a general unbiasedness claim for this estimator.
 
 ### 5.1 Replacement: derivation
 
@@ -198,26 +224,28 @@ Errors are shown divided by $c = \frac{\sigma^2 d}{T-d-1}$.
 | Baseline | Error $/c$ | Purpose |
 |---|---|---|
 | **Real-only fit** ($\hat w_1$, never retrain) | $1$ | Separates *stabilizing* from *improving*: a method must beat this to claim improvement |
-| **Real-only pooling** (OLS on all real batches used so far) | $1/n$ | For replenishment: what the same real data achieve without any synthetic data |
+| **Real-only pooling** | $1/n$ | Fits the same fresh real observations supplied to replenishment |
 | **Real + reference set** (OLS on real data plus the reference set $R$) | $\frac{T-d-1}{T+\lvert R\rvert-d-1}$ | For methods that use $R$ (KL selection, KL regularization): separates the method's gain from simply having more real data |
 
 ### 6.2 Recursion baselines (same regime and weights as the method)
 
+`run_baselines.py` compares only random discard and oracle at matched M and k.
+The unfiltered baseline below remains in the separate `run_experiments.py` reproduction.
+
 | Baseline | Definition | Purpose |
 |---|---|---|
-| **No verification** | The current recursion (Sections 2–4) | Main comparison: does verification help at all? |
-| **Random discard** | Discard synthetic labels at random, at the **same acceptance rate** as the method being compared | Separates "better labels" from "fewer labels", since the verified training set shrinks (Option A) |
-| **Oracle verifier** | Accept iff $\lvert \tilde y - x^\top w^\star\rvert \le \tau$, using the true $w^\star$; tune $\tau$ to the same acceptance rate | Upper bound on what any verifier could achieve |
+| **No verification** | Unfiltered recursion (Sections 2–4), run separately with `run_experiments.py` | Theory reproduction |
+| **Random discard** | Uniformly sample k of M candidates, matching the oracle's candidate and training counts | Control for the effect of selection at a fixed training count |
+| **Oracle verifier** | Accept iff $\lvert \tilde y - x^\top w^\star\rvert \le \tau$, using the true $w^\star$ and fixed $\tau$; uniformly sample k passing candidates (no error ranking) | Privileged-information benchmark; not a universal optimum |
 | **Single imperfect verifier** | Yi et al.: accept iff $\lvert \tilde y - x^\top\theta_c\rvert \le r\lVert x\rVert + \sigma_c$, with bias $\Delta = \lVert\theta_c - w^\star\rVert$ and selectivity $r$ | What complementary verifiers must beat (the best single verifier among those voting) |
 
 **Built-in checks for KL-regularized training.**
 - $\lambda = 0$ should reproduce the no-verification baseline.
 - $\lambda \to \infty$ should reproduce the real-only fit.
 
-### 6.3 Implementation order
+### 6.3 Implementation scope
 
-1. **Now:** no verification, random discard, oracle verifier, real-only fit, real-only pooling.
-2. **With the methods:** real + reference set (with KL selection and KL regularization) and the single imperfect verifier (with complementary verifiers).
+Implemented: unfiltered theory experiments, random/oracle comparisons, and frozen real-only fits. Real-only pooling is the matched reference for replenishment. Planned methods will additionally require real-plus-reference-set and single-imperfect-verifier baselines.
 
 ---
 
