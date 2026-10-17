@@ -1,5 +1,12 @@
 """Shared figure styling and distribution panels."""
 
+# Keep method colors and markers consistent across verifier experiments.
+VERIFIER_COLORS = {"random": "#eb6834", "oracle": "#1baf7a",
+                   "single": "#3575b5", "voting": "#9457b0", "identical": "#6b6b6b"}
+VERIFIER_MARKERS = {"random": "s", "oracle": "^", "single": "o",
+                    "voting": "D", "identical": "v"}
+
+
 def style_axis(ax, xlabel="generation $n$", ylabel=None, log=False):
     if log:
         ax.set_yscale("log")

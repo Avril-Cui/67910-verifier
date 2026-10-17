@@ -37,7 +37,8 @@ from dataclasses import dataclass
 import numpy as np
 
 from util.stats import summarize
-from linear.verifiers import DEFAULT_ORACLE_THRESHOLD, oracle_eligible, uniform_mask
+from linear.verifiers import (DEFAULT_ORACLE_THRESHOLD, oracle_eligible, uniform_mask,
+                              BallVerifiers, approval_mask, vote_diagnostics)
 
 REPLACE = "replace"
 ACCUMULATE = "accumulate"
@@ -52,6 +53,8 @@ NO_VERIFIER = "none"
 RANDOM_DISCARD = "random"
 ORACLE = "oracle"
 VERIFIERS = (NO_VERIFIER, RANDOM_DISCARD, ORACLE)
+IMPERFECT = "imperfect"
+VOTING = "approval_voting"
 
 # Normalized replenishment source masses. Equal complete designs give v_inf = 5/9.
 DEFAULT_REPLENISH_WEIGHTS = (0.4, 0.4, 0.2)
@@ -75,6 +78,7 @@ class RunResult:
     candidate_size: int
     oracle_threshold: float
     eligible_counts: np.ndarray  # before uniform sampling; zero in real-only rounds
+    verifier_diagnostics: dict[str, np.ndarray] | None = None
 
 
 def _batched_solve(A: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -128,6 +132,7 @@ def simulate(
     candidate_size: int | None = None,  # M each synthetic round; defaults to T
     k: int | None = None,  # exact count for random/oracle; ignored by no-verification
     oracle_threshold: float = DEFAULT_ORACLE_THRESHOLD,
+    verifier_config: BallVerifiers | None = None,
 ) -> RunResult:
     """Run one case (regime x fixed/re-estimated sigma x verifier).
 
@@ -164,8 +169,15 @@ def simulate(
     """
     if mode not in MODES + REFERENCE_MODES:
         raise ValueError(f"mode must be one of {MODES + REFERENCE_MODES}, got {mode!r}")
-    if verifier not in VERIFIERS:
-        raise ValueError(f"verifier must be one of {VERIFIERS}, got {verifier!r}")
+    if verifier not in VERIFIERS + (IMPERFECT, VOTING):
+        raise ValueError(f"verifier must be one of {VERIFIERS + (IMPERFECT, VOTING)}, got {verifier!r}")
+    if verifier in (IMPERFECT, VOTING):
+        if not isinstance(verifier_config, BallVerifiers) or verifier_config.offsets.shape[1] != d:
+            raise ValueError("imperfect/voting selection requires a BallVerifiers configuration with dimension d")
+        if verifier == IMPERFECT and len(verifier_config.offsets) != 1:
+            raise ValueError("single imperfect verification requires exactly one center")
+    elif verifier_config is not None:
+        raise ValueError("verifier_config is only used by imperfect/voting selection")
     N0 = T if initial_size is None else initial_size
     M = T if candidate_size is None else candidate_size
     for name, size in (("N0", N0), ("M", M)):
@@ -186,6 +198,10 @@ def simulate(
     S = n_seeds # total num of sims for expectation estimates
     X_real = rng.standard_normal((S, N0, d))
     w_star = rng.standard_normal((S, d))
+    # Controlled simulator construction; these centers remain fixed across rounds.
+    centers = (w_star[:, None, :] + verifier_config.offsets[None, :, :]
+               if verifier_config is not None else None)
+    verifier_diagnostics = {}
 
     X_candidates = (X_real if M == N0 else
                     np.random.default_rng([seed, 3]).standard_normal((S, M, d)))
@@ -247,13 +263,27 @@ def simulate(
                 mask = np.ones((S, batch_size))
                 G_s = XtX
             else:
-                eligible = (np.ones((S, M), dtype=bool) if verifier == RANDOM_DISCARD else
-                            oracle_eligible(Xw(w_hat - w_star) + noise, oracle_threshold))
-                try:
-                    mask = uniform_mask(eligible, k, rng_select).astype(float)
-                except ValueError as exc:
-                    raise ValueError(f"generation {n}, {mode}/{verifier}, "
-                                     f"oracle_threshold={oracle_threshold}: {exc}") from exc
+                if verifier in (IMPERFECT, VOTING):
+                    votes = verifier_config.votes(X, Xw(w_hat) + noise, centers)
+                    eligible = votes.any(axis=-1)
+                    try:
+                        selected = (approval_mask(votes, k, rng_select) if verifier == VOTING
+                                    else uniform_mask(votes[:, :, 0], k, rng_select))
+                    except ValueError as exc:
+                        raise ValueError(f"generation {n}, {mode}/{verifier}: {exc}") from exc
+                    for name, values in vote_diagnostics(votes, selected).items():
+                        if name not in verifier_diagnostics:
+                            verifier_diagnostics[name] = np.zeros((n_gens, S))
+                        verifier_diagnostics[name][n - 1] = values
+                    mask = selected.astype(float)
+                else:
+                    eligible = (np.ones((S, M), dtype=bool) if verifier == RANDOM_DISCARD else
+                                oracle_eligible(Xw(w_hat - w_star) + noise, oracle_threshold))
+                    try:
+                        mask = uniform_mask(eligible, k, rng_select).astype(float)
+                    except ValueError as exc:
+                        raise ValueError(f"generation {n}, {mode}/{verifier}, "
+                                         f"oracle_threshold={oracle_threshold}: {exc}") from exc
                 eligible_counts[n - 1] = eligible.sum(axis=1)
                 G_s = np.einsum("st,std,ste->sde", mask, X, X)
             if n > 1 and verifier == NO_VERIFIER:
@@ -311,7 +341,8 @@ def simulate(
                      weights=tuple(weights) if mode == REPLENISH else None,
                      verifier=verifier, n_accept=k, err=err, sigma2=sigma2,
                      initial_size=N0, candidate_size=M, oracle_threshold=oracle_threshold,
-                     eligible_counts=eligible_counts)
+                     eligible_counts=eligible_counts,
+                     verifier_diagnostics=verifier_diagnostics)
 
 
 def error_scale(d: int, T: int, sigma: float) -> float:

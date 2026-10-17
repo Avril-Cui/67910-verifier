@@ -41,7 +41,7 @@ import numpy as np
 
 from util.stats import bonferroni_z, summarize
 from util.csv_io import write_long_csv, summary_rows
-from util.plotting import style_axis, shared_legend
+from util.plotting import style_axis, shared_legend, VERIFIER_COLORS, VERIFIER_MARKERS
 from linear.labels import mode_label, method_label
 from linear.verifiers import DEFAULT_ORACLE_THRESHOLD
 
@@ -63,8 +63,8 @@ from linear.linreg_recursion import (
 # Fixed categorical colors and distinct markers provide a
 # second encoding. Color = method; each regime gets its own panel.
 COMPARISON_VERIFIERS = (RANDOM_DISCARD, ORACLE)
-COLORS = {RANDOM_DISCARD: "#eb6834", ORACLE: "#1baf7a"}
-MARKERS = {RANDOM_DISCARD: "s", ORACLE: "^"}
+COLORS = VERIFIER_COLORS
+MARKERS = VERIFIER_MARKERS
 REF_COLOR = "#6b6b6b"
 REF_STYLE = {REAL_FIT: ":", REAL_POOL: "--"}
 

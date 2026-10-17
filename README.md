@@ -4,10 +4,12 @@ This repository studies how filtering synthetic training data affects prediction
 error and variance across generations of linear regression models. Each generation
 produces synthetic labels that are used to fit the next model.
 
-Two experiment runners are available:
+Experiment runners:
 
 - `run_experiments.py`: unfiltered replacement, accumulation, and replenishment,
   with checks against fixed-design theory.
+- `run_method3.py`: frozen imperfect verifiers and complementary approval voting
+  (see [definition and comparisons](docs/method_3.md)).
 - `run_baselines.py`: a privileged oracle verifier compared with uniform random
   selection, using the same candidate and selected-training counts.
 
@@ -83,7 +85,7 @@ error. The candidate budget and threshold remain fixed. Setting
 | --- | --- |
 | Replacement | The newly selected synthetic batch |
 | Accumulation | Initial real data and all selected synthetic batches, with equal row weights |
-| Replenishment | New synthetic data, retained data, and a fresh batch of real labels, with per-row weights `(0.4, 0.4, 0.2)` |
+| Replenishment | New synthetic data, retained data, and a fresh batch of real labels, with normalized source masses `(0.4, 0.4, 0.2)` |
 
 **Variant A** generates synthetic noise at the fixed true standard deviation.
 **Variant B** uses the previous model's estimated residual standard deviation.
@@ -95,8 +97,8 @@ synthetic batches share the input matrix; otherwise, synthetic candidates have a
 separate fixed input matrix. Fresh real labels use the initial real inputs with
 new independent noise.
 
-Replenishment weights act per row, so they are not fixed source proportions when
-batch sizes differ. Its fresh real labels also provide additional supervision.
+Replenishment normalizes each source before applying its mixture mass, so
+source proportions remain fixed when batch sizes differ. Its fresh real labels also provide additional supervision.
 These choices, and fixed inputs, define this baseline protocol; see
 [protocol assumptions](docs/data_size.md) for their implications and differences
 from the project plan.
@@ -123,8 +125,8 @@ preservation: filtering can improve the mean while reducing noise variance.
 Variant A plots means with standard errors; Variant B plots means and medians.
 CSVs include configuration metadata and oracle eligibility counts before
 subsampling. Eligibility counts are zero at generation 1, when no filtering occurs.
-The selected-count sweep also changes effective source proportions under
-replenishment's per-row weighting.
+The selected-count sweep changes synthetic sample counts while replenishment
+source proportions remain fixed.
 
 ## Repository layout
 
@@ -133,7 +135,7 @@ run_baselines.py          Verifier comparisons and selected-count sweep
 run_experiments.py        Unfiltered experiments and theory checks
 linear/
   linreg_recursion.py     Simulator and analytical curves
-  verifiers.py           Oracle eligibility and uniform sampling
+  verifiers.py           Oracle, imperfect binary verifiers, and approval voting
   labels.py              Plot labels
 util/                    Plotting, summary statistics, and CSV output
 tests/                  Explicit least-squares and selection checks
@@ -143,5 +145,5 @@ results/                Saved figures and numerical summaries
 
 See [the mathematical setup](docs/linear_model_set_up.md) for derivations and the
 assumptions under which each theory check applies. The implemented experiments
-cover linear baselines; distribution-aware selection, regularization,
-complementary imperfect verifiers, and language-model experiments are future work.
+cover linear baselines and complementary imperfect verifiers; distribution-aware
+selection, regularization, and language-model experiments are future work.
