@@ -78,6 +78,11 @@ class RunResult:
     candidate_size: int
     oracle_threshold: float
     eligible_counts: np.ndarray  # before uniform sampling; zero in real-only rounds
+    kl_lambda: float
+    reference_size: int
+    kl_variance: float
+    drift: np.ndarray  # squared parameter distance from the frozen initial fit
+    reference_kl: np.ndarray  # mean Gaussian predictive KL on fixed reference inputs
     verifier_diagnostics: dict[str, np.ndarray] | None = None
 
 
@@ -132,6 +137,9 @@ def simulate(
     candidate_size: int | None = None,  # M each synthetic round; defaults to T
     k: int | None = None,  # exact count for random/oracle; ignored by no-verification
     oracle_threshold: float = DEFAULT_ORACLE_THRESHOLD,
+    kl_lambda: float = 0.0,
+    reference_size: int = 100,
+    kl_variance: float = 1.0,
     verifier_config: BallVerifiers | None = None,
 ) -> RunResult:
     """Run one case (regime x fixed/re-estimated sigma x verifier).
@@ -160,13 +168,27 @@ def simulate(
     reduces to RSS / (k - d) for replacement, RSS / (#rows - d) for accumulation, and
     weighted RSS / (T - d sum_b omega_b^2) for equal-size full-batch replenishment,
     where omega_b is the weight of each independently generated batch.
-    Filtering and recursive dependence do not preserve the unbiased-noise interpretation.
+    Filtering, recursive dependence, and KL regularization do not preserve the
+    unbiased-noise interpretation. Positive kl_lambda anchors mean predictions to
+    the frozen generation-1 fit on independent reference_size inputs, using fixed
+    Gaussian variance kl_variance. See docs/method_2.md for the normalized objective.
 
     Calls with the same ``seed`` and sizes consume the random stream in the same
     order, so all cases share X, w_star and the standard-normal draws E_n
     (common random numbers). Selection uses a separate stream. Replenishment and REAL_POOL share
     an independent fresh-real stream.
     """
+    # Method 2 uses mean half-squared supervised loss and fixed-variance
+    # Gaussian predictive KL. See docs/method_2.md for the objective.
+    if not np.isfinite(kl_lambda) or kl_lambda < 0:
+        raise ValueError("kl_lambda must be finite and nonnegative")
+    if not np.isfinite(kl_variance) or kl_variance <= 0:
+        raise ValueError("kl_variance must be finite and positive")
+    if (isinstance(reference_size, bool) or not isinstance(reference_size, (int, np.integer))
+            or reference_size < 1):
+        raise ValueError("reference_size must be a positive integer")
+    if kl_lambda > 0 and mode in REFERENCE_MODES:
+        raise ValueError("real-only reference modes do not use KL regularization")
     if mode not in MODES + REFERENCE_MODES:
         raise ValueError(f"mode must be one of {MODES + REFERENCE_MODES}, got {mode!r}")
     if verifier not in VERIFIERS + (IMPERFECT, VOTING):
@@ -208,6 +230,14 @@ def simulate(
     G_real = np.einsum("std,ste->sde", X_real, X_real)
     G_candidates = (G_real if M == N0 else
                     np.einsum("std,ste->sde", X_candidates, X_candidates))
+
+    # Independent inputs, no labels, never added to training or evaluation data.
+    X_ref = np.random.default_rng([seed, 4]).standard_normal((S, reference_size, d))
+    C_ref = np.einsum("std,ste->sde", X_ref, X_ref) / reference_size
+    drift = np.zeros((n_gens, S))
+    reference_kl = np.zeros((n_gens, S))
+    w_initial = None
+    data_gradient = np.zeros((S, d))  # sum omega X^T(y-Xw), nonzero under KL
 
     def Xt(v):  # X^T v, v: (S, T) -> (S, d)
         return np.einsum("std,st->sd", X, v)
@@ -317,16 +347,33 @@ def simulate(
         else:
             within_r = 0.0
 
-        m = _batched_solve(G_new, step) if parts else np.zeros((S, d))
+        if kl_lambda > 0 and n > 1:
+            penalty = (kl_lambda / kl_variance) * wsum_new[:, None, None] * C_ref
+            step += beta * data_gradient
+            step += np.einsum("sde,se->sd", penalty, w_initial - w_hat)
+            m = _batched_solve(G_new + penalty, step)
+        else:
+            m = _batched_solve(G_new, step) if parts else np.zeros((S, d))
         w_hat = w_hat + m
+        if n == 1:
+            w_initial = w_hat.copy()
 
-        # Parallel-axis update. The old pool's G-weighted deviations from w_hat_{n-1}
-        # sum to zero (normal equations), so shifting its centre adds m^T G m.
+        # Parallel-axis update of the stored data residual sum of squares.
         within = beta * within + alpha * within_s + gamma * within_r
-        between = beta * (between + M_norm(m, G)) if beta > 0 else np.zeros(S)
+        # A regularized fit is not the data-only least-squares centre: retain
+        # the cross term when shifting historical residuals to the new fit.
+        old_cross = 2 * np.einsum("sd,sd->s", m, data_gradient)
+        between = beta * (between + M_norm(m, G) - old_cross) if beta > 0 else np.zeros(S)
         for wt, G_b, a_b in parts:
             between = between + wt * M_norm(a_b - m, G_b)
+        if kl_lambda > 0:
+            data_gradient = beta * (data_gradient - np.einsum("sde,se->sd", G, m))
+            for wt, G_b, a_b in parts:
+                data_gradient += wt * np.einsum("sde,se->sd", G_b, a_b - m)
         G, wsum = G_new, wsum_new
+        delta_initial = w_hat - w_initial
+        drift[n - 1] = np.einsum("sd,sd->s", delta_initial, delta_initial)
+        reference_kl[n - 1] = M_norm(delta_initial, C_ref) / (2 * kl_variance)
 
         dof = wsum - np.trace(np.linalg.solve(G, K), axis1=1, axis2=2)
         s2 = (within + between) / dof
@@ -341,7 +388,9 @@ def simulate(
                      weights=tuple(weights) if mode == REPLENISH else None,
                      verifier=verifier, n_accept=k, err=err, sigma2=sigma2,
                      initial_size=N0, candidate_size=M, oracle_threshold=oracle_threshold,
-                     eligible_counts=eligible_counts,
+                     eligible_counts=eligible_counts, kl_lambda=kl_lambda,
+                     reference_size=reference_size, kl_variance=kl_variance,
+                     drift=drift, reference_kl=reference_kl,
                      verifier_diagnostics=verifier_diagnostics)
 
 

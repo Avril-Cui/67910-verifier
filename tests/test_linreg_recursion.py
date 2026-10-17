@@ -98,7 +98,8 @@ def test_replenish_matches_explicit_weighted_lstsq():
 
 
 def _reference_general(d, T, sigma, n_gens, mode, weights, verifier, k, reestimate_sigma, seed,
-                       initial_size=None, candidate_size=None, oracle_threshold=np.inf):
+                       initial_size=None, candidate_size=None, oracle_threshold=np.inf,
+                       kl_lambda=0.0, reference_size=100, kl_variance=1.0):
     """Literal version of everything: store accepted rows per batch, weighted lstsq."""
     rng = np.random.default_rng(seed)
     rng_real = np.random.default_rng([seed, 1])
@@ -109,6 +110,7 @@ def _reference_general(d, T, sigma, n_gens, mode, weights, verifier, k, reestima
     w_star = rng.standard_normal((1, d))[0]
     X_candidates = (X_real if M == N0 else
                     np.random.default_rng([seed, 3]).standard_normal((1, M, d))[0])
+    Xref = np.random.default_rng([seed, 4]).standard_normal((1, reference_size, d))[0]
     w_hat, scale = w_star, sigma
     batches, errs, sig2s = [], [], []  # (X_b, Y_b, omega_b)
     for n in range(1, n_gens + 1):
@@ -141,7 +143,15 @@ def _reference_general(d, T, sigma, n_gens, mode, weights, verifier, k, reestima
         sw = np.concatenate([np.full(len(Yb), np.sqrt(o)) for _, Yb, o in batches])
         Xn = np.vstack([Xb for Xb, _, _ in batches])
         Yn = np.concatenate([Yb for _, Yb, _ in batches])
-        w_hat = np.linalg.lstsq(sw[:, None] * Xn, sw * Yn, rcond=None)[0]
+        if n == 1 or kl_lambda == 0:
+            w_hat = np.linalg.lstsq(sw[:, None] * Xn, sw * Yn, rcond=None)[0]
+            if n == 1:
+                anchor = w_hat.copy()
+        else:
+            weight = np.sqrt(kl_lambda / kl_variance * np.sum(sw**2) / len(Xref))
+            design = np.vstack([sw[:, None] * Xn, weight * Xref])
+            targets = np.concatenate([sw * Yn, weight * (Xref @ anchor)])
+            w_hat = np.linalg.lstsq(design, targets, rcond=None)[0]
         G = sum(o * Xb.T @ Xb for Xb, _, o in batches)
         Kmat = sum(o**2 * Xb.T @ Xb for Xb, _, o in batches)
         wrss = sum(o * np.sum((Yb - Xb @ w_hat) ** 2) for Xb, Yb, o in batches)
