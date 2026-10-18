@@ -10,9 +10,10 @@ Experiment runners:
   with checks against fixed-design theory.
 - `run_method3.py`: frozen imperfect verifiers and complementary approval voting
   (see [definition and comparisons](docs/method_3.md)).
-- `run_method1.py`: Gaussian KL-guided batch selection on the next training
-  mixture, anchored by default to the initial real sample, with delta set from
-  the real-data noise floor via `--delta-quantile` (see [objective and usage](docs/method_1.md)).
+- `run_method1.py`: Method 1, KL-guided batch selection. Trims each synthetic batch until its
+  fitted conditional Gaussian is within delta of a reference fitted to all real data seen so far;
+  sweeps the strictness q, picks q per regime on validation seeds, and compares with the
+  unfiltered control and a matched random discard (see [method and results](docs/method_1.md)).
 - `run_method2.py`: Method 2 KL regularization with a frozen initial model,
   fixed reference inputs, and overlays on the original A/B setups
   (see [objective and usage](docs/method_2.md)).

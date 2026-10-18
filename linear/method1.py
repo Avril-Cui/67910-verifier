@@ -1,242 +1,238 @@
-"""Variable-size KL-selected recursion, using the existing fixed-design protocol.
+"""Method 1: KL-guided batch selection (docs/method_1.md).
 
-Separate from fixed-k verifiers: each trajectory may retain a different number
-of rows. Weighted QR summaries keep O(d^2) historical state per trajectory.
-
-Reference distribution (the plan's P_0 hat):
-* ``reference="initial"`` (default): a Gaussian fitted to the initial real
-  sample (X_real, Y_1), i.e. the generation-1 training data. No real labels
-  beyond the baselines' are used, and the mixture KL is exactly 0 at
-  generation 1, so the constraint measures drift away from the original data.
-* ``reference="independent"``: a separate labeled real set of size
-  ``reference_size`` on fresh inputs (stream [seed, 5]). This adds real labels
-  the baselines never see; kept to reproduce earlier results.
+Each synthetic candidate batch is trimmed by greedy backward elimination until the
+conditional Gaussian fitted to the kept rows is within ``delta`` of a reference
+fitted to real data. Training then follows the usual regime on the kept rows.
 """
 from dataclasses import dataclass
 
-# Import the shared simulator first to honor its BLAS thread configuration.
-from linear.linreg_recursion import MODES, DEFAULT_REPLENISH_WEIGHTS, check_weights
-from linear.kl_selection import Moments, select_batch, gaussian_kl
+from linear.linreg_recursion import MODES, REPLACE, ACCUMULATE, REPLENISH, DEFAULT_REPLENISH_WEIGHTS, check_weights
 import numpy as np
 
+REFERENCES = ('real_pool', 'initial')
+STATISTICS = ('decoupled', 'jeffreys')
+ON_INFEASIBLE = ('best', 'keep_min', 'raise')
 
-REFERENCES = ('initial', 'independent')
+
+def default_n_min(d, M):
+    return max(d + 2, min(2 * d, M // 2))
+
+
+def divergence(w, s2, w_ref, s0_sq, sigma_x, statistic='decoupled'):
+    """D between N(x^T w_ref, s0^2) and N(x^T w, s^2), averaged over sigma_x.
+
+    Returns (D, Delta / s0^2, r = s^2 / s0^2); w and s2 may carry a leading batch axis.
+    """
+    diff = w - w_ref
+    delta = np.einsum('...i,ij,...j->...', diff, sigma_x, diff)
+    r = s2 / s0_sq
+    with np.errstate(divide='ignore'):
+        variance = (r + 1 / r - 2) / 4
+        if statistic == 'decoupled':
+            D = delta / (2 * s0_sq) + variance
+        else:
+            D = variance + delta * (1 / s2 + 1 / s0_sq) / 4
+    return D, delta / s0_sq, r
+
+
+def null_divergence(d, M, n_draws, statistic='decoupled', seed=0):
+    """D of a full batch drawn from the reference model (shared inputs, N0 = M)."""
+    rng = np.random.default_rng(seed)
+    delta = rng.chisquare(d, n_draws) / M
+    r = rng.chisquare(M - d, n_draws) / (M - d)
+    variance = (r + 1 / r - 2) / 4
+    if statistic == 'decoupled':
+        return delta / 2 + variance
+    return variance + delta * (1 / r + 1) / 4
+
+
+def delta_for_quantile(q, d, M, statistic='decoupled', n_draws=10**6, seed=10000):
+    if not 0 < q < 1:
+        raise ValueError('q must be in (0, 1)')
+    return float(np.quantile(null_divergence(d, M, n_draws, statistic, seed), q))
+
+
+def _fit(X, y):
+    gram_inv = np.linalg.inv(X.T @ X)
+    w = gram_inv @ (X.T @ y)
+    resid = y - X @ w
+    return w, resid @ resid, gram_inv, resid
+
+
+def _drop_one_divergences(X, y, ref, statistic):
+    """D after deleting each row, from exact leave-one-out OLS updates."""
+    w, rss, gram_inv, resid = _fit(X, y)
+    lever = np.einsum('id,de,ie->i', X, gram_inv, X)
+    keep = 1 - lever
+    with np.errstate(divide='ignore', invalid='ignore'):
+        scale = resid / keep
+        w_loo = w - (X @ gram_inv) * scale[:, None]
+        s2_loo = (rss - resid * scale) / (len(y) - 1 - X.shape[1])
+        D = divergence(w_loo, s2_loo, *ref, statistic)[0]
+    return np.where(keep > 1e-10, D, np.inf)
+
+
+def _batch_divergence(X, y, ref, statistic):
+    w, rss, _, _ = _fit(X, y)
+    return divergence(w, rss / (len(y) - X.shape[1]), *ref, statistic)
+
+
+@dataclass
+class Selection:
+    mask: np.ndarray
+    D: float
+    D_full: float
+    feasible: bool
+
+
+def select_batch(X, y, ref, delta, n_min, statistic='decoupled', on_infeasible='best'):
+    """Largest greedy subset with D <= delta; ``ref`` is (w_ref, s0^2, sigma_x)."""
+    mask = np.ones(len(y), dtype=bool)
+    D = D_full = float(_batch_divergence(X, y, ref, statistic)[0])
+    best_D, best_mask = D, mask.copy()
+    while D > delta and mask.sum() > n_min:
+        rows = np.flatnonzero(mask)
+        scores = _drop_one_divergences(X[rows], y[rows], ref, statistic)
+        j = int(np.argmin(scores))
+        mask[rows[j]] = False
+        D = float(scores[j])
+        if D < best_D:
+            best_D, best_mask = D, mask.copy()
+    feasible = D <= delta
+    if not feasible:
+        if on_infeasible == 'raise':
+            raise ValueError(f'D={D:.4g} > delta={delta:.4g} at n_min={n_min}')
+        if on_infeasible == 'best':
+            D, mask = best_D, best_mask
+    return Selection(mask, D, D_full, feasible)
 
 
 @dataclass
 class Method1Result:
+    """Arrays have shape (n_gens, n_seeds); selection diagnostics are NaN at generation 1."""
     mode: str
     reestimate_sigma: bool
     err: np.ndarray
     sigma2: np.ndarray
-    accepted_counts: np.ndarray
-    mixture_kl: np.ndarray
-    full_pool_kl: np.ndarray
+    real_err: np.ndarray
+    kept: np.ndarray
     feasible: np.ndarray
-    selected_masks: np.ndarray | None
+    D_full: np.ndarray
+    D_selected: np.ndarray
+    delta_ratio: np.ndarray
+    var_ratio: np.ndarray
 
 
-def simulate_method1(d, T, sigma, n_gens, n_seeds, mode, reestimate_sigma,
-                     *, delta=1., n_min=None, reference_size=100, ridge=1e-6,
-                     seed=0, initial_size=None, candidate_size=None,
-                     weights=DEFAULT_REPLENISH_WEIGHTS, on_infeasible='raise',
-                     record_masks=False, reference='initial', null_labels=False):
-    """Select synthetic rows so the next training mixture stays close to a real reference.
+def _qr_root(blocks):
+    return np.linalg.qr(np.concatenate(blocks, axis=1), mode='r')
 
-    The reference is the initial real sample by default (see the module
-    docstring); ``reference="independent"`` uses a separate labeled real set.
 
-    ``delta`` is a scalar or an array of length ``n_gens`` (one threshold per
-    generation; entry 0 is unused because generation 1 is the unfiltered real fit).
+def _solve_root(root, d):
+    return np.linalg.solve(root[:, :d, :d], root[:, :d, d, None])[..., 0]
 
-    ``null_labels=True`` replaces every synthetic batch with fresh real labels
-    (true w_star, true sigma) on the candidate inputs. With delta=inf this gives
-    the regime's noise floor: the mixture KL when synthetic data is as good as
-    real. See ``calibrate_deltas``.
 
-    Generation 1 is the unfiltered real OLS fit. Later generations use the same
-    candidate budget and independent noise streams as simulate(). No extra
-    candidates are generated after a failed constraint. Default failure policy
-    raises; explicit keep_min returns the minimum-size greedy set and flags the
-    round infeasible. This policy does not claim to satisfy the constraint.
+def simulate_method1(d, T, sigma, n_gens, n_seeds, mode, reestimate_sigma, *,
+                     delta=np.inf, seed=0, weights=DEFAULT_REPLENISH_WEIGHTS, n_min=None,
+                     reference='real_pool', statistic='decoupled', on_infeasible='best',
+                     matched_counts=None):
+    """Recursive regression with Method 1 selection; shares random streams with simulate().
+
+    Real and synthetic rows share one fixed design X (N0 = M = T). With
+    ``matched_counts`` (n_gens, n_seeds), each batch instead keeps that many rows
+    chosen uniformly at random (stream [seed, 7]); delta is then ignored.
     """
-    N0 = T if initial_size is None else initial_size
-    M = T if candidate_size is None else candidate_size
-    n_min = d + 2 if n_min is None else n_min
-    if reference not in REFERENCES:
-        raise ValueError(f'reference must be one of {REFERENCES}, got {reference!r}')
-    checks = [('d', d, 1), ('N0', N0, d+2), ('M', M, d+2), ('n_gens', n_gens, 1),
-              ('n_seeds', n_seeds, 1), ('n_min', n_min, d+2)]
-    if reference == 'independent':
-        checks.append(('reference_size', reference_size, d+2))
-    for name, value, lower in checks:
-        if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value < lower:
-            raise ValueError(f'{name} must be an integer >= {lower}')
-    if n_min > M or mode not in MODES:
-        raise ValueError('need n_min <= M and a supported recursion mode')
-    if not np.isfinite(sigma) or sigma <= 0:
-        raise ValueError('sigma must be finite and positive')
-    deltas = np.broadcast_to(np.asarray(delta, dtype=float), (n_gens,)).copy() \
-        if np.ndim(delta) == 0 else np.asarray(delta, dtype=float)
-    if deltas.shape != (n_gens,):
-        raise ValueError(f'delta must be a scalar or have length n_gens={n_gens}')
-    if np.isnan(deltas).any() or (deltas < 0).any() or not np.isfinite(ridge) or ridge <= 0:
-        raise ValueError('need delta >= 0 (or inf), finite ridge > 0')
-    if on_infeasible not in ('raise', 'keep_min'):
-        raise ValueError("on_infeasible must be 'raise' or 'keep_min'")
-    weights = check_weights(weights)
+    if mode not in MODES or reference not in REFERENCES or statistic not in STATISTICS:
+        raise ValueError(f'need mode in {MODES}, reference in {REFERENCES}, statistic in {STATISTICS}')
+    if on_infeasible not in ON_INFEASIBLE:
+        raise ValueError(f'on_infeasible must be one of {ON_INFEASIBLE}')
+    n_min = default_n_min(d, T) if n_min is None else n_min
+    if not d + 2 <= n_min <= T:
+        raise ValueError('need d + 2 <= n_min <= T')
+    alpha, beta, gamma = check_weights(weights)
+
     rng = np.random.default_rng(seed)
     rng_real = np.random.default_rng([seed, 1])
-    X_real = rng.standard_normal((n_seeds, N0, d))
-    truth = rng.standard_normal((n_seeds, d))
-    X_candidates = (X_real if M == N0 else
-                    np.random.default_rng([seed, 3]).standard_normal((n_seeds, M, d)))
-    if reference == 'independent':
-        rng_ref = np.random.default_rng([seed, 5])
-        X_ref = rng_ref.standard_normal((n_seeds, reference_size, d))
-        y_ref = (np.einsum('srd,sd->sr', X_ref, truth)
-                 + sigma * rng_ref.standard_normal((n_seeds, reference_size)))
-        ref_moments = [Moments.from_rows(np.column_stack((X_ref[s], y_ref[s])))
-                       for s in range(n_seeds)]
-    else:
-        ref_moments = [None] * n_seeds  # filled from (X_real, Y_1) at generation 1
-    shape = (n_gens, n_seeds)
-    err, sigma2, kl, full_kl = [np.empty(shape) for _ in range(4)]
-    accepted = np.zeros(shape, dtype=int)
+    rng_random = np.random.default_rng([seed, 7])
+    S = n_seeds
+    X = rng.standard_normal((S, T, d))
+    w_star = rng.standard_normal((S, d))
+    gram = np.einsum('std,ste->sde', X, X)
+    sigma_x = gram / T
+
+    shape = (n_gens, S)
+    err, sigma2, real_err = (np.empty(shape) for _ in range(3))
+    kept = np.full(shape, np.nan)
+    D_full, D_selected, delta_ratio, var_ratio = (np.full(shape, np.nan) for _ in range(4))
     feasible = np.ones(shape, dtype=bool)
-    masks = np.zeros((n_gens, n_seeds, M), dtype=bool) if record_masks else None
-    w = truth.copy()
-    scale = np.full(n_seeds, sigma)
-    history = [None] * n_seeds
-    roots = [None] * n_seeds
-    K = np.zeros((n_seeds, d, d))
-    for generation in range(n_gens):
-        X = X_real if generation == 0 else X_candidates
-        if null_labels and generation > 0:
-            # Fresh real labels in place of synthetic ones (calibration only).
-            noise = rng.standard_normal((n_seeds, X.shape[1])) * sigma
-            labels = np.einsum('smd,sd->sm', X, truth) + noise
-        else:
-            noise = rng.standard_normal((n_seeds, X.shape[1])) * scale[:, None]
-            labels = np.einsum('smd,sd->sm', X, w) + noise
-        fresh = None
-        if generation > 0 and mode == 'replenish' and weights[2] > 0:
-            fresh = np.einsum('smd,sd->sm', X_real, truth) + sigma * rng_real.standard_normal((n_seeds, N0))
-        for s in range(n_seeds):
-            candidates = np.column_stack((X[s], labels[s]))
-            real_rows = None if fresh is None else np.column_stack((X_real[s], fresh[s]))
-            if generation == 0:
-                selected = candidates
-                mixture = Moments.from_rows(selected)
-                a, b, g = 1., 0., 0.
-                if reference == 'initial':
-                    ref_moments[s] = mixture  # the initial real sample (X_real, Y_1)
-            else:
-                if mode == 'replace':
-                    background, mass = None, None
-                    b, g = 0., 0.
-                elif mode == 'accumulate':
-                    background, mass = history[s], None
-                    b, g = 1., 0.
+
+    y = np.einsum('std,sd->st', X, w_star) + sigma * rng.standard_normal((S, T))
+    rows = np.concatenate([X, y[..., None]], axis=2)
+    root = ref_root = _qr_root([rows])
+    n_real = T
+    K = gram.copy()
+    total = np.full(S, float(T))
+    w = _solve_root(root, d)
+    scale = np.full(S, sigma)
+
+    for n in range(n_gens):
+        if n > 0:
+            noise = scale[:, None] * rng.standard_normal((S, T))
+            y = np.einsum('std,sd->st', X, w) + noise
+            real = None
+            if mode == REPLENISH:
+                y_real = np.einsum('std,sd->st', X, w_star) + sigma * rng_real.standard_normal((S, T))
+                real = np.concatenate([X, y_real[..., None]], axis=2)
+                if reference == 'real_pool':
+                    ref_root = _qr_root([ref_root, real])
+                    n_real += T
+            w_ref = _solve_root(ref_root, d)
+            s0_sq = ref_root[:, d, d] ** 2 / (n_real - d)
+            keys = rng_random.random((S, T)) if matched_counts is not None else None
+
+            mask = np.ones((S, T), dtype=bool)
+            for s in range(S):
+                ref = (w_ref[s], s0_sq[s], sigma_x[s])
+                if matched_counts is not None:
+                    mask[s] = False
+                    mask[s, np.argsort(keys[s])[:int(matched_counts[n, s])]] = True
+                    D_full[n, s] = _batch_divergence(X[s], y[s], ref, statistic)[0]
                 else:
-                    mass, retained, real_mass = weights
-                    b, g = retained / history[s].mass, real_mass / N0
-                    background = history[s].scaled(b)
-                    if real_rows is not None:
-                        background = background.merge(Moments.from_rows(real_rows).scaled(g))
-                try:
-                    choice = select_batch(candidates, ref_moments[s], delta=deltas[generation], n_min=n_min,
-                                          background=background, synthetic_mass=mass, ridge=ridge,
-                                          on_infeasible=on_infeasible)
-                except ValueError as exc:
-                    raise ValueError(f'generation {generation+1}, simulation {s}, {mode}: {exc}') from exc
-                selected = candidates[choice.mask]
-                mixture = choice.mixture
-                a = 1. if mode != 'replenish' else weights[0] / len(selected)
-                accepted[generation, s] = len(selected) if a > 0 else 0
-                feasible[generation, s] = choice.feasible
-                full_kl[generation, s] = choice.initial_kl
-                if masks is not None and a > 0:
-                    masks[generation, s] = choice.mask
-            # QR of [X,y] summarizes the weighted data, including its residual.
-            # Updating this square root avoids subtracting large RSS terms when
-            # Variant B's synthetic noise nearly vanishes.
-            pieces = []
-            K[s] *= b*b
-            if b > 0:
-                pieces.append(np.sqrt(b) * roots[s])
-            if a > 0:
-                pieces.append(np.sqrt(a) * selected)
-                K[s] += a*a * selected[:, :d].T @ selected[:, :d]
-            if g > 0:
-                pieces.append(np.sqrt(g) * real_rows)
-                K[s] += g*g * X_real[s].T @ X_real[s]
-            root = np.linalg.qr(np.vstack(pieces), mode='r')
-            roots[s], history[s] = root, mixture
-            w[s] = np.linalg.solve(root[:d, :d], root[:d, d])
-            gram = root[:, :d].T @ root[:, :d]
-            dof = mixture.mass - np.trace(np.linalg.solve(gram, K[s]))
-            if dof <= 0:
-                raise ValueError('nonpositive residual degrees of freedom')
-            sigma2[generation, s] = root[d, d]**2 / dof
-            err[generation, s] = np.sum((w[s] - truth[s])**2)
-            kl[generation, s] = gaussian_kl(*ref_moments[s].gaussian(ridge), *mixture.gaussian(ridge))
-            if generation == 0:
-                full_kl[generation, s] = kl[generation, s]
+                    choice = select_batch(X[s], y[s], ref, delta, n_min, statistic, on_infeasible)
+                    mask[s], feasible[n, s], D_full[n, s] = choice.mask, choice.feasible, choice.D_full
+                D_selected[n, s], delta_ratio[n, s], var_ratio[n, s] = _batch_divergence(
+                    X[s, mask[s]], y[s, mask[s]], ref, statistic)
+            k = mask.sum(axis=1)
+            kept[n] = k
+
+            selected = np.concatenate([X, y[..., None]], axis=2) * mask[..., None]
+            gram_sel = np.einsum('st,std,ste->sde', mask, X, X)
+            if mode == REPLACE:
+                a, b, g = np.ones(S), 0., 0.
+            elif mode == ACCUMULATE:
+                a, b, g = np.ones(S), 1., 0.
+            else:
+                a, b, g = alpha / k, beta / total, gamma / T
+            b = np.broadcast_to(b, (S,))
+            blocks = [np.sqrt(a)[:, None, None] * selected]
+            if np.any(b > 0):
+                blocks.insert(0, np.sqrt(b)[:, None, None] * root)
+            if real is not None:
+                blocks.append(np.sqrt(g) * real)
+            root = _qr_root(blocks)
+            K = (b ** 2)[:, None, None] * K + (a ** 2)[:, None, None] * gram_sel
+            total = b * total + a * k
+            if real is not None:
+                K = K + g ** 2 * gram
+                total = total + g * T
+            w = _solve_root(root, d)
+
+        G = np.einsum('sji,sjk->sik', root[:, :d, :d], root[:, :d, :d])
+        dof = total - np.trace(np.linalg.solve(G, K), axis1=1, axis2=2)
+        sigma2[n] = root[:, d, d] ** 2 / dof
+        err[n] = np.sum((w - w_star) ** 2, axis=1)
+        real_err[n] = np.sum((_solve_root(ref_root, d) - w_star) ** 2, axis=1)
         if reestimate_sigma:
-            scale = np.sqrt(sigma2[generation])
-    return Method1Result(mode, reestimate_sigma, err, sigma2, accepted, kl, full_kl, feasible, masks)
+            scale = np.sqrt(sigma2[n])
 
-
-def null_reference_kl(d, T, n_seeds, *, seed=0, ridge=1e-6, initial_size=None,
-                      candidate_size=None):
-    """Method 1 statistic when synthetic labels are exactly as good as real ones.
-
-    For each draw: fit a Gaussian to an initial real sample (X_real, Y_1), relabel
-    the candidate inputs with independent real labels Y' = X w_star + sigma E',
-    and return KL(initial || relabelled). This is the noise floor of the
-    ``reference="initial"`` constraint for a full replacement batch; quantiles of
-    it are a natural scale for delta.
-
-    The value does not depend on w_star or sigma: the map (x, y) -> (x, (y - x^T w_star)/sigma)
-    is the same invertible linear map for both Gaussians, and KL is invariant to it
-    (up to the tiny numerical ridge). So only d, N0 and M matter. Uses its own random stream ([seed, 6]).
-    """
-    N0 = T if initial_size is None else initial_size
-    M = T if candidate_size is None else candidate_size
-    if min(N0, M) < d + 2 or n_seeds < 1:
-        raise ValueError('need N0, M >= d + 2 and n_seeds >= 1')
-    rng = np.random.default_rng([seed, 6])
-    X0 = rng.standard_normal((n_seeds, N0, d))
-    Xc = X0 if M == N0 else rng.standard_normal((n_seeds, M, d))
-    y0 = rng.standard_normal((n_seeds, N0))  # w_star = 0, sigma = 1 without loss of generality
-    yc = rng.standard_normal((n_seeds, M))
-    return np.array([
-        gaussian_kl(*Moments.from_rows(np.column_stack((X0[s], y0[s]))).gaussian(ridge),
-                    *Moments.from_rows(np.column_stack((Xc[s], yc[s]))).gaussian(ridge))
-        for s in range(n_seeds)])
-
-
-def calibrate_deltas(quantile, d, T, n_gens, n_seeds, mode, *, seed=0, ridge=1e-6,
-                     initial_size=None, candidate_size=None,
-                     weights=DEFAULT_REPLENISH_WEIGHTS):
-    """Per-generation thresholds from the regime's real-data noise floor.
-
-    Runs the regime with every synthetic batch replaced by fresh real labels
-    (``null_labels=True``, no selection) and returns, for each generation, the
-    ``quantile`` of the mixture KL across ``n_seeds`` draws. Rejecting batches
-    above it means "reject synthetic data that looks less real than a fresh real
-    batch would, ``quantile`` of the time". Entry 0 (the real fit) is inf.
-
-    The null runs use the true sigma throughout, so the thresholds are the same
-    for Variants A and B. Use a seed disjoint from evaluation runs.
-    """
-    if not 0 < quantile < 1:
-        raise ValueError('quantile must be in (0, 1)')
-    null = simulate_method1(d, T, 1., n_gens, n_seeds, mode, False, delta=np.inf,
-                            ridge=ridge, seed=seed, initial_size=initial_size,
-                            candidate_size=candidate_size, weights=weights,
-                            reference='initial', null_labels=True)
-    deltas = np.quantile(null.mixture_kl, quantile, axis=1)
-    deltas[0] = np.inf
-    return deltas
+    return Method1Result(mode, reestimate_sigma, err, sigma2, real_err, kept, feasible,
+                         D_full, D_selected, delta_ratio, var_ratio)

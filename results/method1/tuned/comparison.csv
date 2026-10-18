@@ -1,7 +1,0 @@
-variant,regime,delta,status,baseline_mean,selected_mean,paired_difference,paired_se,median,sigma2_mean,accepted_mean,reason
-A,replace,4.77639,failed held-out constraint,2.54104,,,,,,,"generation 10, simulation 42, replace: greedy KL constraint infeasible: KL=8.80373 > delta=4.77639 at n_min=12; no retry or silent threshold relaxation"
-A,accumulate,2.0255,failed held-out constraint,0.420822,,,,,,,"generation 2, simulation 51, accumulate: greedy KL constraint infeasible: KL=2.28168 > delta=2.0255 at n_min=12; no retry or silent threshold relaxation"
-A,replenish,1.83401,failed held-out constraint,0.139974,,,,,,,"generation 2, simulation 51, replenish: greedy KL constraint infeasible: KL=2.01026 > delta=1.83401 at n_min=12; no retry or silent threshold relaxation"
-B,replace,inf,feasible,84.0765,84.0765,0,0,14.9931,3.67509e-09,20,
-B,accumulate,36.0933,feasible,1.68314,1.68314,0,0,1.37457,0.676161,20,
-B,replenish,inf,feasible,0.715913,0.715913,0,0,0.553269,1.09015,20,

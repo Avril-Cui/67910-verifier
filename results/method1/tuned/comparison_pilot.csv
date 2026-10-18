@@ -1,7 +1,0 @@
-variant,regime,delta,status,baseline_mean,selected_mean,paired_difference,paired_se,median,sigma2_mean,accepted_mean,reason
-A,replace,4.89898,failed held-out constraint,2.6643,,,,,,,"generation 4, simulation 0, replace: greedy KL constraint infeasible: KL=9.93761 > delta=4.89898 at n_min=12; no retry or silent threshold relaxation"
-A,accumulate,2.21336,feasible,0.397322,0.386827,-0.0104943,0.00499113,0.349638,0.964894,49.7661,
-A,replenish,2.21336,feasible,0.14748,0.146963,-0.000516749,0.000263513,0.121341,1.0233,49.8006,
-B,replace,inf,feasible,151.601,151.601,0,0,17.7861,6.49588e-08,20,
-B,accumulate,inf,feasible,1.5712,1.5712,0,0,1.40811,0.725853,20,
-B,replenish,inf,feasible,0.631525,0.631525,0,0,0.513287,1.11822,20,

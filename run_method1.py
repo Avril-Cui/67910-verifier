@@ -1,135 +1,155 @@
-"""Method 1 versus unfiltered recursion, with selection diagnostics and CSVs.
+"""Method 1 experiments (docs/method_1.md, Sections 4 and 6).
 
-The reference is the initial real sample by default. Set one delta for every
-generation, or per-generation thresholds delta_n calibrated separately for each
-regime as a quantile of its real-data noise floor (calibrate_deltas):
-    python3 run_method1.py --delta-quantile 0.9 --on-infeasible keep_min
+For each variant and regime: choose q on validation seeds (lowest final error, ties to
+the looser q), and report every q on test seeds against the unfiltered control and a
+matched random discard. Writes, per variant, sweep_<v>.csv (one row per q),
+curves_<v>.csv (per-generation summaries at the chosen q), run_<v>.json and
+sweep_<v>.png, then the per-regime figures method1_<regime>.png.
 
-Earlier runs used a separate labeled reference set:
-    python3 run_method1.py --reference independent --delta 0.5 --on-infeasible keep_min
-
-The default failure policy raises when the greedy path cannot meet the bound.
+    python3 run_method1.py
+    python3 run_method1.py --variant A --quantiles 0.5 0.1
+    python3 run_method1.py --plot-only
 """
 import argparse
+import csv
 import json
 from pathlib import Path
 
-from linear.linreg_recursion import MODES, DEFAULT_REPLENISH_WEIGHTS
-from linear.method1 import simulate_method1, calibrate_deltas, REFERENCES
-from util.csv_io import summary_rows, write_long_csv
+from linear.linreg_recursion import MODES, DEFAULT_REPLENISH_WEIGHTS, error_scale
+from linear.method1 import (REFERENCES, STATISTICS, ON_INFEASIBLE, simulate_method1,
+                            delta_for_quantile, default_n_min)
 import numpy as np
-from util.method1_plotting import plot_method1
+from util.csv_io import summary_rows, write_long_csv
+from util.method1_plotting import plot_regime, plot_sweep
+
+T_BY_VARIANT = {'A': 50, 'B': 20}
+
+
+def paired(a, b):
+    diff = a - b
+    return float(diff.mean()), float(diff.std(ddof=1) / np.sqrt(len(diff)))
+
+
+def gap_closed(unfiltered, selected, real):
+    """(E_unf - E_sel) / (E_unf - E_real) of the means, with a delta-method paired SE."""
+    gain, room = unfiltered - selected, unfiltered - real
+    G = gain.mean() / room.mean()
+    return float(G), float((gain - G * room).std(ddof=1) / np.sqrt(len(gain)) / abs(room.mean()))
+
+
+def sweep_row(variant, mode, q, delta, val, test, rand, unf, c):
+    final = test.err[-1]
+    G, G_se = gap_closed(unf.err[-1], final, test.real_err[-1])
+    vs_unf, vs_unf_se = paired(final, unf.err[-1])
+    vs_rand, vs_rand_se = paired(final, rand.err[-1])
+    return dict(variant=variant, regime=mode, q=q, delta=delta,
+                validation_error=float(val.err[-1].mean() / c),
+                error=float(final.mean() / c), error_se=float(final.std(ddof=1) / np.sqrt(len(final)) / c),
+                random_error=float(rand.err[-1].mean() / c),
+                unfiltered_error=float(unf.err[-1].mean() / c), real_error=float(test.real_err[-1].mean() / c),
+                gap_closed=G, gap_closed_se=G_se,
+                vs_unfiltered=vs_unf / c, vs_unfiltered_se=vs_unf_se / c,
+                vs_random=vs_rand / c, vs_random_se=vs_rand_se / c,
+                infeasible=float((~test.feasible[1:]).mean()), kept=float(np.nanmean(test.kept[1:])),
+                sigma2_median=float(np.median(test.sigma2[-1])))
+
+
+def curve_rows(variant, mode, method, r, c, sigma):
+    n = np.arange(1, r.err.shape[0] + 1)
+    metrics = [('error', r.err / c, 0), ('real_error', r.real_err / c, 0), ('sigma2', r.sigma2 / sigma**2, 0),
+               ('kept', r.kept, 1), ('infeasible', (~r.feasible).astype(float), 1),
+               ('D_full', r.D_full, 1), ('D_selected', r.D_selected, 1)]
+    return [row for metric, x, start in metrics
+            for row in summary_rows(variant, mode, method, n[start:], x[start:], metric)]
+
+
+def run_variant(args, variant):
+    T = T_BY_VARIANT[variant]
+    c = error_scale(args.d, T, args.sigma)
+    common = dict(d=args.d, T=T, sigma=args.sigma, n_gens=args.gens, reestimate_sigma=variant == 'B',
+                  weights=args.weights, n_min=args.n_min, reference=args.reference,
+                  statistic=args.statistic, on_infeasible=args.on_infeasible)
+    test = dict(seed=args.seed, n_seeds=args.seeds)
+    validation = dict(seed=args.seed + 20000, n_seeds=args.validation_seeds)
+    deltas = {q: delta_for_quantile(q, args.d, T, args.statistic, seed=args.seed + 10000)
+              for q in args.quantiles}
+    sweep, curves, chosen = [], [], {}
+    for mode in MODES:
+        unf = simulate_method1(**common, **test, mode=mode)
+        runs = {}
+        for q, delta in deltas.items():
+            val = simulate_method1(**common, **validation, mode=mode, delta=delta)
+            sel = simulate_method1(**common, **test, mode=mode, delta=delta)
+            rand = simulate_method1(**common, **test, mode=mode, matched_counts=sel.kept)
+            runs[q] = sel, rand
+            row = sweep_row(variant, mode, q, delta, val, sel, rand, unf, c)
+            sweep.append(row)
+            print(f"{variant} {mode:10s} q={q:<5g} error {row['error']:.3f}c (unfiltered {row['unfiltered_error']:.3f}c, "
+                  f"random {row['random_error']:.3f}c, real {row['real_error']:.3f}c)  "
+                  f"G={row['gap_closed']:+.2f}±{row['gap_closed_se']:.2f}  kept {row['kept']:.1f}/{T}  "
+                  f"infeasible {row['infeasible']:.0%}", flush=True)
+        rows = [r for r in sweep if r['regime'] == mode]
+        q = min(rows, key=lambda r: (r['validation_error'], -r['q']))['q']
+        chosen[mode] = dict(q=q, delta=deltas[q], at_grid_edge=q == min(args.quantiles))
+        sel, rand = runs[q]
+        for method, r in (('unfiltered', unf), ('method1', sel), ('random', rand)):
+            curves += curve_rows(variant, mode, method, r, c, args.sigma)
+        print(f'{variant} {mode}: chosen q={q:g} (delta={deltas[q]:.4f})', flush=True)
+
+    out = args.out
+    write_long_csv(out / f'sweep_{variant}.csv', sweep)
+    write_long_csv(out / f'curves_{variant}.csv', curves)
+    settings = {k: (str(v) if isinstance(v, Path) else v) for k, v in vars(args).items()}
+    info = dict(settings, variant=variant, T=T, c=c, n_min=args.n_min or default_n_min(args.d, T),
+                deltas=deltas, chosen=chosen,
+                streams=dict(calibration=args.seed + 10000, validation=args.seed + 20000, test=args.seed))
+    (out / f'run_{variant}.json').write_text(json.dumps(info, indent=2) + '\n')
+
+
+def read_rows(path):
+    with open(path) as f:
+        return [{k: (v if k in ('variant', 'regime', 'method', 'metric') else float(v)) for k, v in row.items()}
+                for row in csv.DictReader(f)]
+
+
+def plot_all(out, variants):
+    info = {v: json.loads((out / f'run_{v}.json').read_text()) for v in variants}
+    curves = {v: read_rows(out / f'curves_{v}.csv') for v in variants}
+    for v in variants:
+        plot_sweep(out / f'sweep_{v}.png', read_rows(out / f'sweep_{v}.csv'), info[v])
+    for mode in MODES:
+        plot_regime(out / f'method1_{mode}.png', mode, curves, info)
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--d',type=int,default=10)
-    p.add_argument('--T',type=int,help='default: 50 for A, 20 for B')
-    p.add_argument('--N0',type=int)
-    p.add_argument('--M',type=int)
-    p.add_argument('--sigma',type=float,default=1.)
-    p.add_argument('--gens',type=int,help='default: 10 for A, 300 for B')
-    p.add_argument('--seeds',type=int,default=100)
-    p.add_argument('--seed',type=int,default=0)
-    p.add_argument('--delta',type=float,default=.5)
-    p.add_argument('--delta-quantile',type=float,
-                   help='per-regime, per-generation thresholds: this quantile of the regime\'s '
-                        'real-data noise floor (initial reference only); overrides --delta')
-    p.add_argument('--null-seeds',type=int,default=1000,help='null runs per regime for calibration')
-    p.add_argument('--reference',choices=REFERENCES,default='initial')
-    p.add_argument('--n-min',type=int)
-    p.add_argument('--reference-size',type=int,default=100)
-    p.add_argument('--ridge',type=float,default=1e-6)
-    p.add_argument('--weights',type=float,nargs=3,default=DEFAULT_REPLENISH_WEIGHTS)
-    p.add_argument('--on-infeasible',choices=['raise','keep_min'],default='raise')
-    p.add_argument('--variant',choices=['A','B','both'],default='both')
-    p.add_argument('--out',type=Path,default=Path('results/method1'))
-    args=p.parse_args()
-    if args.seeds<3 or (args.gens is not None and args.gens<2):
-        p.error('need at least 3 trajectories and 2 generations')
-    if args.delta_quantile is not None:
-        if args.reference!='initial':
-            p.error('--delta-quantile calibrates the initial-sample reference only')
-        if not 0<args.delta_quantile<1:
-            p.error('--delta-quantile must be in (0, 1)')
-    args.out.mkdir(parents=True,exist_ok=True)
-    requested=args
-    for variant in ('A','B') if requested.variant=='both' else (requested.variant,):
-        args=argparse.Namespace(**vars(requested))
-        if args.T is None: args.T=50 if variant=='A' else 20
-        if args.gens is None: args.gens=10 if variant=='A' else 300
-        # deltas[mode][g] is the threshold for generation g+1 (entry 0, the real fit, is unused).
-        deltas={}
-        for mode in MODES:
-            if args.delta_quantile is None:
-                deltas[mode]=np.full(args.gens,float(args.delta))
-            else:
-                # Independent stream (seed + 10000) so calibration never reuses evaluation draws.
-                deltas[mode]=calibrate_deltas(args.delta_quantile,args.d,args.T,args.gens,args.null_seeds,mode,
-                                              seed=args.seed+10000,ridge=args.ridge,initial_size=args.N0,
-                                              candidate_size=args.M,weights=args.weights)
-                print(f'{variant} {mode}: delta_n from {deltas[mode][1]:.3g} (n=2) to {deltas[mode][-1]:.3g} '
-                      f'(n={args.gens}); {args.delta_quantile:g} quantile of the real-data noise floor',flush=True)
-        common=dict(d=args.d,T=args.T,sigma=args.sigma,n_gens=args.gens,n_seeds=args.seeds,
-                    seed=args.seed,initial_size=args.N0,candidate_size=args.M,n_min=args.n_min,
-                    reference_size=args.reference_size,ridge=args.ridge,weights=args.weights,
-                    reference=args.reference)
-        reference_desc=('initial real sample (X_real, Y_1)' if args.reference=='initial' else
-                        f'independent labeled real set, size {args.reference_size}, stream [seed, 5]')
-        metadata={**vars(args),'variant':variant,'out':str(args.out),'reference_description':reference_desc,
-                  'delta_rule':('fixed --delta for every generation' if args.delta_quantile is None else
-                                f'per-regime, per-generation {args.delta_quantile:g} quantile of the null mixture KL '
-                                f'(synthetic batches replaced by fresh real labels), {args.null_seeds} runs, seed {args.seed+10000}'),
-                  'deltas':{m:[None if not np.isfinite(v) else float(v) for v in deltas[m]] for m in MODES},
-                  'distribution':'joint (x, y), weighted Gaussian MLE with ridge',
-                  'constraint':'KL(reference || next training mixture)',
-                  'N0':args.N0 or args.T,'M':args.M or args.T,'n_min':args.n_min or args.d+2,
-                  'failures':{},'bound_violations':{}}
-        rows=[]
-        for j,mode in enumerate(MODES):
-            threshold=deltas[mode]
-            for name,delta in [('unfiltered',np.inf),('KL selection',threshold)]:
-                r=simulate_method1(**common,mode=mode,reestimate_sigma=variant=='B',
-                                   delta=delta,on_infeasible=args.on_infeasible)
-                above=(r.mixture_kl>threshold[:,None]).astype(float)
-                metrics=(('error',r.err),('sigma2',r.sigma2),('accepted_count',r.accepted_counts),
-                         ('mixture_kl',r.mixture_kl),('bound_violation',above))
-                for col,(metric,values) in enumerate(metrics):
-                    # Generation 1 is an unfiltered real fit; selection starts at 2.
-                    start=0 if metric in ('error','sigma2') else 1
-                    n=np.arange(start+1,args.gens+1)
-                    for row in summary_rows(variant,mode,name,n,values[start:],metric):
-                        # delta: this method's own threshold; delta_n: the shared bound the plots compare against.
-                        delta_n=threshold[row['n']-1]
-                        row.update(delta='inf' if name=='unfiltered' else delta_n,
-                                   delta_n='inf' if np.isinf(delta_n) else delta_n,d=args.d,
-                                   N0=args.N0 or args.T,M=args.M or args.T,n_min=args.n_min or args.d+2,
-                                   reference=args.reference,
-                                   reference_size=args.reference_size if args.reference=='independent' else '',
-                                   ridge=args.ridge,sigma=args.sigma,
-                                   seeds=args.seeds,seed=args.seed,on_infeasible=args.on_infeasible,
-                                   alpha=args.weights[0],beta=args.weights[1],gamma=args.weights[2])
-                        rows.append(row)
-                for row in summary_rows(variant,mode,name,range(2,args.gens+1),r.full_pool_kl[1:],'full_pool_kl'):
-                    # Full-pool KL is before removal, under this method's own history.
-                    row.update({key: rows[-1][key] for key in ('d','N0','M','n_min','reference','reference_size',
-                               'ridge','sigma','seeds','seed','on_infeasible','alpha','beta','gamma')})
-                    delta_n=threshold[row['n']-1]
-                    row.update(delta='inf' if name=='unfiltered' else delta_n,delta_n=delta_n)
-                    rows.append(row)
-                failures=int((~r.feasible[1:]).sum())
-                metadata['failures'][f'{variant}_{mode}_{name}']=failures
-                metadata['bound_violations'][f'{variant}_{mode}_{name}']=int(above[1:].sum())
-                print(f'{variant} {mode} {name}: final error={r.err[-1].mean():.6g}; '
-                      f'failed constraints={failures}/{(args.gens-1)*args.seeds}',flush=True)
-        args.delta=deltas  # per-regime threshold arrays for plotting
-        plot_method1(args.out/f'method1_{variant}.png',rows,variant,args)
-        write_long_csv(args.out/f'method1_{variant}.csv',rows)
-        # Each variant records its resolved settings independently.
-        fixed=metadata['delta']
-        metadata['delta']=None if args.delta_quantile is not None else ('inf' if np.isinf(fixed) else fixed)
-        (args.out/f'run_{variant}.json').write_text(json.dumps(metadata,indent=2)+'\n')
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('--variant', choices=['A', 'B', 'both'], default='both')
+    p.add_argument('--d', type=int, default=10)
+    p.add_argument('--sigma', type=float, default=1.)
+    p.add_argument('--gens', type=int, default=50)
+    p.add_argument('--seeds', type=int, default=200, help='test trajectories')
+    p.add_argument('--validation-seeds', type=int, default=200)
+    p.add_argument('--seed', type=int, default=0)
+    p.add_argument('--quantiles', type=float, nargs='+', default=[.9, .7, .5, .3, .2, .1, .05, .02])
+    p.add_argument('--reference', choices=REFERENCES, default='real_pool')
+    p.add_argument('--statistic', choices=STATISTICS, default='decoupled')
+    p.add_argument('--n-min', type=int)
+    p.add_argument('--weights', type=float, nargs=3, default=DEFAULT_REPLENISH_WEIGHTS)
+    p.add_argument('--on-infeasible', choices=ON_INFEASIBLE[:2], default='best')
+    p.add_argument('--out', type=Path, default=Path('results/method1'))
+    p.add_argument('--plot-only', action='store_true', help='redraw figures from saved CSVs')
+    args = p.parse_args()
+    if any(not 0 < q < 1 for q in args.quantiles) or min(args.seeds, args.validation_seeds) < 3:
+        p.error('need quantiles in (0, 1) and at least 3 trajectories')
+    args.quantiles = sorted(set(args.quantiles), reverse=True)
+    variants = ['A', 'B'] if args.variant == 'both' else [args.variant]
+    args.out.mkdir(parents=True, exist_ok=True)
+    if not args.plot_only:
+        for variant in variants:
+            run_variant(args, variant)
+    plot_all(args.out, variants)
+    print(f'Saved results to {args.out}/')
 
 
-if __name__=='__main__':
+if __name__ == '__main__':
     main()

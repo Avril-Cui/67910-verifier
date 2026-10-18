@@ -1,223 +1,334 @@
-# Method 1: KL-guided batch selection
+# Method 1: KL-guided batch selection — implementation plan
 
-Implements Equation (2) of the project plan for the repository's linear-Gaussian
-experiments. Unlike Method 2, this changes which synthetic rows train the next
-model; the regression fit itself is unregularized.
+Method 1 filters each synthetic candidate batch before it enters training: it keeps the largest subset of candidate rows whose fitted distribution stays close to a reference distribution estimated from real data. In this method, only *which* synthetic rows train the next model changes.
 
-## Reference distribution
+## 1. Setting
 
-The plan defines P_0 hat as a fit to the real data, so by default
-(`reference="initial"`) the reference is a Gaussian fitted to the joint rows
-z=(x,y) of the **initial real sample** (X_real, Y_1), i.e. the generation-1
-training data. Consequences:
+Fixed-design linear regression, as in the baselines:
 
-- No real labels beyond the baselines' are used, so comparisons with the
-  baselines are fair.
-- At generation 1 the mixture equals the reference, so the mixture KL is
-  exactly 0; afterwards it measures drift away from the original real data.
-- Because the inputs are fixed, the input part of the KL is zero unless rows
-  are deleted, so deleting rows is itself penalized.
-- The method can stabilize the loop but not improve beyond the real data: it
-  anchors to what (X_real, Y_1) says and adds no new information.
+- Inputs $X\in\mathbb R^{T\times d}$ with i.i.d. $\mathcal N(0, I)$ rows, fixed across
+  generations and shared by real and synthetic rows ($N_0 = M = T$ by default);
+  truth $w^\star\sim\mathcal N(0, I)$; $A = (X^\top X)^{-1}X^\top$.
+- Generation 1 is OLS on the initial real sample $Y_1 = Xw^\star + \sigma E_1$.
+- Generation $n\ge 2$ draws a candidate batch $B_n$ of $M$ rows (i.e., candidate synthetic data from the previous generation) with labels
+  $\hat Y_n = X\hat w_{n-1} + s_{n-1}E_n$, where $s_{n-1} = \sigma$ (Variant A) or
+  $\hat\sigma_{n-1}$, the previous weighted residual standard deviation (Variant B).
+- Method 1 selects $S_n\subseteq B_n$. Each model is a weighted least-squares fit,
+  $\hat w_n = \arg\min_w \sum_i \omega_i (y_i - x_i^\top w)^2$, and the regime decides
+  which rows enter the sum and with what weights $\omega_i$. A source's *share* is
+  its total weight divided by the total weight of all rows; the shares are the
+  $\alpha_n, \beta_n, \gamma_n$ of $P_n = \alpha_n Q_n + \beta_n P_{n-1} + \gamma_n P_0$.
+  - replacement: train on $S_n$ only, every row with weight $1$;
+  - accumulation: keep every previous training row and add $S_n$, every row with
+    weight $1$. With $N$ stored rows the shares follow from the row counts:
+    $\alpha_n = |S_n|/(N+|S_n|)$ for the new batch and $\beta_n = N/(N+|S_n|)$ for the
+    stored rows. So each new batch matters less over time (about $1/n$), and
+    dropping rows lowers the synthetic share;
+  - replenishment: shares fixed in advance, $(\alpha, \beta, \gamma) = (0.4, 0.4, 0.2)$
+    by default, for the selected batch, the previous mixture, and a fresh real
+    batch $Y^{\mathrm{real}}_n = Xw^\star + \sigma E'_n$. The batch's share is $\alpha$
+    however many rows survive (each gets weight $\alpha/|S_n|$), so dropping rows
+    spreads the same share over fewer rows.
+- Error is the population excess risk $\|\hat w_n - w^\star\|^2$, reported in units of
+  $c = \sigma^2 d/(T-d-1)$, the expected error of the real-only fit on $Y_1$.
+- $w^\star$ is used only to simulate real observations, never by the selector.
 
-`reference="independent"` reproduces the original design: a separate labeled
-real set of `reference_size` rows on fresh inputs (stream `[seed, 5]`). It adds
-real labels the baselines never see, and its input mismatch with the fixed
-training inputs gives a large KL floor (see the saved results below).
+## 2. Method
 
-Truth is used only to simulate real observations, never passed to the selector.
-Evaluation is analytic population excess MSE, ||w-w_star||^2.
+### 2.1 Reference: all real data seen so far
 
-## Calibrating delta (per regime, per generation)
+$$\hat w_{\mathrm{ref},n} = \arg\min_w \sum_{\text{real rows up to } n}\left(y - x^\top w\right)^2,
+\qquad s_{0,n}^2 = \frac{\mathrm{RSS}_{\mathrm{ref},n}}{N_{\mathrm{real},n} - d},
+\qquad \Sigma_x = \frac{X_{\mathrm{ref}}^\top X_{\mathrm{ref}}}{N_{\mathrm{ref}}}.$$
 
-`delta` may be a scalar or an array with one threshold per generation.
-`run_method1.py --delta-quantile q` calibrates each regime separately with
-`linear.method1.calibrate_deltas`:
+- Replacement and accumulation receive no new real data, so the reference is the
+  fit to $(X, Y_1)$ at every generation.
+- Replenishment adds each fresh real batch to the reference, including
+  generation $n$'s (it is sampled before selection). With shared $X$ and $k$ real
+  batches $Y^{(1)},\dots,Y^{(k)}$, $\hat w_{\mathrm{ref}} = A\,\frac1k\sum_{j=1}^k Y^{(j)}$,
+  with error $\approx\sigma^2\,\mathrm{tr}\big((X^\top X)^{-1}\big)/k$.
+- The reference uses only labels the unfiltered baseline also trains on, so
+  comparisons with the baselines use the same real data.
 
-1. Run the regime with every synthetic batch replaced by fresh real labels on
-   the candidate inputs (`null_labels=True`, true w_star and sigma, no selection).
-2. Record the mixture KL to the reference at every generation.
-3. Set delta_n to the q-quantile across null runs, separately for each n.
+### 2.2 Constraint on the candidate batch
 
-So a batch is rejected when the training mixture looks less real than it would
-with a fresh real batch, q of the time. The null runs use a disjoint stream
-(seed + 10000) and the true sigma, so the thresholds are the same for Variants
-A and B. KL is invariant to the map (x, y) -> (x, (y - x^T w_star)/sigma), so
-they depend only on d, N0, M, the regime and its weights.
+$$\max_{S\subseteq B_n}|S|\quad\text{s.t.}\quad D\big(\widehat P_0^{(n)},\,\widehat Q(S)\big)\le\delta,\qquad |S|\ge n_{\min},$$
 
-For d=10, N0=M=50, q=0.9: replacement delta_n is about 0.54 at every n;
-accumulation rises from 0.12 to 0.19 and replenishment from 0.13 to 0.26 over
-10 generations, because those mixtures include Y_1 itself and average more data.
-`null_reference_kl` is the replacement special case for a single batch.
+where $\widehat Q(S)$ is the conditional Gaussian fitted to the selected rows. The
+constraint is on the batch, not on the whole next training mixture, so every
+batch is checked with the same strength in every regime and generation.
 
-**Caveat.** Synthetic labels descend from Y_1 through the fitted models, so early
-on they resemble the reference *more* than fresh real labels do. In Variant A
-accumulation the unfiltered mixture KL (0.04 to 0.09) stays below delta_n, so
-the method correctly does nothing there: the drift is within the real-data
-noise floor.
+### 2.3 Statistic
 
-## Constraint
+Fit OLS on $S$: $w_S$ and $s_S^2 = \mathrm{RSS}_S/(|S| - d)$. Let
+$\Delta_S = (w_S - \hat w_{\mathrm{ref}})^\top\Sigma_x(w_S - \hat w_{\mathrm{ref}})$ and
+$r_S = s_S^2/s_0^2$. Then
 
-For a proposed selected subset S, fit a Gaussian to the *entire next training
-mixture*, including retained data and the already sampled fresh-real batch when
-applicable. Use weighted maximum-likelihood covariance (divide by total row
-weight), adding the same fixed `ridge * I` to reference and mixture covariance.
-This ridge makes singular/nearly collapsed fits evaluable; it is not a penalty
-on regression parameters. The threshold depends on this numerical convention
-and joint-feature scaling.
+$$D(S) = \underbrace{\frac12\,\frac{\Delta_S}{s_0^2}}_{\text{slope error, reference noise units}}
+\;+\; \underbrace{\frac14\left(r_S + \frac1{r_S} - 2\right)}_{\text{symmetric variance mismatch}}.$$
 
-    KL(N(mu0,C0) || N(mu,C))
-      = 0.5 [tr(C^-1 C0) + (mu-mu0)^T C^-1 (mu-mu0)
-             - (d+1) + log det(C) - log det(C0)].
+- The first term is the KL between the conditionals $\mathcal N(x^\top\hat w_{\mathrm{ref}}, s_0^2)$
+  and $\mathcal N(x^\top w_S, s_0^2)$, averaged over the reference design. It divides by
+  $s_0^2$, so extra noise in the batch cannot excuse a wrong slope.
+- The second term is the Jeffreys divergence between $\mathcal N(0, s_0^2)$ and
+  $\mathcal N(0, s_S^2)$. It takes the same value at $r$ and $1/r$, so it penalizes noise
+  inflation and noise collapse equally.
+- $D = 0$ iff $w_S = \hat w_{\mathrm{ref}}$ and $s_S^2 = s_0^2$; for fixed $\Delta_S$ it is
+  minimized at $s_S^2 = s_0^2$.
 
-Start with all M candidates. If KL exceeds delta, evaluate every possible single
-removal and remove the row whose resulting mixture has the lowest KL. Repeat
-until feasible or n_min remains. This is a greedy approximation: it does not
-prove maximal cardinality or global infeasibility, and KL need not decrease at
-every deletion. Ties are resolved by original candidate order. If the full set
-is feasible, nothing is removed. No candidates are regenerated.
+### 2.4 Threshold
 
-## Training mixtures
+Null hypothesis: the batch was generated by the reference model, i.e. labels
+$X\hat w_{\mathrm{ref}} + s_0\varepsilon$ on the candidate inputs. When candidate inputs
+equal reference inputs ($N_0 = M$),
 
-- Replacement: only selected rows, uniformly weighted.
-- Accumulation: retain every historical training row, uniformly weighted. As
-  accepted counts change, source masses automatically become k/(N+k), N/(N+k).
-- Replenishment: source masses (alpha,beta,gamma), default (.4,.4,.2). Each
-  proposed selected set receives total mass alpha, irrespective of its size;
-  history receives beta and the fresh real batch receives gamma. These same
-  weights are used for KL evaluation and the subsequent regression fit.
+$$\frac{\Delta}{s_0^2}\sim\frac{\chi^2_d}{M},\qquad r\sim\frac{\chi^2_{M-d}}{M-d},\qquad\text{independent},$$
 
-Generation 1 fits all initial real rows without selection. Initial and candidate
-sizes default to T. Inputs are fixed across generations; if N0=M, real and
-synthetic inputs coincide. This preserves the repository's baseline protocol,
-rather than implementing the plan's possible fresh-input extension. Variant A
-uses fixed true noise; B uses the previous weighted residual variance. As with
-existing filtering experiments, this statistic is not an unbiased noise estimate
-after selection.
+and $\delta(q)$ is the $q$-quantile of
+$\dfrac{\chi^2_d}{2M} + \dfrac14\left(r + \dfrac1r - 2\right)$ for the full batch.
 
-`linear/method1.py` handles per-trajectory variable batch sizes separately from
-the existing fixed-k verifier simulator. Weighted QR summaries retain the data
-needed for regression and residuals without storing every historical row.
-Weighted joint moments track the mixture used for selection. With delta=infinity,
-results match `linear.linreg_recursion.simulate` within floating-point tolerance.
-Method 1 is not silently combined with Methods 2 or 3.
+- It depends only on $d$ and $M$: one threshold for every regime, generation and
+  both variants. Otherwise (candidate inputs differ from reference inputs) compute
+  the same quantile by simulation.
+- Lower $q$ is stricter; $1-q$ is the rate at which a batch drawn from the
+  reference model itself gets trimmed.
+- For $d = 10$, $M = 50$ (Monte Carlo, $10^6$ draws):
 
-## Failure handling and diagnostics
+| $q$ | $0.9$ | $0.5$ | $0.3$ | $0.1$ | $0.05$ |
+| --- | --- | --- | --- | --- | --- |
+| $\delta$ | $0.178$ | $0.106$ | $0.084$ | $0.057$ | $0.047$ |
 
-Require d+2 <= n_min <= M, ensuring enough rows for fitting and residual degrees
-of freedom. The default n_min is d+2. The default failure policy is `raise`, with
-generation, trajectory, and achieved KL in the error. Explicit `keep_min` returns
-the minimum-size set on the greedy path and marks `feasible=False`; it **does not**
-claim the KL constraint was satisfied. Never interpret such runs as fully
-constrained training. Generation 1 has no constraint and zero synthetic accepts;
-selection diagnostics in runner outputs therefore start at generation 2.
+- $q$ is a hyperparameter chosen per regime on validation seeds (Section 4).
 
-The selector works with actual empirical joint distributions; arbitrary small
-thresholds need not be attainable. In particular filtering cannot create missing
-variance or coverage, and retained data may itself prevent feasibility.
+### 2.5 Selection algorithm
 
-## Usage
+Greedy backward elimination:
 
-```bash
-python3 -m tests.test_method1
-python3 run_method1.py --delta-quantile 0.9 --on-infeasible keep_min        # initial reference, per-generation delta_n
-python3 run_method1.py --reference independent --delta 0.5 --on-infeasible keep_min  # original design
-```
+1. Start with all $M$ candidates. If $D\le\delta$, keep them all.
+2. Otherwise evaluate every single-row deletion with a rank-one OLS downdate and
+   remove the row giving the smallest $D$ (ties: original order).
+3. Repeat until $D\le\delta$ or $|S| = n_{\min}$.
 
-The example explicitly explores infeasible rounds. Omit `--on-infeasible keep_min`
-for strict enforcement. Both variants and all three regimes are run by default, with d=10 and 100
-trajectories. Variant A defaults to T=50 and 10 generations; B defaults to T=20
-and 300 generations, matching the original data sizes and horizons;
-use `--variant A` or `--variant B` to narrow the run. `--N0`, `--M`, `--n-min`,
-`--reference-size`, `--delta`, `--ridge`, and `--weights` configure the experiment.
-The runner saves a PNG and corresponding CSV per variant plus resolved settings
-in `run_A.json` and `run_B.json`.
-CSVs contain raw error, residual variance, accepted counts, achieved mixture KL,
-full-pool KL before selection, and bound-violation indicators, summarized across
-seeds. The bound-violation diagnostic applies the same requested delta to both
-methods; the unfiltered control is not forced to obey it. Actual fallback counts
-for the selected method are also recorded in the run settings.
-The unfiltered control uses delta=infinity on the same streams and candidate
-budget. It does not match selected training counts. Method 1 additionally uses
-reference labels, so the control is not an equal-total-supervision comparison;
-account for those labels when designing final experiments. The reference set
-size is part of the real-data budget.
+Cost is $O(Md^3)$ per step. The minimum size is
+$n_{\min} = \max\big(d+2,\ \min(2d,\ \lfloor M/2\rfloor)\big)$, so the selected fit
+keeps about $d$ residual degrees of freedom. If no set on the path meets $\delta$,
+`on_infeasible` decides: `best` (default) keeps the lowest-$D$ set on the path,
+which is never worse than the full batch; `keep_min` keeps the $n_{\min}$-row set;
+`raise` stops. Failed rounds are flagged and counted, never reported as satisfying
+the constraint.
 
-Candidate-deletion scores are batched using moment downdates. Worst-case work
-is O(M^2 (d+1)^3) per trajectory per generation, so begin with modest M and seed
-counts before running the 300-generation Variant B setup. No language-model
-pipeline is implemented here.
+## 3. Why these choices
 
-## Saved initial comparison (independent reference)
+1. **Batch, not mixture.** Constraining the whole training mixture (the project
+   plan's Eq. 2) dilutes the batch in accumulation: at generation $n$ the batch is at
+   most $1/n$ of the mixture, and the mixture contains $Y_1$, which is the reference.
+   Deleting rows then barely moves the statistic. Preliminary mixture-level runs
+   kept $49.995$ of $50$ rows per generation in accumulation at $q = 0.9$.
+2. **Reference pools all real data.** Anchoring replenishment to $Y_1$ alone pulls
+   the model toward an estimator with error $\approx c$, although unfiltered
+   replenishment already reaches $\approx 0.56c$ and the pooled real labels give
+   $\approx c/10$ by generation $10$. Preliminary runs anchored to $Y_1$ got worse
+   as filtering got stricter.
+3. **Decoupled statistic, not forward KL.** For conditionals with
+   $\Delta = (w - w_0)^\top\Sigma_x(w - w_0)$,
 
-`results/method1/` contains the A/B figures, their CSVs, and per-variant JSON
-settings from the **original independent-reference design**. Reproduce with:
+   $$\mathrm{KL}(\text{ref}\,\|\,\text{batch}) = \frac12\left[\frac{s_0^2}{s^2} - 1 + \ln\frac{s^2}{s_0^2} + \frac{\Delta}{s^2}\right]$$
 
-```bash
-python3 run_method1.py --reference independent --delta 0.5 --on-infeasible keep_min
-```
+   is minimized at $s^2 = s_0^2 + \Delta$, so a batch with the wrong slope scores
+   better if it is also noisier. In Variant B the noise level feeds the next
+   generation, so this inflates $\hat\sigma^2$ over time. The full-conditional
+   Jeffreys divergence
+   $J = \frac14\left[r + \frac1r - 2 + \Delta\left(\frac1{s^2} + \frac1{s_0^2}\right)\right]$
+   is minimized at $s^2 = s_0^2\sqrt{1 + \Delta/s_0^2}$, which still inflates, by about half.
+4. **Conditional, not joint $(x, y)$.** By the chain rule
 
-This initial comparison uses the original A/B input sizes and generation counts,
-but 100 trajectories rather than the original 5000/2000. Both variants use d=10,
-reference_size=100, n_min=12, ridge=1e-6, and seed=0. The unfiltered error and
-variance summaries were checked against the existing baseline simulator.
+   $$\mathrm{KL}(p_x\,p_{y|x}\,\|\,q_x\,q_{y|x}) = \mathrm{KL}(p_x\,\|\,q_x) + \mathbb E_{x\sim p_x}\,\mathrm{KL}(p_{y|x}\,\|\,q_{y|x}).$$
 
-At this threshold, feasibility is poor: Variant A failed in 900/900 replacement,
-838/900 accumulation, and 871/900 replenishment selection rounds. Variant B failed
-in all 29900 rounds in each regime. Therefore these saved curves describe the
-explicit minimum-size fallback, not successful enforcement of the KL bound.
-Replacement in B is unstable (mean final error approximately 3.58e102).
-Accumulation and replenishment have lower mean final error in this run, but that
-cannot be reported as evidence that the requested bound was maintained.
+   With fixed, shared inputs the $x$ term only penalizes deleting rows, not bad labels.
+5. **Reference-model null, not a fresh-real null.** The verifier cannot know
+   $w^\star$, so it can only test consistency with the real data. Synthetic labels
+   descend from $Y_1$ and resemble it more than fresh real labels do, so a
+   threshold set by fresh real batches is looser than its $q$ suggests. The
+   reference-model null also gives one threshold instead of one per regime and generation.
 
-Variant B uses logarithmic axes for error, variance, and KL so the explosive
-replacement case remains visible alongside the baseline. Bound-violation plots
-apply delta=0.5 to both methods; their values should not be confused with the
-unfiltered control's unrestricted selection policy.
+## 4. Evaluation
 
-## Strict threshold search (independent reference)
+- **Unfiltered control:** $\delta = \infty$ on the same seeds and noise draws.
+  Report final error and the paired per-trajectory difference with its standard error.
+- **Real-only line:** $E_{\mathrm{real},n} = \|\hat w_{\mathrm{ref},n} - w^\star\|^2$ per
+  trajectory ($\approx c$ for replacement and accumulation, decreasing for
+  replenishment). Synthetic labels carry no new information in this model, so this
+  is the most a verifier can be expected to reach. Draw it on every error plot.
+- **Gap closed:**
+  $G = \dfrac{E_{\mathrm{unf}} - E_{\mathrm{sel}}}{E_{\mathrm{unf}} - E_{\mathrm{real}}}$
+  at the final generation, with paired standard errors. $G = 1$: as good as using
+  the real data alone; $G < 0$: the filter hurts.
+- **Matched random discard:** same seeds and the same per-trajectory,
+  per-generation counts $|S|$, rows chosen uniformly at random (own stream). The
+  difference from KL selection is the effect of *which* rows are kept, not *how
+  many*. This matters most in accumulation, where fewer synthetic rows alone moves
+  the fit toward the real-only fit.
+- **Diagnostics:** infeasible fraction, rows kept, $D$ of the full batch and of the
+  selected set, $\Delta_S/s_0^2$, $r_S$, median $\hat\sigma^2/\sigma^2$ (Variant B).
+- **Streams:** calibration (if simulated) seed $+10000$, validation seed $+20000$,
+  test seed. $q$ is chosen per regime by lowest validation final error (ties to the
+  looser $q$); test results are reported for every $q$ and for the chosen one.
 
-`python3 run_method1_tuning.py` searches the threshold separately for each
-variant and regime. It uses the same d, T, horizon, reference size, and n_min as
-the saved initial comparison, but **never** uses the minimum-size fallback.
-Any failed constraint disqualifies that validation configuration. The objective
-is minimum final mean excess MSE among configurations completing every round.
-The unfiltered delta=infinity control participates in selection.
+### Figures: one per regime, Variants A and B together
 
-The final search used 100 validation trajectories (seed 10000), broad logarithmic
-grids, and six local geometric-refinement rounds near the best finite candidate
-and first observed feasible boundary. There were 149 evaluated configurations
-across the six cases, including unfiltered controls. Initial real-to-reference
-KL medians were 1.62 for A and 7.09 for B, already much larger than 0.5.
+Make three figures, one each for replacement, accumulation and replenishment
+(`method1_replace.png`, `method1_accumulate.png`, `method1_replenish.png`). Each
+figure overlays Variant A and Variant B so the effect of re-estimating $\sigma$ is
+visible within the regime.
 
-An initial two-refinement pilot used evaluation seed 20000. Its selected A
-replacement threshold failed on evaluation. Pilot settings and comparisons are
-retained as `run_pilot.json` and `comparison_pilot.csv`. Refinement continued on
-the **validation data only**; the final evaluation uses 200 new trajectories
-with previously unused seed 30000. Final evaluation outcomes did not change the
-chosen thresholds. This is an exploratory grid search, not a proof of optimality.
+- **Encoding:** color = method (unfiltered, Method 1, matched random discard);
+  line style = variant (solid A, dashed B). The real-only line
+  $E_{\mathrm{real},n}$ is drawn thin and gray, solid for A and dashed for B.
+  Shaded bands are $\pm 1$ standard error across trajectories.
+- **Common scale:** error in units of each variant's own
+  $c = \sigma^2 d/(T-d-1)$ ($T=50$ for A, $T=20$ for B), so a value of $1$ means "as
+  good as the real-only fit on $Y_1$" in both. Use a log $y$-axis when the curves
+  span more than a decade (replacement in Variant B).
+- **Common horizon:** both variants run for the same number of generations in
+  these figures (default $50$), so the curves cover the same $x$-range.
+- **Threshold:** each Method 1 curve uses the $q$ chosen on validation for that
+  regime *and* variant; the legend shows it.
+- **Panels:** a large main panel for error$/c$ versus generation, plus smaller
+  panels (A and B overlaid in each) for rows kept $|S_n|$, infeasible fraction,
+  $D$ of the full batch and of the selected set with the $\delta$ line, and
+  $\hat\sigma^2/\sigma^2$ for Variant B only (A regenerates labels at the true
+  $\sigma$, so it cannot show variance collapse).
 
-| Variant | Regime | Validation-selected delta | Final evaluation |
-| --- | --- | --- | --- |
-| A | Replacement | 4.7763915 | Constraint failed at generation 10, trajectory 42 |
-| A | Accumulation | 2.0255028 | Constraint failed at generation 2, trajectory 51 |
-| A | Replenishment | 1.8340081 | Constraint failed at generation 2, trajectory 51 |
-| B | Replacement | infinity | Same as unfiltered |
-| B | Accumulation | 36.09334 | Feasible, but no candidates removed; same as unfiltered |
-| B | Replenishment | infinity | Same as unfiltered |
+Expected if the method works (to check, not assume): accumulation error falls
+toward $c$ as $q$ decreases and beats random discard; replenishment moves toward
+the real-only line without a U-shape; in Variant B, $\hat\sigma^2/\sigma^2$ stays
+bounded at every $q$; batches from the reference model are trimmed at rate
+$\approx 1-q$.
 
-The A failures stop evaluation; no final error for those selected models is
-reported and no fallback trajectory is substituted. B accumulation removed data
-in only one of 29900 validation rounds and none of 59800 evaluation rounds.
-Thus the search found **no useful held-out improvement under strict enforcement**.
-Passing all finite validation trajectories does not guarantee future feasibility.
+## 5. Implementation steps
 
-Artifacts in `results/method1/tuned/`:
+1. **`linear/kl_selection.py`** (or a new `linear/conditional_selection.py`):
+   - `OLSStats` holding $(X^\top X,\ X^\top y,\ y^\top y,\ n)$, with `from_rows`,
+     `merge`, `remove_rows` (batched rank-one downdates) and `fit()` returning $(w, s^2)$.
+   - `decoupled_divergence(ref, stats, sigma_x)` and `jeffreys_divergence(...)`.
+   - `select_batch_conditional(candidates, ref, sigma_x, delta, n_min, statistic,
+     on_infeasible)`: greedy elimination with the same return fields and
+     `best` / `keep_min` / `raise` semantics as the existing `select_batch`.
+2. **`linear/method1.py`**:
+   - keyword arguments `reference` in {`real_pool`, `initial`, `independent`}
+     (default `real_pool`), `level` in {`batch`, `mixture`} (default `batch`),
+     `statistic` in {`decoupled`, `jeffreys`, `joint_kl`} (default `decoupled`;
+     `joint_kl` only with `level="mixture"`, which is the existing code path);
+   - `matched_counts=None`: an array of shape (`n_gens`, `n_seeds`); when given,
+     keep that many random candidates (stream `[seed, 7]`) instead of selecting;
+   - a real-pool `OLSStats` per trajectory; in replenishment merge the fresh real
+     batch before selection;
+   - record per generation: $D$ (full and selected), $\Delta_S/s_0^2$, $r_S$,
+     $E_{\mathrm{real},n}$, accepted counts, feasibility, error, $\hat\sigma^2$.
+3. **Calibration:** `null_batch_divergence(d, M, n_draws, statistic, seed)`
+   (chi-square form when $N_0 = M$, simulation otherwise) and
+   `delta_from_quantile(q, ...)`. Keep `null_mixture_kl` / `calibrate_deltas` only
+   for `level="mixture"`.
+4. **`run_method1.py`**: flags `--reference`, `--level`, `--statistic`,
+   `--delta-quantile` (one value, or three for replace/accumulate/replenish) and
+   `--random-control`. Print and save $G$, the paired difference versus unfiltered
+   and versus random discard; CSV columns for the diagnostics.
+5. **`run_method1_sweep.py`**: same flags; add `gap_closed` and
+   `vs_random_paired_diff` to the summaries; keep the validation-chosen per-regime
+   $q$ and the full save of that run to `<out>/best_<variant>/`.
+6. **Plots.** `util/method1_plotting.py`: `plot_method1_regime(path, regime,
+   results_by_variant)` draws one regime's figure with A and B overlaid, following
+   "Figures" in Section 4. A new script `plot_method1_regimes.py` reads the saved
+   per-generation CSVs of both variants (e.g. `best_A/method1_A.csv` and
+   `best_B/method1_B.csv` from the sweep) and writes the three figures to
+   `<out>/figures/`, so plotting never reruns simulations. Per-variant sweep plots
+   (`sweep_A.png`, `sweep_B.png`) stay as they are.
+7. **Tests (`tests/test_method1.py`)**:
+   - $D = 0$ iff $w_S = \hat w_{\mathrm{ref}}$ and $s_S = s_0$; the variance term is
+     equal at $r$ and $1/r$; $\arg\min_{s^2}$ is $s_0^2$ for $D$ and $s_0^2 + \Delta$
+     for forward KL;
+   - `remove_rows` matches refitting from scratch;
+   - batches from the reference model are trimmed at rate $\approx 1-q$ (Monte
+     Carlo tolerance);
+   - `real_pool` equals `initial` for replacement and accumulation; in
+     replenishment its $w$ equals OLS on all stacked real rows;
+   - $\delta = \infty$ matches `linear.linreg_recursion.simulate` for every
+     reference, level and statistic;
+   - `matched_counts` keeps exactly the requested counts;
+   - `level="mixture", statistic="joint_kl", reference="initial"` reproduces the
+     existing implementation's outputs.
+8. **Cleanup:**
+   - `run_method1_tuning.py` and `results/method1/` use the independent-reference
+     mixture setup: move to a `legacy/` location or delete;
+   - `results/method1_initial/` and `results/method1_sweep/` come from the
+     mixture-level setup: regenerate after implementation;
+   - delete `results/_smoke/` (left over from a smoke test);
+   - update the README's Method 1 lines and add a results section to this doc.
 
-- `threshold_search.png`, `validation_search.csv`: all tested thresholds, feasible
-  final validation errors, and explicit failure reasons. Failed searches have no
-  invented final-error score.
-- `method1_A_tuned.png`, `method1_B_tuned.png`, and matching CSVs: fresh-evaluation
-  curves. Missing selected curves are explicitly marked as constraint failures.
-- `comparison.csv`, `run.json`: selected thresholds, final comparisons, settings,
-  calibration quantiles, and evaluation failure details.
+## 6. Experiments, in order
+
+1. Unit tests.
+2. **Variant A** ($T=50$, $10$ generations), default settings, $q$ sweep from $0.9$
+   down to $0.02$ with the random control: final error, $G$, KL minus random,
+   infeasible fraction, per regime.
+3. **Ablation table, Variant A, at each regime's chosen $q$**, changing one axis at
+   a time: reference (`real_pool` $\to$ `initial`; matters only for replenishment),
+   level (`batch` $\to$ `mixture`), statistic (`decoupled` $\to$ `jeffreys` $\to$ `joint_kl`).
+4. **Variant B** ($T=20$): $50$ generations, then $300$ if runtime allows; check
+   that $\hat\sigma^2$ stays bounded.
+5. **Per-regime figures:** with both variants at the common horizon and each at
+   its chosen $q$, run `plot_method1_regimes.py` to produce the replacement,
+   accumulation and replenishment figures.
+6. Write the results into this doc and the README.
+
+## 7. Open decisions
+
+- Pool all real rows equally in the reference, or weight them like the mixture
+  ($\gamma$)? Plan: equally. It is the best real-only estimate; the mixture weights
+  are the regime's choice, not the verifier's.
+- Calibrate $\delta$ for the full batch size $M$, or for the selected size $|S|$ (a
+  stricter test for small sets)? Plan: full $M$, and report $|S|$.
+- Common horizon for the per-regime figures: run Variant A to $50$ generations
+  (cheap), or keep its default $10$ and let its curves stop early? Plan: $50$.
+- The project plan's Eq. 2 constrains the whole mixture; update it to the batch
+  constraint, or present the mixture form as the ablation.
+
+## 8. Implementation notes
+
+- `linear/method1.py`: `divergence` (decoupled or Jeffreys), `null_divergence` /
+  `delta_for_quantile` (chi-square form, $N_0 = M$), `select_batch` (greedy elimination
+  with exact leave-one-out updates) and `simulate_method1` (options `reference`
+  ∈ {`real_pool`, `initial`}, `statistic` ∈ {`decoupled`, `jeffreys`}, `matched_counts`).
+- `run_method1.py` runs the sweep, chooses $q$ on validation, runs the matched random
+  control and draws all figures; `--plot-only` redraws them from the saved CSVs.
+- Not implemented: the mixture-level joint-KL path (`level="mixture"`,
+  `statistic="joint_kl"`), the `independent` reference, and $N_0 \ne M$. The old
+  mixture-level code and its results were removed.
+
+## 9. Results
+
+`python3 run_method1.py` (defaults): 50 generations for both variants (A: $T=50$,
+B: $T=20$), $d=10$, 200 test and 200 validation trajectories, decoupled statistic,
+`real_pool` reference. Final error in units of $c$; $G$ = gap closed; outputs in
+`results/method1/`.
+
+| Variant | Regime | chosen $q$ | Method 1 | matched random | unfiltered | real-only | $G$ | rows kept |
+|---|---|---|---|---|---|---|---|---|
+| A | replace | 0.02 | 1.34 | 67.2 | 47.7 | 1.05 | 0.99 | 39.7/50 |
+| A | accumulate | 0.02 | 1.07 | 1.63 | 1.65 | 1.05 | 0.97 ± 0.01 | 41.4/50 |
+| A | replenish | 0.02 | 0.130 | 0.613 | 0.528 | 0.020 | 0.78 ± 0.01 | 41.8/50 |
+| B | replace | 0.05 | 1.86 | 100 | 40.8 | 1.07 | 0.98 | 14.4/20 |
+| B | accumulate | 0.02 | 1.13 | 1.62 | 1.63 | 1.07 | 0.89 ± 0.03 | 14.7/20 |
+| B | replenish | 0.02 | 0.235 | 0.764 | 0.624 | 0.020 | 0.64 ± 0.02 | 15.0/20 |
+
+- Method 1 beats the unfiltered control and matched random discard at every $q$, in
+  every regime and both variants; random discard alone is no better (or worse) than
+  no filtering, so the gain comes from *which* rows are kept.
+- Error falls monotonically as $q$ decreases (no U-shape in replenishment), and $q$ is
+  chosen at the strict end of the grid in five of six cases: try lower quantiles.
+- Variance collapse is examined in Variant B only, since Variant A regenerates labels
+  at the true $\sigma$. In B, $\hat\sigma^2$ stays bounded at every $q$ (median at
+  generation 50 between 0.42 and 1.09 $\sigma^2$), but selection lowers it under
+  accumulation (Method 1 0.42 vs unfiltered about 0.70): trimming trades some noise
+  diversity for accuracy. Infeasible rounds are frequent in B at strict $q$ (up to 88%
+  in replacement).

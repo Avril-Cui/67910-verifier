@@ -1,41 +1,64 @@
 {
+  "variant": "B",
   "d": 10,
-  "T": 20,
-  "N0": 20,
-  "M": 20,
   "sigma": 1.0,
-  "gens": 300,
-  "seeds": 100,
+  "gens": 50,
+  "seeds": 200,
+  "validation_seeds": 200,
   "seed": 0,
-  "delta": 0.5,
+  "quantiles": [
+    0.9,
+    0.7,
+    0.5,
+    0.3,
+    0.2,
+    0.1,
+    0.05,
+    0.02
+  ],
+  "reference": "real_pool",
+  "statistic": "decoupled",
   "n_min": 12,
-  "reference_size": 100,
-  "ridge": 1e-06,
   "weights": [
     0.4,
     0.4,
     0.2
   ],
-  "on_infeasible": "keep_min",
-  "variant": "B",
+  "on_infeasible": "best",
   "out": "results/method1",
-  "reference_stream": "[seed, 5]",
-  "distribution": "joint (x, y), weighted Gaussian MLE with ridge",
-  "constraint": "KL(reference || next training mixture)",
-  "failures": {
-    "B_replace_unfiltered": 0,
-    "B_replace_KL selection": 29900,
-    "B_accumulate_unfiltered": 0,
-    "B_accumulate_KL selection": 29900,
-    "B_replenish_unfiltered": 0,
-    "B_replenish_KL selection": 29900
+  "plot_only": false,
+  "T": 20,
+  "c": 1.1111111111111112,
+  "deltas": {
+    "0.9": 0.4993299298706666,
+    "0.7": 0.3592652371800887,
+    "0.5": 0.2842781412014318,
+    "0.3": 0.2219401841933171,
+    "0.2": 0.18965663183307035,
+    "0.1": 0.1507298827064224,
+    "0.05": 0.12331795381483827,
+    "0.02": 0.09708887496488407
   },
-  "bound_violations": {
-    "B_replace_unfiltered": 29900,
-    "B_replace_KL selection": 29900,
-    "B_accumulate_unfiltered": 29900,
-    "B_accumulate_KL selection": 29900,
-    "B_replenish_unfiltered": 29900,
-    "B_replenish_KL selection": 29900
+  "chosen": {
+    "replace": {
+      "q": 0.05,
+      "delta": 0.12331795381483827,
+      "at_grid_edge": false
+    },
+    "accumulate": {
+      "q": 0.02,
+      "delta": 0.09708887496488407,
+      "at_grid_edge": true
+    },
+    "replenish": {
+      "q": 0.02,
+      "delta": 0.09708887496488407,
+      "at_grid_edge": true
+    }
+  },
+  "streams": {
+    "calibration": 10000,
+    "validation": 20000,
+    "test": 0
   }
 }
