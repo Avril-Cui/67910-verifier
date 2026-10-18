@@ -1,0 +1,83 @@
+{
+  "d": 10,
+  "T": 50,
+  "N0": 50,
+  "M": 50,
+  "sigma": 1.0,
+  "gens": 10,
+  "seeds": 100,
+  "seed": 0,
+  "delta": null,
+  "delta_quantile": 0.9,
+  "null_seeds": 1000,
+  "reference": "initial",
+  "n_min": 12,
+  "reference_size": 100,
+  "ridge": 1e-06,
+  "weights": [
+    0.4,
+    0.4,
+    0.2
+  ],
+  "on_infeasible": "keep_min",
+  "variant": "A",
+  "out": "results/method1_initial",
+  "reference_description": "initial real sample (X_real, Y_1)",
+  "delta_rule": "per-regime, per-generation 0.9 quantile of the null mixture KL (synthetic batches replaced by fresh real labels), 1000 runs, seed 10000",
+  "deltas": {
+    "replace": [
+      null,
+      0.5437190424680337,
+      0.5323179939489291,
+      0.5430933718412574,
+      0.553988082461377,
+      0.5496080560691773,
+      0.5213373469397091,
+      0.5416873197632605,
+      0.5306082028491586,
+      0.5224572373288378
+    ],
+    "accumulate": [
+      null,
+      0.11482042773492433,
+      0.14816694050507365,
+      0.1634065651259051,
+      0.17412116054816254,
+      0.1805998470856314,
+      0.1852779859487358,
+      0.18848606401713647,
+      0.1923457785224284,
+      0.19252875195120095
+    ],
+    "replenish": [
+      null,
+      0.1270795365262123,
+      0.199075687697286,
+      0.23767437931279248,
+      0.2512836907348272,
+      0.2590350959849441,
+      0.25973932940296973,
+      0.26090353628337265,
+      0.25967062676441016,
+      0.25761914339623976
+    ]
+  },
+  "distribution": "joint (x, y), weighted Gaussian MLE with ridge",
+  "constraint": "KL(reference || next training mixture)",
+  "failures": {
+    "A_replace_unfiltered": 0,
+    "A_replace_KL selection": 228,
+    "A_accumulate_unfiltered": 0,
+    "A_accumulate_KL selection": 0,
+    "A_replenish_unfiltered": 0,
+    "A_replenish_KL selection": 3
+  },
+  "bound_violations": {
+    "A_replace_unfiltered": 515,
+    "A_replace_KL selection": 228,
+    "A_accumulate_unfiltered": 4,
+    "A_accumulate_KL selection": 0,
+    "A_replenish_unfiltered": 31,
+    "A_replenish_KL selection": 3
+  }
+}

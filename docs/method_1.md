@@ -4,15 +4,59 @@ Implements Equation (2) of the project plan for the repository's linear-Gaussian
 experiments. Unlike Method 2, this changes which synthetic rows train the next
 model; the regression fit itself is unregularized.
 
-## Distribution and constraint
+## Reference distribution
 
-Fit a Gaussian to joint observations z=(x,y) in a fixed real labeled reference
-set. This captures input coverage, label variation, and input-label covariance.
-The reference uses independent random stream `[seed, 5]`, with new Gaussian
-inputs and true noisy labels. It is separate from initial training data and is
-never included as training rows or reused for evaluation. Truth is used to
-simulate these real observations, not passed into the selector. Evaluation is
-analytic population excess MSE, ||w-w_star||^2.
+The plan defines P_0 hat as a fit to the real data, so by default
+(`reference="initial"`) the reference is a Gaussian fitted to the joint rows
+z=(x,y) of the **initial real sample** (X_real, Y_1), i.e. the generation-1
+training data. Consequences:
+
+- No real labels beyond the baselines' are used, so comparisons with the
+  baselines are fair.
+- At generation 1 the mixture equals the reference, so the mixture KL is
+  exactly 0; afterwards it measures drift away from the original real data.
+- Because the inputs are fixed, the input part of the KL is zero unless rows
+  are deleted, so deleting rows is itself penalized.
+- The method can stabilize the loop but not improve beyond the real data: it
+  anchors to what (X_real, Y_1) says and adds no new information.
+
+`reference="independent"` reproduces the original design: a separate labeled
+real set of `reference_size` rows on fresh inputs (stream `[seed, 5]`). It adds
+real labels the baselines never see, and its input mismatch with the fixed
+training inputs gives a large KL floor (see the saved results below).
+
+Truth is used only to simulate real observations, never passed to the selector.
+Evaluation is analytic population excess MSE, ||w-w_star||^2.
+
+## Calibrating delta (per regime, per generation)
+
+`delta` may be a scalar or an array with one threshold per generation.
+`run_method1.py --delta-quantile q` calibrates each regime separately with
+`linear.method1.calibrate_deltas`:
+
+1. Run the regime with every synthetic batch replaced by fresh real labels on
+   the candidate inputs (`null_labels=True`, true w_star and sigma, no selection).
+2. Record the mixture KL to the reference at every generation.
+3. Set delta_n to the q-quantile across null runs, separately for each n.
+
+So a batch is rejected when the training mixture looks less real than it would
+with a fresh real batch, q of the time. The null runs use a disjoint stream
+(seed + 10000) and the true sigma, so the thresholds are the same for Variants
+A and B. KL is invariant to the map (x, y) -> (x, (y - x^T w_star)/sigma), so
+they depend only on d, N0, M, the regime and its weights.
+
+For d=10, N0=M=50, q=0.9: replacement delta_n is about 0.54 at every n;
+accumulation rises from 0.12 to 0.19 and replenishment from 0.13 to 0.26 over
+10 generations, because those mixtures include Y_1 itself and average more data.
+`null_reference_kl` is the replacement special case for a single batch.
+
+**Caveat.** Synthetic labels descend from Y_1 through the fitted models, so early
+on they resemble the reference *more* than fresh real labels do. In Variant A
+accumulation the unfiltered mixture KL (0.04 to 0.09) stays below delta_n, so
+the method correctly does nothing there: the drift is within the real-data
+noise floor.
+
+## Constraint
 
 For a proposed selected subset S, fit a Gaussian to the *entire next training
 mixture*, including retained data and the already sampled fresh-real batch when
@@ -76,7 +120,8 @@ variance or coverage, and retained data may itself prevent feasibility.
 
 ```bash
 python3 -m tests.test_method1
-python3 run_method1.py --delta 0.5 --on-infeasible keep_min
+python3 run_method1.py --delta-quantile 0.9 --on-infeasible keep_min        # initial reference, per-generation delta_n
+python3 run_method1.py --reference independent --delta 0.5 --on-infeasible keep_min  # original design
 ```
 
 The example explicitly explores infeasible rounds. Omit `--on-infeasible keep_min`
@@ -103,13 +148,13 @@ is O(M^2 (d+1)^3) per trajectory per generation, so begin with modest M and seed
 counts before running the 300-generation Variant B setup. No language-model
 pipeline is implemented here.
 
-## Saved initial comparison
+## Saved initial comparison (independent reference)
 
 `results/method1/` contains the A/B figures, their CSVs, and per-variant JSON
-settings. Reproduce with:
+settings from the **original independent-reference design**. Reproduce with:
 
 ```bash
-python3 run_method1.py --delta 0.5 --on-infeasible keep_min
+python3 run_method1.py --reference independent --delta 0.5 --on-infeasible keep_min
 ```
 
 This initial comparison uses the original A/B input sizes and generation counts,
@@ -130,7 +175,7 @@ replacement case remains visible alongside the baseline. Bound-violation plots
 apply delta=0.5 to both methods; their values should not be confused with the
 unfiltered control's unrestricted selection policy.
 
-## Strict threshold search
+## Strict threshold search (independent reference)
 
 `python3 run_method1_tuning.py` searches the threshold separately for each
 variant and regime. It uses the same d, T, horizon, reference size, and n_min as

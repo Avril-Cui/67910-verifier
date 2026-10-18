@@ -11,7 +11,8 @@ Experiment runners:
 - `run_method3.py`: frozen imperfect verifiers and complementary approval voting
   (see [definition and comparisons](docs/method_3.md)).
 - `run_method1.py`: Gaussian KL-guided batch selection on the next training
-  mixture (see [objective and usage](docs/method_1.md)).
+  mixture, anchored by default to the initial real sample, with delta set from
+  the real-data noise floor via `--delta-quantile` (see [objective and usage](docs/method_1.md)).
 - `run_method2.py`: Method 2 KL regularization with a frozen initial model,
   fixed reference inputs, and overlays on the original A/B setups
   (see [objective and usage](docs/method_2.md)).

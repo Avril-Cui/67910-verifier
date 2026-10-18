@@ -7,12 +7,6 @@ Implements the setup in ``docs/linear_model_set_up.md``:
 * Variant B (Shumailov-style): sigma is re-estimated from the residuals of each
     fit and used to generate the next generation's labels.
 
-Replacement fits the newest batch. Accumulation pools all observations with
-uniform row weights. Replenishment uses the normalized distribution mixture
-    P_n = alpha Q_n + beta P_{n-1} + gamma R_n,
-where R_n contains fresh real labels on the original real inputs. Synthetic inputs stay
-fixed across generations in all regimes.
-
 Baselines (Section 6 of the setup):
 * Recursion baselines: no verification uses all M candidates; random discard
   samples k uniformly; oracle filters |y - x^T w*| <= oracle_threshold then
@@ -36,7 +30,6 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from util.stats import summarize
 from linear.verifiers import (DEFAULT_ORACLE_THRESHOLD, oracle_eligible, uniform_mask,
                               BallVerifiers, approval_mask, vote_diagnostics)
 

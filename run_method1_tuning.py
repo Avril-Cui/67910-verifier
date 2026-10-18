@@ -1,6 +1,8 @@
 """Select Method 1 thresholds on validation data, with strict KL enforcement.
 
 No keep_min fallback is used. Validation and evaluation use disjoint streams.
+This script reproduces the original design with an independent labeled
+reference set (reference="independent"), whose results are in results/method1/tuned.
 """
 import argparse
 import csv
@@ -73,11 +75,11 @@ def main():
         validation_seeds=args.validation_seeds,evaluation_seeds=args.evaluation_seeds,
         objective='lowest final mean excess MSE among thresholds with zero validation constraint failures',
         failure_policy='raise; never train through an infeasible round',
-        reference_size=100,n_min=12,ridge=1e-6,refinement_rounds=args.refinement_rounds,grids=GRIDS,selected={},calibration={},evaluation_failures={})
+        reference='independent',reference_size=100,n_min=12,ridge=1e-6,refinement_rounds=args.refinement_rounds,grids=GRIDS,selected={},calibration={},evaluation_failures={})
     for variant in ('A','B'):
         T,gens=(50,10) if variant=='A' else (20,300)
         common=dict(d=10,T=T,sigma=1.,n_gens=gens,reestimate_sigma=variant=='B',
-                    reference_size=100,n_min=12,on_infeasible='raise')
+                    reference_size=100,reference='independent',n_min=12,on_infeasible='raise')
         selected={}
         for mode in MODES:
             base=simulate_method1(**common,mode=mode,delta=np.inf,n_seeds=args.validation_seeds,seed=10000)
