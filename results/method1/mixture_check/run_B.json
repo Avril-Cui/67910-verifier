@@ -1,0 +1,66 @@
+{
+  "variant": "B",
+  "d": 10,
+  "sigma": 1.0,
+  "gens": 50,
+  "seeds": 200,
+  "validation_seeds": 200,
+  "seed": 0,
+  "quantiles": [
+    0.9,
+    0.7,
+    0.5,
+    0.3,
+    0.2,
+    0.1,
+    0.05,
+    0.02
+  ],
+  "reference": "real_pool",
+  "statistic": "decoupled",
+  "n_min": 12,
+  "weights": [
+    0.4,
+    0.4,
+    0.2
+  ],
+  "on_infeasible": "best",
+  "variance_check": "mixture",
+  "out": "results/method1/mixture_check",
+  "plot_only": false,
+  "compare": null,
+  "T": 20,
+  "c": 1.1111111111111112,
+  "deltas": {
+    "0.9": 0.4993299298706666,
+    "0.7": 0.3592652371800887,
+    "0.5": 0.2842781412014318,
+    "0.3": 0.2219401841933171,
+    "0.2": 0.18965663183307035,
+    "0.1": 0.1507298827064224,
+    "0.05": 0.12331795381483827,
+    "0.02": 0.09708887496488407
+  },
+  "chosen": {
+    "replace": {
+      "q": 0.05,
+      "delta": 0.12331795381483827,
+      "at_grid_edge": false
+    },
+    "accumulate": {
+      "q": 0.05,
+      "delta": 0.12331795381483827,
+      "at_grid_edge": false
+    },
+    "replenish": {
+      "q": 0.05,
+      "delta": 0.12331795381483827,
+      "at_grid_edge": false
+    }
+  },
+  "streams": {
+    "calibration": 10000,
+    "validation": 20000,
+    "test": 0
+  }
+}

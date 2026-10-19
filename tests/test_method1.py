@@ -1,8 +1,9 @@
 """Checks of Method 1 (docs/method_1.md, Section 5.7)."""
 from linear.linreg_recursion import simulate, MODES
 import numpy as np
-from linear.method1 import (REFERENCES, STATISTICS, divergence, delta_for_quantile, select_batch,
-                            simulate_method1, _drop_one_divergences, _batch_divergence)
+from linear.method1 import (REFERENCES, STATISTICS, Rest, divergence, delta_for_quantile, select_batch,
+                            simulate_method1, mixture_var_ratios, r_min, _drop_one_divergences,
+                            _batch_divergence)
 
 
 def _forward_kl(delta, s2, s0_sq):
@@ -92,6 +93,53 @@ def test_reference_pools_real_batches():
             w_pool = np.linalg.lstsq(np.vstack([X[s]] * len(batches)),
                                      np.concatenate([y[s] for y in batches]), rcond=None)[0]
             assert np.isclose(r.real_err[n, s], np.sum((w_pool - w_star[s]) ** 2))
+
+
+def _explicit_rho(blocks, s0_sq):
+    """Weighted least squares on stacked (X, y, per-row weight) blocks, refitted from scratch."""
+    X = np.vstack([b[0] for b in blocks])
+    y = np.concatenate([b[1] for b in blocks])
+    w = np.concatenate([np.full(len(b[1]), b[2]) for b in blocks])
+    coef = np.linalg.lstsq(np.sqrt(w)[:, None] * X, np.sqrt(w) * y, rcond=None)[0]
+    rss = w @ (y - X @ coef) ** 2
+    G = sum(b[2] * b[0].T @ b[0] for b in blocks)
+    K = sum(b[2] ** 2 * b[0].T @ b[0] for b in blocks)
+    return rss / (w.sum() - np.trace(np.linalg.solve(G, K))) / s0_sq
+
+
+def test_mixture_var_ratios_match_refit():
+    rng = np.random.default_rng(7)
+    d, s0_sq = 3, 1.4
+    hist = (rng.standard_normal((25, d)), rng.standard_normal(25), .03)
+    real = (rng.standard_normal((12, d)), rng.standard_normal(12), .2 / 12)
+    X, y = rng.standard_normal((10, d)), rng.standard_normal(10)
+    for rest_blocks, share in (([(hist[0], hist[1], 1.)], None), ([hist, real], .4)):
+        gram = sum(wt * np.column_stack([A, b]).T @ np.column_stack([A, b]) for A, b, wt in rest_blocks)
+        K = sum(wt ** 2 * A.T @ A for A, _, wt in rest_blocks)
+        mass = sum(wt * len(b) for _, b, wt in rest_blocks)
+        full, drops = mixture_var_ratios(X, y, Rest(gram, K, mass, share), s0_sq)
+        weight = lambda k: 1. if share is None else share / k
+        assert np.isclose(full, _explicit_rho(rest_blocks + [(X, y, weight(10))], s0_sq))
+        for i in range(10):
+            batch = (np.delete(X, i, 0), np.delete(y, i), weight(9))
+            assert np.isclose(drops[i], _explicit_rho(rest_blocks + [batch], s0_sq))
+
+
+def test_mixture_check():
+    for mode in MODES:
+        kw = dict(d=4, T=14, sigma=1., n_gens=6, n_seeds=5, mode=mode, reestimate_sigma=True, delta=.05, seed=8)
+        batch = simulate_method1(**kw, variance_check='batch')
+        mixture = simulate_method1(**kw, variance_check='mixture')
+        if mode == 'replace':
+            np.testing.assert_array_equal(mixture.kept, batch.kept)
+            np.testing.assert_array_equal(mixture.err, batch.err)
+        else:
+            np.testing.assert_allclose(mixture.mix_var_ratio[1:], (mixture.sigma2 / mixture.s0_sq)[1:], rtol=1e-6)
+    delta = .1
+    r = simulate_method1(10, 20, 1., 10, 20, 'accumulate', True, delta=delta, seed=9, variance_check='mixture')
+    ok = r.feasible[1:]
+    assert (r.D_selected[1:][ok] <= delta + 1e-12).all()
+    assert (r.mix_var_ratio[1:][ok] >= r_min(delta) - 1e-12).all()
 
 
 def test_matched_counts():

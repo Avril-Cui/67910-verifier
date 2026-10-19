@@ -3,6 +3,10 @@
 Each synthetic candidate batch is trimmed by greedy backward elimination until the
 conditional Gaussian fitted to the kept rows is within ``delta`` of a reference
 fitted to real data. Training then follows the usual regime on the kept rows.
+
+``variance_check='batch'`` scores the variance of the kept batch (D, Section 2.3);
+``'mixture'`` scores the residual variance of the next training mixture instead, the
+noise level that feeds back in Variant B (D', Section 10.3).
 """
 from dataclasses import dataclass
 
@@ -12,27 +16,35 @@ import numpy as np
 REFERENCES = ('real_pool', 'initial')
 STATISTICS = ('decoupled', 'jeffreys')
 ON_INFEASIBLE = ('best', 'keep_min', 'raise')
+VARIANCE_CHECKS = ('batch', 'mixture')
 
 
 def default_n_min(d, M):
     return max(d + 2, min(2 * d, M // 2))
 
 
-def divergence(w, s2, w_ref, s0_sq, sigma_x, statistic='decoupled'):
+def divergence(w, s2, w_ref, s0_sq, sigma_x, statistic='decoupled', var_ratio=None):
     """D between N(x^T w_ref, s0^2) and N(x^T w, s^2), averaged over sigma_x.
 
     Returns (D, Delta / s0^2, r = s^2 / s0^2); w and s2 may carry a leading batch axis.
+    ``var_ratio`` replaces r in the variance term (D' uses the mixture's ratio rho).
     """
     diff = w - w_ref
     delta = np.einsum('...i,ij,...j->...', diff, sigma_x, diff)
     r = s2 / s0_sq
+    v = r if var_ratio is None else var_ratio
     with np.errstate(divide='ignore'):
-        variance = (r + 1 / r - 2) / 4
+        variance = (v + 1 / v - 2) / 4
         if statistic == 'decoupled':
             D = delta / (2 * s0_sq) + variance
         else:
             D = variance + delta * (1 / s2 + 1 / s0_sq) / 4
     return D, delta / s0_sq, r
+
+
+def r_min(delta):
+    """Smallest variance ratio allowed by the variance term alone: (r + 1/r - 2)/4 = delta."""
+    return 1 + 2 * delta - np.sqrt((1 + 2 * delta) ** 2 - 1)
 
 
 def null_divergence(d, M, n_draws, statistic='decoupled', seed=0):
@@ -59,22 +71,66 @@ def _fit(X, y):
     return w, resid @ resid, gram_inv, resid
 
 
-def _drop_one_divergences(X, y, ref, statistic):
-    """D after deleting each row, from exact leave-one-out OLS updates."""
+@dataclass
+class Rest:
+    """The rest of the next training mixture: history and, in replenishment, the fresh real batch.
+
+    ``gram`` is the weighted [X, y]^T [X, y]; ``share`` is the batch's total weight
+    (replenishment, alpha) or None for unit row weights (accumulation).
+    """
+    gram: np.ndarray
+    K: np.ndarray
+    mass: float
+    share: float | None
+
+
+def mixture_var_ratios(X, y, rest, s0_sq):
+    """rho = sigma_hat^2 / s0^2 of the next mixture with all rows of (X, y), then without each row.
+
+    Every single-row deletion is a rank-one downdate of one shared matrix (Sherman-Morrison).
+    """
+    d, m = X.shape[1], len(y)
+    Z = np.column_stack([X, y])
+    gram_S = Z.T @ Z
+    weight = (lambda k: 1.) if rest.share is None else (lambda k: rest.share / k)
+
+    a = weight(m)
+    total = rest.gram + a * gram_S
+    G, K = total[:d, :d], rest.K + a ** 2 * gram_S[:d, :d]
+    rss = total[d, d] - total[:d, d] @ np.linalg.solve(G, total[:d, d])
+    full = rss / (rest.mass + a * m - np.trace(np.linalg.solve(G, K))) / s0_sq
+
+    a = weight(m - 1)
+    total = rest.gram + a * gram_S
+    G, K = total[:d, :d], rest.K + a ** 2 * gram_S[:d, :d]
+    total_inv, G_inv = np.linalg.inv(total), np.linalg.inv(G)
+    u, v = Z @ total_inv, X @ G_inv
+    rss = 1 / (total_inv[d, d] + a * u[:, d] ** 2 / (1 - a * np.einsum('ij,ij->i', u, Z)))
+    h = np.einsum('ij,ij->i', v, X)
+    c = a / (1 - a * h)
+    trace = (np.trace(G_inv @ K) - a ** 2 * h + c * np.einsum('ij,jk,ik->i', v, K, v) - c * a ** 2 * h ** 2)
+    drops = rss / (rest.mass + a * (m - 1) - trace) / s0_sq
+    return full, drops
+
+
+def _drop_one_divergences(X, y, ref, statistic, rest=None):
+    """D (or D' with ``rest``) after deleting each row, from exact leave-one-out updates."""
     w, rss, gram_inv, resid = _fit(X, y)
     lever = np.einsum('id,de,ie->i', X, gram_inv, X)
     keep = 1 - lever
+    rho = None if rest is None else mixture_var_ratios(X, y, rest, ref[1])[1]
     with np.errstate(divide='ignore', invalid='ignore'):
         scale = resid / keep
         w_loo = w - (X @ gram_inv) * scale[:, None]
         s2_loo = (rss - resid * scale) / (len(y) - 1 - X.shape[1])
-        D = divergence(w_loo, s2_loo, *ref, statistic)[0]
+        D = divergence(w_loo, s2_loo, *ref, statistic, var_ratio=rho)[0]
     return np.where(keep > 1e-10, D, np.inf)
 
 
-def _batch_divergence(X, y, ref, statistic):
+def _batch_divergence(X, y, ref, statistic, rest=None):
     w, rss, _, _ = _fit(X, y)
-    return divergence(w, rss / (len(y) - X.shape[1]), *ref, statistic)
+    rho = None if rest is None else mixture_var_ratios(X, y, rest, ref[1])[0]
+    return divergence(w, rss / (len(y) - X.shape[1]), *ref, statistic, var_ratio=rho)
 
 
 @dataclass
@@ -85,14 +141,17 @@ class Selection:
     feasible: bool
 
 
-def select_batch(X, y, ref, delta, n_min, statistic='decoupled', on_infeasible='best'):
-    """Largest greedy subset with D <= delta; ``ref`` is (w_ref, s0^2, sigma_x)."""
+def select_batch(X, y, ref, delta, n_min, statistic='decoupled', on_infeasible='best', rest=None):
+    """Largest greedy subset with D <= delta; ``ref`` is (w_ref, s0^2, sigma_x).
+
+    With ``rest`` (a Rest), the variance term uses the next mixture's rho, i.e. D'.
+    """
     mask = np.ones(len(y), dtype=bool)
-    D = D_full = float(_batch_divergence(X, y, ref, statistic)[0])
+    D = D_full = float(_batch_divergence(X, y, ref, statistic, rest)[0])
     best_D, best_mask = D, mask.copy()
     while D > delta and mask.sum() > n_min:
         rows = np.flatnonzero(mask)
-        scores = _drop_one_divergences(X[rows], y[rows], ref, statistic)
+        scores = _drop_one_divergences(X[rows], y[rows], ref, statistic, rest)
         j = int(np.argmin(scores))
         mask[rows[j]] = False
         D = float(scores[j])
@@ -121,10 +180,28 @@ class Method1Result:
     D_selected: np.ndarray
     delta_ratio: np.ndarray
     var_ratio: np.ndarray
+    full_var_ratio: np.ndarray
+    mix_var_ratio: np.ndarray
+    s0_sq: np.ndarray
 
 
 def _qr_root(blocks):
     return np.linalg.qr(np.concatenate(blocks, axis=1), mode='r')
+
+
+def _mixture_rests(mode, root, K, total, real, gram, alpha, beta, gamma):
+    """Rest of each trajectory's next mixture: weighted history plus the fresh real batch."""
+    b = np.ones(len(total)) if mode == ACCUMULATE else beta / total
+    rest_gram = b[:, None, None] * np.einsum('sji,sjk->sik', root, root)
+    rest_K = (b ** 2)[:, None, None] * K
+    mass = b * total
+    if real is not None:
+        g = gamma / real.shape[1]
+        rest_gram = rest_gram + g * np.einsum('sti,stj->sij', real, real)
+        rest_K = rest_K + g ** 2 * gram
+        mass = mass + gamma
+    share = None if mode == ACCUMULATE else alpha
+    return [Rest(rest_gram[s], rest_K[s], mass[s], share) for s in range(len(total))]
 
 
 def _solve_root(root, d):
@@ -134,7 +211,7 @@ def _solve_root(root, d):
 def simulate_method1(d, T, sigma, n_gens, n_seeds, mode, reestimate_sigma, *,
                      delta=np.inf, seed=0, weights=DEFAULT_REPLENISH_WEIGHTS, n_min=None,
                      reference='real_pool', statistic='decoupled', on_infeasible='best',
-                     matched_counts=None):
+                     variance_check='batch', matched_counts=None):
     """Recursive regression with Method 1 selection; shares random streams with simulate().
 
     Real and synthetic rows share one fixed design X (N0 = M = T). With
@@ -143,8 +220,8 @@ def simulate_method1(d, T, sigma, n_gens, n_seeds, mode, reestimate_sigma, *,
     """
     if mode not in MODES or reference not in REFERENCES or statistic not in STATISTICS:
         raise ValueError(f'need mode in {MODES}, reference in {REFERENCES}, statistic in {STATISTICS}')
-    if on_infeasible not in ON_INFEASIBLE:
-        raise ValueError(f'on_infeasible must be one of {ON_INFEASIBLE}')
+    if on_infeasible not in ON_INFEASIBLE or variance_check not in VARIANCE_CHECKS:
+        raise ValueError(f'need on_infeasible in {ON_INFEASIBLE}, variance_check in {VARIANCE_CHECKS}')
     n_min = default_n_min(d, T) if n_min is None else n_min
     if not d + 2 <= n_min <= T:
         raise ValueError('need d + 2 <= n_min <= T')
@@ -162,7 +239,9 @@ def simulate_method1(d, T, sigma, n_gens, n_seeds, mode, reestimate_sigma, *,
     shape = (n_gens, S)
     err, sigma2, real_err = (np.empty(shape) for _ in range(3))
     kept = np.full(shape, np.nan)
-    D_full, D_selected, delta_ratio, var_ratio = (np.full(shape, np.nan) for _ in range(4))
+    D_full, D_selected, delta_ratio, var_ratio, full_var_ratio, mix_var_ratio = (
+        np.full(shape, np.nan) for _ in range(6))
+    s0_record = np.empty(shape)
     feasible = np.ones(shape, dtype=bool)
 
     y = np.einsum('std,sd->st', X, w_star) + sigma * rng.standard_normal((S, T))
@@ -188,21 +267,27 @@ def simulate_method1(d, T, sigma, n_gens, n_seeds, mode, reestimate_sigma, *,
             w_ref = _solve_root(ref_root, d)
             s0_sq = ref_root[:, d, d] ** 2 / (n_real - d)
             keys = rng_random.random((S, T)) if matched_counts is not None else None
+            rests = ([None] * S if variance_check == 'batch' or mode == REPLACE else
+                     _mixture_rests(mode, root, K, total, real, gram, alpha, beta, gamma))
 
             mask = np.ones((S, T), dtype=bool)
             for s in range(S):
                 ref = (w_ref[s], s0_sq[s], sigma_x[s])
+                D_full[n, s], _, full_var_ratio[n, s] = _batch_divergence(X[s], y[s], ref, statistic, rests[s])
                 if matched_counts is not None:
                     mask[s] = False
                     mask[s, np.argsort(keys[s])[:int(matched_counts[n, s])]] = True
-                    D_full[n, s] = _batch_divergence(X[s], y[s], ref, statistic)[0]
                 else:
-                    choice = select_batch(X[s], y[s], ref, delta, n_min, statistic, on_infeasible)
-                    mask[s], feasible[n, s], D_full[n, s] = choice.mask, choice.feasible, choice.D_full
+                    choice = select_batch(X[s], y[s], ref, delta, n_min, statistic, on_infeasible, rests[s])
+                    mask[s], feasible[n, s] = choice.mask, choice.feasible
+                X_sel, y_sel = X[s, mask[s]], y[s, mask[s]]
                 D_selected[n, s], delta_ratio[n, s], var_ratio[n, s] = _batch_divergence(
-                    X[s, mask[s]], y[s, mask[s]], ref, statistic)
+                    X_sel, y_sel, ref, statistic, rests[s])
+                if rests[s] is not None:
+                    mix_var_ratio[n, s] = mixture_var_ratios(X_sel, y_sel, rests[s], s0_sq[s])[0]
             k = mask.sum(axis=1)
             kept[n] = k
+            s0_record[n] = s0_sq
 
             selected = np.concatenate([X, y[..., None]], axis=2) * mask[..., None]
             gram_sel = np.einsum('st,std,ste->sde', mask, X, X)
@@ -226,6 +311,8 @@ def simulate_method1(d, T, sigma, n_gens, n_seeds, mode, reestimate_sigma, *,
                 total = total + g * T
             w = _solve_root(root, d)
 
+        if n == 0:
+            s0_record[0] = ref_root[:, d, d] ** 2 / (T - d)
         G = np.einsum('sji,sjk->sik', root[:, :d, :d], root[:, :d, :d])
         dof = total - np.trace(np.linalg.solve(G, K), axis1=1, axis2=2)
         sigma2[n] = root[:, d, d] ** 2 / dof
@@ -235,4 +322,5 @@ def simulate_method1(d, T, sigma, n_gens, n_seeds, mode, reestimate_sigma, *,
             scale = np.sqrt(sigma2[n])
 
     return Method1Result(mode, reestimate_sigma, err, sigma2, real_err, kept, feasible,
-                         D_full, D_selected, delta_ratio, var_ratio)
+                         D_full, D_selected, delta_ratio, var_ratio, full_var_ratio, mix_var_ratio,
+                         s0_record)

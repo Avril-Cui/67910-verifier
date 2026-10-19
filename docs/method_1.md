@@ -332,3 +332,251 @@ B: $T=20$), $d=10$, 200 test and 200 validation trajectories, decoupled statisti
   accumulation (Method 1 0.42 vs unfiltered about 0.70): trimming trades some noise
   diversity for accuracy. Infeasible rounds are frequent in B at strict $q$ (up to 88%
   in replacement).
+
+## 10. Fix: check the variance that feeds back
+
+### 10.1 Problem
+
+In Variant B the next batch is generated with noise $\hat\sigma_n^2$, the residual
+variance of the **whole training mixture** $P_n$. Method 1 checks only the variance of
+the **selected batch**, $r_S = s_S^2/s_0^2$, and $D(S)\le\delta$ allows $r_S$ as low as
+
+$$r_{\min}(\delta) = 1 + 2\delta - \sqrt{(1+2\delta)^2 - 1}$$
+
+(about $0.68$ at $\delta = 0.04$, $0.54$ at $\delta = 0.1$). To fix the slope, the greedy
+step tends to delete large-residual rows, so accepted batches often sit near this floor.
+What that does to $\hat\sigma_n^2$ depends on the regime:
+
+- **Replacement:** $P_n$ is the selected batch, so $\hat\sigma_n^2 = s_S^2$. The quantity
+  that feeds back is exactly the one checked against the real reference every
+  generation, so it stays in the band (and Method 1 prevents the collapse that
+  unfiltered replacement shows in B).
+- **Accumulation:** $\hat\sigma_n^2$ pools $Y_1$ and every accepted batch. Trimmed batches
+  are never removed and $Y_1$'s share shrinks like $1/n$, so $\hat\sigma_n^2$ drifts toward
+  the trimmed level. The next batch is generated with that lower noise, arrives
+  narrow, and deletion cannot add spread back (frequent infeasible rounds). Result:
+  median $\hat\sigma^2_{50}/\sigma^2 \approx 0.42$ versus $0.70$ unfiltered.
+- **Replenishment:** the same ratchet through the $\beta$ share, partly offset by fresh
+  real rows at the true $\sigma$ (share $\gamma$) and a reference that improves as real
+  data pools. It ends in between.
+
+So the batch check holds variance where the batch *is* the mixture, and misses the
+feedback path through stored history.
+
+### 10.2 Confirm the mechanism first
+
+Before implementing anything, check that the ratchet in 10.1 is what happens, using
+outputs the simulator already records (`var_ratio` is $r_S$ of the selected batch,
+`sigma2` is $\hat\sigma_n^2$). The only addition is recording $s_{0,n}^2$ per generation.
+
+For Variant B, accumulation and replenishment, at each regime's chosen $q$, plot per
+generation (median and quartiles over trajectories):
+
+- $r$ of the full candidate batch (what the generator produced),
+- $r_S$ of the selected batch (what the filter kept),
+- $\hat\sigma_n^2/s_{0,n}^2$ of the training mixture (what feeds back),
+- the floor $r_{\min}(\delta)$.
+
+The mechanism is confirmed if (i) selected $r_S$ sits near $r_{\min}(\delta)$, below the
+full-batch $r$; (ii) $\hat\sigma_n^2/s_{0,n}^2$ follows the selected $r_S$ down as $Y_1$'s share
+shrinks; and (iii) the full-batch $r$ falls over generations too, because each batch
+is generated at the lower $\hat\sigma_{n-1}$. In replacement the same plot should show
+$\hat\sigma_n^2/s_{0,n}^2 = r_S$ staying in the band.
+
+If it is *not* confirmed, look at the other candidates before changing the method:
+the batch variance $s_S^2 = \mathrm{RSS}_S/(|S|-d)$ is biased low after selection
+(the kept residuals are not a random sample), $s_0^2$ may be low by chance with only
+$10$ degrees of freedom in B, or infeasible rounds may keep too-narrow fallback sets.
+
+### 10.3 Fix: move the variance check to the mixture
+
+Keep the slope check on the batch and move the variance term from the batch to the
+next training mixture. With
+
+$$\rho_n(S) = \frac{\hat\sigma_n^2(S)}{s_{0,n}^2},\qquad
+\hat\sigma_n^2(S) = \frac{\mathrm{RSS}\big(P_n(S)\big)}{\nu_n(S)},$$
+
+the constraint becomes
+
+$$D'(S) = \underbrace{\frac12\,\frac{\Delta_S}{s_0^2}}_{\text{slope error of the batch}}
+\;+\; \underbrace{\frac14\left(\rho_n(S) + \frac1{\rho_n(S)} - 2\right)}_{\text{variance mismatch of the next mixture}}\;\le\;\delta .$$
+
+- $\mathrm{RSS}(P_n(S))$ is the weighted residual sum of squares of the least-squares fit
+  to the full mixture (history, $S$, and in replenishment the fresh real batch, with
+  the regime's weights), and $\nu_n(S)$ its effective residual degrees of freedom,
+  computed exactly as the simulator computes `sigma2`
+  ($\nu = \text{total mass} - \mathrm{tr}(G^{-1}K)$). So $\hat\sigma_n^2(S)$ is the noise level
+  the next generation will actually use.
+- **Still one statistic and one threshold**: $\delta(q)$ from Section 2.4, no new
+  calibration and no second constraint.
+- **Replacement:** $P_n(S) = S$, so $\rho_n = r_S$ and $D' = D$. Nothing changes.
+- **Accumulation and replenishment:** the variance term now looks at the quantity
+  that feeds back, so trimmed batches can no longer pull $\hat\sigma_n^2$ down unchecked.
+  When $\rho_n$ gets low, the cheapest deletions are *small*-residual rows (they raise
+  $\rho_n$), so the greedy step trims from both tails instead of only removing outliers.
+- **Limit to watch:** $D'\le\delta$ allows $\rho_n$ down to $r_{\min}(\delta)$, about $0.54$ in
+  Variant B at the chosen $q$, if the slope term is near zero. Where $\rho_n$ settles in
+  practice is an empirical question (10.6); the fallback in 10.4 is only for the case
+  where it settles too low.
+
+The greedy algorithm is unchanged except that it scores deletions by $D'$ instead
+of $D$. Leave-one-out $\rho_n(S\setminus\{i\})$ for all $i\in S$:
+
+- write the mixture normal equations as $G = G_{\mathrm{rest}} + a(S)\,X_S^\top X_S$,
+  $b = b_{\mathrm{rest}} + a(S)\,X_S^\top y_S$, $\;y^\top y$ likewise, where "rest" is
+  history (and the fresh real batch) and $a(S)$ is the per-row weight of the batch;
+- history terms come from the stored QR root: $R^\top R$ of $[X, y]$ gives $G$, $b$ and $y^\top y$;
+- accumulation: $a = 1$, so removing row $i$ is a rank-one downdate;
+- replenishment: $a(S) = \alpha/|S|$ changes when a row is removed, so use
+  $G_{\mathrm{rest}} + \frac{\alpha}{|S|-1}\big(X_S^\top X_S - x_i x_i^\top\big)$, still one
+  $d\times d$ solve per candidate;
+- $\mathrm{RSS} = y^\top y - b^\top G^{-1}b$ and $\nu = \text{mass} - \mathrm{tr}(G^{-1}K)$ with
+  $K = \sum a^2 x x^\top$, both downdated the same way.
+
+Cost stays $O(M d^3)$ per step. Compute $\rho_n$ of the chosen set once more from the
+QR fit (as the simulator already does for `sigma2`) and assert agreement, since the
+subtraction form loses accuracy when residuals are tiny.
+
+### 10.4 Fallback, only if $D'$ is not enough: a separate variance constraint
+
+Use this only if 10.6 shows $\rho_n$ in Variant B accumulation or replenishment
+settling well below the reference level (decision rule: median
+$\hat\sigma^2_{50}/s_0^2 < 0.9$, or no better than unfiltered). Then keep $D\le\delta$ on
+the batch and add
+
+$$\big|\ln\rho_n(S)\big| \le \varepsilon_n,\qquad
+\varepsilon_n = \text{the } q_v\text{-quantile of } \Big|\ln\frac{\chi^2_{\nu_n}}{\nu_n}\Big|,$$
+
+with $\nu_n = \nu_n(B_n)$ (all candidates kept) and $q_v$ fixed at $0.95$, not tuned. The
+null is "every row of the mixture comes from the reference model with noise $s_0$".
+Unlike $D'$, this tolerance tightens as the mixture grows (Monte Carlo, $10^6$ draws):
+
+| $\nu$ | $10$ | $40$ | $100$ | $190$ | $450$ | $1000$ |
+| --- | --- | --- | --- | --- | --- | --- |
+| $\varepsilon$ ($q_v = 0.95$) | $0.954$ | $0.447$ | $0.279$ | $0.202$ | $0.131$ | $0.088$ |
+| band for $\rho$ | $[0.39, 2.60]$ | $[0.64, 1.56]$ | $[0.76, 1.32]$ | $[0.82, 1.22]$ | $[0.88, 1.14]$ | $[0.92, 1.09]$ |
+
+In Variant B accumulation $\nu\approx 190$ by generation $10$ and $\approx 990$ by
+generation $50$. Replacement ($\nu = 10$) is looser than $D$'s own variance term, so it
+is unaffected. Greedy deletions are scored by
+$V(S) = \max\big(D(S)/\delta,\ |\ln\rho_n(S)|/\varepsilon_n\big)$, stopping at $V\le 1$. The
+chi-square form ignores that $Y_1$ is in both the mixture and the reference; if the
+check fires noticeably more or less often than $1-q_v$ on null runs, simulate the
+null regime instead.
+
+$s_{0,n}^2$ is itself an estimate (only $T - d = 10$ degrees of freedom in B for
+replacement and accumulation), so either version holds the generator near what the
+real data says, not necessarily near the true $\sigma^2$. That is the intended target.
+
+### 10.5 Implementation steps
+
+1. **`linear/method1.py`**
+   - Record `s0_sq` ($s_{0,n}^2$) per generation now; the diagnostic in 10.2 needs it
+     and nothing else.
+   - `_mixture_var_ratios(rest, X_S, y_S, weight_rule, s0_sq)`: $\rho_n$ for the full set
+     and every single deletion, using the downdates in 10.3; `rest` holds
+     $(G, b, y^\top y, \text{mass}, K)$ of history plus the fresh real batch.
+   - `select_batch(..., mixture=None)`: when `mixture` is given, use $\rho_n$ instead of
+     $r_S$ in the variance term (that is $D'$); return $D'$, $\rho_n$ and $r_S$.
+   - `simulate_method1(..., variance_check='mixture')` with `variance_check` in
+     {`batch`, `mixture`}: `batch` is the current $D$ and must reproduce the current
+     outputs exactly; `mixture` is $D'$. Build `rest` from the stored root before
+     selection; record per generation `mix_var_ratio` ($\rho_n$ of the selected mixture)
+     alongside the existing `var_ratio` ($r_S$).
+   - Only if 10.4 is triggered: add `variance_check='separate'` and
+     `var_tolerance(nu, q_v)`.
+2. **`run_method1.py`**: flag `--variance-check {batch,mixture}`; the results table gains
+   median $\hat\sigma^2_{50}/\sigma^2$ and $\hat\sigma^2_{50}/s_0^2$.
+3. **Plots (Variant B only, as in the current variance panels):** per regime, full-batch
+   $r$, selected $r_S$ and mixture $\rho_n$ on the same axes with $r_{\min}(\delta)$; Method 1
+   with `batch` and with `mixture`.
+4. **Tests**
+   - `variance_check='batch'` reproduces the current results;
+   - in replacement, `mixture` gives exactly the same selections as `batch`;
+   - leave-one-out $\rho_n$ equals refitting the full mixture from scratch, for all
+     three regimes (including the replenishment weight rescaling), and equals
+     `sigma2 / s0_sq` after the fit;
+   - Variant B accumulation smoke run: $D'\le\delta$ holds in feasible rounds and
+     $\rho_n\ge r_{\min}(\delta)$ there.
+
+### 10.6 Experiments and what to expect
+
+1. Run the diagnostic in 10.2 on the current results; continue only if the
+   mechanism is confirmed.
+2. Rerun Variant B (all regimes, $50$ generations, same seeds) with
+   `variance_check='mixture'`, at each regime's chosen $q$ and over the $q$ grid.
+3. Report, with `batch` and `mixture`: final error, $G$, median
+   $\hat\sigma^2_{50}/\sigma^2$ and $\hat\sigma^2_{50}/s_0^2$, infeasible fraction, and the
+   predictive KL
+   $\tfrac12\big[\sigma^2/\hat\sigma_n^2 - 1 + \ln(\hat\sigma_n^2/\sigma^2) + \|\hat w_n - w^\star\|^2/\hat\sigma_n^2\big]$,
+   which scores slope accuracy and noise fidelity together.
+4. Apply the decision rule in 10.4. Only if it triggers, implement the separate
+   constraint and compare all three.
+
+Expected (to check, not assume):
+
+- replacement: identical to now;
+- accumulation and replenishment in B: median $\hat\sigma^2/s_0^2$ clearly above the
+  current $0.42$ and $0.72$, at least back to the unfiltered level;
+- error: some of the B gain may shrink, because part of it came from injecting less
+  noise each generation. If so, that is the price of keeping the generator's noise
+  faithful, and the predictive KL shows whether the trade is worth it;
+- Variant A: little change, since its generator uses the true $\sigma$.
+
+### 10.7 Open questions
+
+- Is "back to the unfiltered level" enough, or should the target be the reference
+  level ($\hat\sigma^2/s_0^2\approx 1$)? This sets the decision rule in 10.4.
+- For the fallback: statistical tolerance or a fixed fidelity band such as
+  $\rho_n\in[0.9, 1.1]$; and two-sided or floor only (the observed failure is collapse,
+  not inflation).
+
+### 10.8 Findings (implemented and tested; mechanism not confirmed)
+
+`variance_check='mixture'` (D', 10.3) is implemented, with leave-one-out $\rho_n$ from
+Sherman–Morrison downdates, tested against refitting the mixture from scratch.
+`variance_check='batch'` reproduces the earlier results exactly and stays the default.
+Variant B, 50 generations, 200 test trajectories, each regime at its chosen $q$:
+
+| B | error/c, D | error/c, D' | median $\hat\sigma^2_{50}/\sigma^2$, D | D' | unfiltered | matched random (D) |
+|---|---|---|---|---|---|---|
+| accumulate | 1.133 | 1.071 | 0.42 | **0.31** | 0.60 | 0.63 |
+| replenish | 0.235 | 0.180 | 0.71 | 0.70 | 1.04 | 1.07 |
+
+Replacement is identical under both checks. The 10.4 decision rule triggers, but the
+10.2 diagnostic (`results/method1/variance_check_B.png`) does **not** confirm the
+mechanism in 10.1:
+
+- (i) fails: selected $r_S$ sits *above* the full-batch $r$ (accumulation about 0.85
+  vs 0.45), not at $r_{\min}(\delta)$; (ii) fails: $\rho_n$ tracks the full-batch $r$,
+  not $r_S$; (iii) holds.
+- Matched random discard (same $|S|$) leaves $\hat\sigma^2$ at the unfiltered level, so
+  the cause is *which* rows are kept, not how many.
+- Cause (the first alternative in 10.2): $s_S^2$ is biased by selection. Single-batch
+  test ($d=10$, $M=20$, $q=0.02$): the batch check reports median $r_S = 1.06$ while the
+  kept rows' actual noise is $0.62\,s_0^2$ (all candidates: $0.99$). The greedy step
+  removes high-noise rows to fix the slope, and with about 5 residual degrees of
+  freedom around the subset's own fit, $s_S^2$ cannot see it.
+- D' does not help: the batch is a small share of the mixture, so its variance term
+  barely changes between candidate deletions, and dropping the batch variance term
+  lets the slope term trim the tails freely.
+
+Per 10.6, step 1, the plan stops here. Candidate fixes, not implemented: measure the
+kept rows' spread about a center they cannot move, e.g.
+$\tilde s_S^2 = \sum_{i\in S}(y_i - x_i^\top w_B)^2 \big/ \big(|S|\,(M-d)/M\big)$ with
+$w_B$ the full-batch fit (unbiased under random discard), in the batch variance term;
+or the separate mixture constraint of 10.4, whose $\rho_n$ is measured about the
+mixture fit and so is not fooled in the same way.
+
+## To-do
+
+- [ ] **Variant A: line part only.** In Variant A the generator always uses the true
+  $\sigma$, so the spread of the training data never feeds into the next batch, and
+  the spread term $\tfrac14\left(r_S + \tfrac1{r_S} - 2\right)$ protects nothing. Add an
+  option to score Variant A with the line part only,
+  $D_{\text{line}}(S) = \tfrac12\,\Delta_S/s_0^2$, and recalibrate $\delta(q)$ as the
+  $q$-quantile of $\chi^2_d/(2M)$. With the current spread measurement the spread
+  term barely acts, so results should change little now. Once the spread
+  measurement is fixed (the honest spread about the full-batch fit, 10.8), the
+  spread term would start limiting the trimming, which would cost some of A's error
+  gain for no benefit. Run both versions for Variant A and report the difference.

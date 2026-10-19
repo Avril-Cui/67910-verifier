@@ -6,6 +6,7 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
 from linear.linreg_recursion import MODES
+from linear.method1 import r_min
 from util.plotting import style_axis
 
 COLORS = {'unfiltered': '#2a78d6', 'method1': '#1baf7a', 'random': '#eb6834'}
@@ -132,5 +133,38 @@ def plot_sweep(path, rows, info):
                  f"{info['gens']} generations, {info['seeds']} test trajectories; "
                  f"red dotted line = q chosen on validation", fontsize=12)
     fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
+RATIO_SERIES = (('r_full', 'full candidate batch r', GRAY, 1.2),
+                ('r_selected', r'selected batch $r_S$', COLORS['random'], 1.6),
+                ('rho', r'training mixture $\rho_n=\hat\sigma_n^2/s_{0,n}^2$ (feeds back)', COLORS['method1'], 2.4))
+
+
+def plot_variance_check(path, runs):
+    """Variant B: variance ratios to the reference per generation (median, IQR band),
+    one row per variance check, one column per regime, with the floor r_min(delta)."""
+    checks = [c for c in ('batch', 'mixture') if c in runs]
+    fig, axes = plt.subplots(len(checks), len(MODES), figsize=(17, 4.6 * len(checks)), squeeze=False, sharey=True)
+    for i, check in enumerate(checks):
+        rows, info = runs[check]
+        for j, mode in enumerate(MODES):
+            ax = axes[i, j]
+            for metric, label, color, lw in RATIO_SERIES:
+                sub = [r for r in rows if r['regime'] == mode and r['method'] == 'method1' and r['metric'] == metric]
+                n = np.array([r['n'] for r in sub])
+                ax.fill_between(n, [r['q25'] for r in sub], [r['q75'] for r in sub], color=color, alpha=.15, lw=0)
+                ax.plot(n, [r['median'] for r in sub], color=color, lw=lw, label=label)
+            ax.axhline(r_min(info['chosen'][mode]['delta']), color='k', ls='--', lw=1,
+                       label=r'floor $r_{\min}(\delta)$')
+            ax.axhline(1, color='k', ls=':', lw=.8)
+            style_axis(ax, ylabel=f'{check} check: ratio to $s_0^2$' if j == 0 else None)
+            ax.set_title(f"{mode}, {check} check (q={info['chosen'][mode]['q']:g})")
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc='lower center', ncol=len(labels), frameon=False, fontsize=9)
+    fig.suptitle(f"Variant B, Method 1: noise variance relative to the reference "
+                 f"(median and IQR over {runs[checks[0]][1]['seeds']} trajectories)", fontsize=12)
+    fig.tight_layout(rect=(0, .05, 1, 1))
     fig.savefig(path, dpi=150)
     plt.close(fig)
