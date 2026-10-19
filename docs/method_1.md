@@ -2,6 +2,11 @@
 
 Method 1 filters each synthetic candidate batch before it enters training: it keeps the largest subset of candidate rows whose fitted distribution stays close to a reference distribution estimated from real data. In this method, only *which* synthetic rows train the next model changes.
 
+**Current default (Section 11): Variant A uses the mean term only. Variant B uses
+separate mean and next-mixture variance constraints.** Sections 2-10 describe the
+earlier combined-score experiments, retained as ablations. Their saved results in
+`results/method1/` do not describe the new default.
+
 ## 1. Setting
 
 Fixed-design linear regression, as in the baselines:
@@ -568,15 +573,219 @@ $w_B$ the full-batch fit (unbiased under random discard), in the batch variance 
 or the separate mixture constraint of 10.4, whose $\rho_n$ is measured about the
 mixture fit and so is not fooled in the same way.
 
-## To-do
+## 11. Current method: mean only for A, separate thresholds for B
 
-- [ ] **Variant A: line part only.** In Variant A the generator always uses the true
-  $\sigma$, so the spread of the training data never feeds into the next batch, and
-  the spread term $\tfrac14\left(r_S + \tfrac1{r_S} - 2\right)$ protects nothing. Add an
-  option to score Variant A with the line part only,
-  $D_{\text{line}}(S) = \tfrac12\,\Delta_S/s_0^2$, and recalibrate $\delta(q)$ as the
-  $q$-quantile of $\chi^2_d/(2M)$. With the current spread measurement the spread
-  term barely acts, so results should change little now. Once the spread
-  measurement is fixed (the honest spread about the full-batch fit, 10.8), the
-  spread term would start limiting the trimming, which would cost some of A's error
-  gain for no benefit. Run both versions for Variant A and report the difference.
+The default is `variance_check='separate'`. Define
+
+$$D_\mu(S)=\frac{(w_S-w_{\mathrm{ref}})^\top\Sigma_x(w_S-w_{\mathrm{ref}})}{2s_0^2},
+\qquad \rho_n(S)=\frac{\hat\sigma_{\mathrm{mix},n}^2(S)}{s_{0,n}^2}.$$
+
+- **Variant A:** require only $D_\mu(S)\le\delta_\mu$. Synthetic labels still use
+  the true $\sigma$, regardless of the residual variance of selected training rows.
+  The mean score retains the real-reference normalization $s_0^2$ used above; the
+  true variance is not substituted into the verifier.
+- **Variant B:** require both $D_\mu(S)\le\delta_\mu$ and
+  $|\log\rho_n(S)|\le\varepsilon_v$. The second constraint uses exactly the weighted
+  residual variance that feeds the next generator, with the regime's weights,
+  history and fresh real data. It is not a check on the selected batch alone.
+
+For both variants, calibrate the mean threshold as the $q$-quantile of
+$\chi_d^2/(2M)$, using `statistic='mean'`. The old combined-score thresholds must not
+be reused. This reference-model calibration applies to the full candidate batch's
+mean score; it does not give the rejection rate of the joint two-constraint test.
+
+The default $\varepsilon_v=\log(1.25)$ gives the fidelity band
+$\rho\in[0.8,1.25]$. This is a configurable scientific tolerance, not a confidence
+interval or a chi-square significance threshold. In particular, the proposed
+chi-square calibration using weighted effective degrees of freedom in Section 10.4
+is not used: an unequally weighted residual sum of squares is not generally
+chi-square with that number of degrees of freedom.
+
+### Selection and failure behavior
+
+Start with all candidates and delete the row minimizing
+
+$$V(S)=\max\left\{D_\mu(S)/\delta_\mu,
+                         |\log\rho_n(S)|/\varepsilon_v\right\}.$$
+
+The second term is disabled for A. Stop at the first feasible subset, $V\le1$, or
+at `n_min`. This finds the largest feasible set along the greedy path, not a global
+maximum over all subsets. Infinite thresholds disable their respective constraint.
+Zero thresholds require exact equality. Replacement uses the batch's variance
+because its selected batch is the entire mixture.
+
+`best` keeps the lowest-$V$ subset on the path (ties prefer lower mean score and
+then larger subsets). `keep_min` keeps the terminal set. Both train on an explicitly
+flagged infeasible fallback if the path never satisfies both constraints.
+`--on-infeasible raise` stops instead. A selection-only algorithm cannot guarantee
+that a finite candidate pool contains a feasible subset; these fallbacks do not
+establish variance preservation. They do not clip variance or change the generator.
+
+The simulator records separate `mean_feasible`, `variance_feasible`, and joint
+`feasible` flags, maximum normalized `constraint_violation`, and the actual
+`mix_var_ratio` after the QR fit. Generation 1 is initialization, not a filtered
+round. A random discard control uses the same counts but also records which of
+the tested constraints it fails. An unfiltered B control explicitly disables
+both constraints: `delta=np.inf, variance_tolerance=np.inf`.
+
+### Validation and outputs
+
+The runner sweeps $q$ and optionally a user-supplied list of variance tolerances.
+A B setting is validation-eligible if:
+
+1. at most `--max-validation-infeasible` (default 0.05) of validation rounds fail
+   either constraint; and
+2. the median mixture/reference variance ratio stays inside the specified band
+   at every filtered generation on validation seeds.
+
+Among eligible settings, choose the lowest validation final error; ties prefer
+larger $q$, then tighter variance tolerance. For A, choose by validation error
+alone. If no B setting qualifies, save the setting with the lowest validation
+failure fraction (then smallest worst median log mismatch, then error) and mark
+it **exploratory**, with a warning in the console, JSON and figures. Eligibility
+does not imply every trajectory meets the constraints, and test seeds do not
+participate in selection.
+
+```bash
+# Both variants, 50 generations, 200 validation and 200 test trajectories.
+python3 run_method1.py
+
+# Optional tolerance sweep: bands about [0.91,1.10], [0.80,1.25], [0.67,1.50].
+python3 run_method1.py --variance-tolerances 0.09531 0.223144 0.405465
+
+# Strict feasibility: stop at the first failed greedy search.
+python3 run_method1.py --variant B --on-infeasible raise
+
+# Explicit legacy ablation, preserving the previous combined-score protocol.
+python3 run_method1.py --variance-check batch --statistic decoupled --out results/method1_legacy
+```
+
+New default outputs go to `results/method1_separate/`; historical results are
+preserved. Sweep CSVs include the tolerance, separate failure fractions,
+validation eligibility and predictive KL. Curve CSVs include the variance ratio
+and constraint violation over generations. Main figures show the B mixture's
+ratio to its real reference with the allowed band shaded; `variance_check_B.png`
+shows full-batch, selected-batch and mixture ratios. With multiple tolerances,
+sweep figures show the chosen tolerance's $q$ sweep; the CSV retains the full grid.
+Predictive KL uses the generator's actual variance: true $\sigma^2$ for A and the
+fitted mixture variance for B.
+
+### Pilot results
+
+Ran 50 generations with 50 validation and 50 test trajectories, seed 0, $d=10$,
+$q\in\{0.9,0.3,0.05\}$ and $\varepsilon_v=\log(1.25)$:
+
+```bash
+python3 run_method1.py --seeds 50 --validation-seeds 50 \
+  --quantiles 0.9 0.3 0.05 --gens 50 --out results/method1_separate_pilot
+```
+
+| Variant | Regime | Chosen q | Final error/c | Unfiltered error/c | Median final mixture/reference variance | Test infeasible rounds | Validation eligible |
+|---|---|---|---|---|---|---|---|
+| A | replace | 0.05 | 1.266 | 47.193 | not constrained | 0.24% | not required |
+| A | accumulate | 0.05 | 1.032 | 1.828 | not constrained | 0.20% | not required |
+| A | replenish | 0.05 | 0.149 | 0.554 | not constrained | 0.08% | not required |
+| B | replace | 0.9 | 2.681 | 32.473 | 1.032 | 29.67% | no |
+| B | accumulate | 0.9 | 1.305 | 1.416 | 0.809 | 9.63% | no |
+| B | replenish | 0.9 | 0.457 | 0.641 | 0.897 | 4.04% | yes |
+
+Only B replenishment meets the specified validation eligibility rule. Replacement
+and accumulation choices are exploratory fallbacks, not successful constrained
+solutions. Accumulation's median approaches the lower edge of the band, rather
+than the reference value 1. Strict mean thresholds remain problematic: B
+replacement at $q=0.05$ has 91% infeasible test rounds and mean final error around
+$4642c$, so improvement does not hold across the full grid. Full sweeps and
+per-generation diagnostics are saved in the pilot directory. These 50-trajectory
+results are not directly paired with Section 9's 200-trajectory historical run.
+
+## 12. Capped adaptive mean thresholds
+
+Optional `mean_relaxation_cap=C`, with finite $C\ge1$, adds a second stage **only
+after the original greedy search fails**. It applies to Variant B with separate
+constraints; A and the legacy combined-score modes retain their existing behavior.
+The default $C=1$ disables adaptation, preserving the fixed-threshold control.
+
+During the original search, record the lowest-$D_\mu$ visited subset whose mixture
+variance passes the original band, including the full batch. Ties retain the
+larger subset. If the original search is infeasible, this candidate can be rescued
+if
+
+$$D_\mu(S)\le C\delta_{\mu,\mathrm{base}}.$$
+
+Accept it with
+
+$$\delta_{\mu,\mathrm{used}}=\max\{\delta_{\mu,\mathrm{base}},D_\mu(S)\}.$$
+
+The search path and variance tolerance are unchanged. A batch that already passes
+the original constraints is not reconsidered. If no visited subset passes the
+variance check, or the minimum required mean relaxation exceeds the cap, the
+existing failure policy still applies: flagged training under `best`/`keep_min`,
+or a stop under `raise`. The cap is a multiplicative limit, not a new KL quantile;
+if the base mean threshold is zero, no positive relaxation is permitted.
+
+Diagnostics distinguish the claims:
+
+- `base_feasible` and `mean_feasible`: checks against the original thresholds;
+- `feasible`: the used mean threshold and the original variance threshold pass;
+- `relaxed`: a failed original search accepted through mean relaxation;
+- `mean_threshold_used`: the actual per-round mean threshold;
+- `base_constraint_violation` and `constraint_violation`: normalized violation
+  before and after threshold adjustment.
+
+The main runner reports original failures, accepted relaxation rates, mean and
+maximum relaxation factors, and remaining failures. Its validation eligibility
+uses remaining failures, so a setting can qualify through adaptation; the original
+failure and relaxation rates remain visible and must be reported alongside it.
+Adjusted rounds do not retain the base threshold's reference-null quantile
+interpretation.
+
+```bash
+# Single adaptive run, preserving the earlier fixed-threshold outputs.
+python3 run_method1.py --variant B --mean-relaxation-cap 4 \
+  --out results/method1_adaptive_cap4
+
+# Paired pilot: caps 1, 2, 4; 50 validation/test trajectories; 50 generations.
+python3 run_method1_adaptive.py
+```
+
+The comparison script holds seeds, $q$ grid and variance band fixed. It reports
+paired test-error differences at each common $q$ and after choosing $q$ separately
+for each cap on validation seeds. Caps are preset experiment conditions, not
+selected using test error. It saves `sweep.csv`, `chosen.csv`, `trajectories.npz`
+(test trajectories and constraint diagnostics), `run.json`, and `comparison.png`
+under `results/method1_adaptive_pilot/`.
+
+### Paired adaptive pilot results
+
+Used exactly the Section 11 pilot's seed 0, 50 validation and 50 test trajectories,
+50 generations, $d=10$, $T=20$, $q\in\{0.9,0.3,0.05\}$ and fixed variance band
+$[0.8,1.25]$. The cap-1 control reproduces the previous pilot's errors, failure
+rates and variance ratios. Validation selects $q=0.9$ for every regime and cap.
+
+| Regime | Cap | Final error/c | Remaining failures | Relaxed rounds | Median final variance/reference | Validation eligible |
+|---|---|---|---|---|---|---|
+| replace | 1 | 2.681 | 29.67% | 0% | 1.032 | no |
+| replace | 2 | 2.654 | 3.35% | 26.41% | 1.009 | yes |
+| replace | 4 | 2.647 | 1.47% | 28.33% | 0.973 | yes |
+| accumulate | 1 | 1.305 | 9.63% | 0% | 0.809 | no |
+| accumulate | 2 | 1.304 | 8.65% | 1.02% | 0.807 | no |
+| accumulate | 4 | 1.304 | 8.65% | 1.02% | 0.807 | no |
+| replenish | 1 | 0.457 | 4.04% | 0% | 0.897 | yes |
+| replenish | 2 | 0.449 | 2.73% | 1.39% | 0.893 | yes |
+| replenish | 4 | 0.449 | 2.73% | 1.39% | 0.893 | yes |
+
+Cap 2 minus cap 1 paired changes in final error/c (mean ± one standard error):
+replacement $-0.0267\pm0.2677$, accumulation $-0.00110\pm0.00560$, replenishment
+$-0.00815\pm0.00679$. This pilot does not show convincing prediction-error gains.
+Its main benefit is fewer infeasible rounds, especially in replacement. These
+are changes in operational feasibility under explicitly relaxed mean requirements,
+not evidence that the original constraints were satisfied more often. Relaxation
+can merely reclassify an otherwise identical selected subset as acceptable.
+
+Accumulation's remaining failures at cap 2 all violate the unchanged variance
+constraint, so increasing the mean cap alone does not fix them. It remains
+validation-ineligible. Strict $q$ settings are still unsafe: replacement at
+$q=0.05$, cap 4 has mean final error around $12889c$ and 33% failed rounds, worse
+than cap 1's approximately $4642c$. Do not use the lower failure count alone as an
+accuracy or stability claim. Adaptation remains opt-in (`--mean-relaxation-cap 2`);
+the fixed-threshold default is preserved pending stronger evidence.

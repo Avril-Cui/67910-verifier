@@ -1,0 +1,67 @@
+{
+  "variant": "B",
+  "d": 10,
+  "sigma": 1.0,
+  "gens": 50,
+  "seeds": 50,
+  "validation_seeds": 50,
+  "seed": 0,
+  "quantiles": [
+    0.9,
+    0.3,
+    0.05
+  ],
+  "reference": "real_pool",
+  "statistic": "decoupled",
+  "n_min": 12,
+  "weights": [
+    0.4,
+    0.4,
+    0.2
+  ],
+  "on_infeasible": "best",
+  "variance_check": "separate",
+  "variance_tolerances": [
+    0.22314355131420976
+  ],
+  "max_validation_infeasible": 0.05,
+  "out": "results/method1_separate_pilot",
+  "plot_only": false,
+  "compare": null,
+  "T": 20,
+  "c": 1.1111111111111112,
+  "effective_statistic": "mean",
+  "deltas": {
+    "0.9": 0.39999857309304193,
+    "0.3": 0.1816526131134206,
+    "0.05": 0.09851883364421253
+  },
+  "chosen": {
+    "replace": {
+      "q": 0.9,
+      "delta": 0.39999857309304193,
+      "variance_tolerance": 0.22314355131420976,
+      "validation_eligible": false,
+      "at_grid_edge": false
+    },
+    "accumulate": {
+      "q": 0.9,
+      "delta": 0.39999857309304193,
+      "variance_tolerance": 0.22314355131420976,
+      "validation_eligible": false,
+      "at_grid_edge": false
+    },
+    "replenish": {
+      "q": 0.9,
+      "delta": 0.39999857309304193,
+      "variance_tolerance": 0.22314355131420976,
+      "validation_eligible": true,
+      "at_grid_edge": false
+    }
+  },
+  "streams": {
+    "calibration": 10000,
+    "validation": 20000,
+    "test": 0
+  }
+}

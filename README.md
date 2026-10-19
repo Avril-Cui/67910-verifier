@@ -10,10 +10,15 @@ Experiment runners:
   with checks against fixed-design theory.
 - `run_method3.py`: frozen imperfect verifiers and complementary approval voting
   (see [definition and comparisons](docs/method_3.md)).
-- `run_method1.py`: Method 1, KL-guided batch selection. Trims each synthetic batch until its
-  fitted conditional Gaussian is within delta of a reference fitted to all real data seen so far;
-  sweeps the strictness q, picks q per regime on validation seeds, and compares with the
-  unfiltered control and a matched random discard (see [method and results](docs/method_1.md)).
+- `run_method1.py`: Method 1, KL-guided batch selection. Variant A constrains mean
+  drift; Variant B additionally bounds the next training mixture's variance relative
+  to the real-data reference (default ratio band [0.8, 1.25]). Chooses thresholds
+  on validation seeds, flags infeasible fallbacks, and compares with unfiltered
+  training and matched random discard. Outputs go to `results/method1_separate/`
+  (see [method, validation rules and historical results](docs/method_1.md#11-current-method-mean-only-for-a-separate-thresholds-for-b)).
+- `run_method1_adaptive.py`: paired Variant B comparison of fixed thresholds and
+  capped adaptive mean thresholds, with the variance band held fixed. The main
+  runner also supports `--mean-relaxation-cap 2` (or another factor); `1` disables it.
 - `run_method2.py`: Method 2 KL regularization with a frozen initial model,
   fixed reference inputs, and overlays on the original A/B setups
   (see [objective and usage](docs/method_2.md)).
