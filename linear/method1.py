@@ -1,75 +1,35 @@
-"""Method 1: KL-guided batch selection (docs/method_1.md).
-
-By default, Variant A checks only the selected batch's mean drift. Variant B also
-requires the next training mixture's noise variance to be within a separate log
-ratio tolerance of the real-data reference. Greedy elimination minimizes the
-maximum normalized violation and stops only when both constraints pass.
-Optional capped mean relaxation can rescue a failed search by revisiting a subset
-that satisfies the unchanged variance band (docs/method_1.md, Section 12).
-
-``variance_check='batch'`` scores the variance of the kept batch (D, Section 2.3);
-``'mixture'`` scores the residual variance of the next training mixture instead, the
-noise level that feeds back in Variant B (D', Section 10.3).
+"""Method 1: mean-only filtering for A, capped mean relaxation plus mixture-variance
+checks for B. See docs/method_1.md for the current method and experiment protocol.
 """
 from dataclasses import dataclass
 
 from linear.linreg_recursion import MODES, REPLACE, ACCUMULATE, REPLENISH, DEFAULT_REPLENISH_WEIGHTS, check_weights
 import numpy as np
 
-REFERENCES = ('real_pool', 'initial')
-STATISTICS = ('mean', 'decoupled', 'jeffreys')
 ON_INFEASIBLE = ('best', 'keep_min', 'raise')
-VARIANCE_CHECKS = ('separate', 'batch', 'mixture')
 DEFAULT_VARIANCE_TOLERANCE = float(np.log(1.25))
+DEFAULT_MEAN_RELAXATION_CAP = 2.
 
 
 def default_n_min(d, M):
     return max(d + 2, min(2 * d, M // 2))
 
 
-def divergence(w, s2, w_ref, s0_sq, sigma_x, statistic='decoupled', var_ratio=None):
-    """Mean-only or combined conditional discrepancy, averaged over sigma_x.
-
-    Returns (D, Delta / s0^2, r = s^2 / s0^2); w and s2 may carry a leading batch axis.
-    ``var_ratio`` replaces r in the variance term (D' uses the mixture's ratio rho).
-    """
+def mean_divergence(w, w_ref, s0_sq, sigma_x):
+    """Mean drift in real-reference noise units; supports a leading batch axis."""
     diff = w - w_ref
-    delta = np.einsum('...i,ij,...j->...', diff, sigma_x, diff)
-    r = s2 / s0_sq
-    v = r if var_ratio is None else var_ratio
-    with np.errstate(divide='ignore'):
-        variance = (v + 1 / v - 2) / 4
-        if statistic == 'mean':
-            D = delta / (2 * s0_sq)
-        elif statistic == 'decoupled':
-            D = delta / (2 * s0_sq) + variance
-        else:
-            D = variance + delta * (1 / s2 + 1 / s0_sq) / 4
-    return D, delta / s0_sq, r
+    return np.einsum('...i,ij,...j->...', diff, sigma_x, diff) / (2 * s0_sq)
 
 
-def r_min(delta):
-    """Smallest variance ratio allowed by the variance term alone: (r + 1/r - 2)/4 = delta."""
-    return 1 + 2 * delta - np.sqrt((1 + 2 * delta) ** 2 - 1)
+def null_divergence(d, M, n_draws, seed=0):
+    """Full-batch mean score under the reference-model null (shared design)."""
+    return np.random.default_rng(seed).chisquare(d, n_draws) / (2 * M)
 
 
-def null_divergence(d, M, n_draws, statistic='decoupled', seed=0):
-    """D of a full batch drawn from the reference model (shared inputs, N0 = M)."""
-    rng = np.random.default_rng(seed)
-    delta = rng.chisquare(d, n_draws) / M
-    if statistic == 'mean':
-        return delta / 2
-    r = rng.chisquare(M - d, n_draws) / (M - d)
-    variance = (r + 1 / r - 2) / 4
-    if statistic == 'decoupled':
-        return delta / 2 + variance
-    return variance + delta * (1 / r + 1) / 4
-
-
-def delta_for_quantile(q, d, M, statistic='decoupled', n_draws=10**6, seed=10000):
+def delta_for_quantile(q, d, M, n_draws=10**6, seed=10000):
     if not 0 < q < 1:
         raise ValueError('q must be in (0, 1)')
-    return float(np.quantile(null_divergence(d, M, n_draws, statistic, seed), q))
+    return float(np.quantile(null_divergence(d, M, n_draws, seed), q))
 
 
 def _fit(X, y):
@@ -121,8 +81,8 @@ def mixture_var_ratios(X, y, rest, s0_sq):
     return full, drops
 
 
-def _drop_one_divergences(X, y, ref, statistic, rest=None, return_ratio=False):
-    """D (or D' with ``rest``) after deleting each row, from exact leave-one-out updates."""
+def _drop_one_divergences(X, y, ref, rest=None, return_ratio=False):
+    """Mean score and optional next-mixture variance after every single deletion."""
     w, rss, gram_inv, resid = _fit(X, y)
     lever = np.einsum('id,de,ie->i', X, gram_inv, X)
     keep = 1 - lever
@@ -131,17 +91,18 @@ def _drop_one_divergences(X, y, ref, statistic, rest=None, return_ratio=False):
         scale = resid / keep
         w_loo = w - (X @ gram_inv) * scale[:, None]
         s2_loo = (rss - resid * scale) / (len(y) - 1 - X.shape[1])
-        D = divergence(w_loo, s2_loo, *ref, statistic, var_ratio=rho)[0]
+        D = mean_divergence(w_loo, *ref)
     D = np.where(keep > 1e-10, D, np.inf)
     if return_ratio:
         return D, s2_loo / ref[1] if rho is None else rho
     return D
 
 
-def _batch_divergence(X, y, ref, statistic, rest=None):
+def _batch_divergence(X, y, ref):
+    """Return mean score, twice that score, and selected-batch residual variance ratio."""
     w, rss, _, _ = _fit(X, y)
-    rho = None if rest is None else mixture_var_ratios(X, y, rest, ref[1])[0]
-    return divergence(w, rss / (len(y) - X.shape[1]), *ref, statistic, var_ratio=rho)
+    D = mean_divergence(w, *ref)
+    return D, 2 * D, rss / (len(y) - X.shape[1]) / ref[1]
 
 
 @dataclass
@@ -173,25 +134,20 @@ def constraint_score(D, rho, delta, variance_tolerance):
     return np.where(valid & np.isfinite(score), score, np.inf)
 
 
-def select_batch(X, y, ref, delta, n_min, statistic='decoupled', on_infeasible='best', rest=None,
-                 variance_tolerance=np.inf, mean_relaxation_cap=1.):
-    """First feasible subset on the greedy path; ref is (w_ref, s0^2, sigma_x).
+def select_batch(X, y, ref, delta, n_min, on_infeasible='best', rest=None,
+                 variance_tolerance=np.inf, mean_relaxation_cap=DEFAULT_MEAN_RELAXATION_CAP):
+    """Select along a greedy path using separate mean and mixture-variance bounds.
 
-    With ``rest`` (a Rest), the variance term uses the next mixture's rho, i.e. D'.
-    With statistic='mean' and finite variance_tolerance, require D <= delta and
-    abs(log(rho)) <= variance_tolerance separately. For replacement, rho is the
-    selected batch's residual variance ratio. Fallbacks are flagged infeasible.
-    After a failed original search, cap > 1 permits the lowest-mean-score visited
-    variance-valid subset, provided D <= cap * delta. The variance band is fixed.
+    If the original search fails, accept the visited variance-valid subset with
+    the smallest mean score, up to mean_relaxation_cap * delta. Remaining failures
+    follow on_infeasible and are never reported as passing the constraints.
     """
     if np.isnan(delta) or delta < 0 or np.isnan(variance_tolerance) or variance_tolerance < 0:
         raise ValueError('thresholds must be nonnegative (infinity disables a constraint)')
     if not np.isfinite(mean_relaxation_cap) or mean_relaxation_cap < 1:
         raise ValueError('mean_relaxation_cap must be finite and >= 1')
-    if mean_relaxation_cap > 1 and statistic != 'mean':
-        raise ValueError('mean relaxation requires statistic="mean"')
     mask = np.ones(len(y), dtype=bool)
-    D, _, rho = _batch_divergence(X, y, ref, statistic, rest)
+    D, _, rho = _batch_divergence(X, y, ref)
     D = D_full = float(D)
     if rest is not None:
         rho = mixture_var_ratios(X, y, rest, ref[1])[0]
@@ -202,7 +158,7 @@ def select_batch(X, y, ref, delta, n_min, statistic='decoupled', on_infeasible='
         var_best_D, var_best_mask = D, mask.copy()
     while score > 1 and mask.sum() > n_min:
         rows = np.flatnonzero(mask)
-        divergences, ratios = _drop_one_divergences(X[rows], y[rows], ref, statistic, rest, return_ratio=True)
+        divergences, ratios = _drop_one_divergences(X[rows], y[rows], ref, rest, return_ratio=True)
         scores = constraint_score(divergences, ratios, delta, variance_tolerance)
         j = int(np.lexsort((divergences, scores))[0])
         mask[rows[j]] = False
@@ -279,35 +235,25 @@ def _solve_root(root, d):
 
 def simulate_method1(d, T, sigma, n_gens, n_seeds, mode, reestimate_sigma, *,
                      delta=np.inf, seed=0, weights=DEFAULT_REPLENISH_WEIGHTS, n_min=None,
-                     reference='real_pool', statistic='decoupled', on_infeasible='best',
-                     variance_check='separate', variance_tolerance=DEFAULT_VARIANCE_TOLERANCE,
-                     mean_relaxation_cap=1., matched_counts=None):
-    """Recursive regression with Method 1 selection; shares random streams with simulate().
+                     on_infeasible='best', variance_tolerance=DEFAULT_VARIANCE_TOLERANCE,
+                     mean_relaxation_cap=DEFAULT_MEAN_RELAXATION_CAP, matched_counts=None):
+    """Method 1 with mean-only selection for A and capped mean/variance checks for B.
 
-    Real and synthetic rows share one fixed design X (N0 = M = T). With
-    ``matched_counts`` (n_gens, n_seeds), each batch instead keeps that many rows
-    chosen uniformly at random (stream [seed, 7]); constraints are measured but
-    do not affect selection. The default uses only the mean score for A, and adds
-    |log(next mixture variance / reference variance)| <= variance_tolerance for B.
-    Use delta=variance_tolerance=inf for an unfiltered B control. Legacy combined
-    scores are available with variance_check='batch' or 'mixture'.
-    mean_relaxation_cap > 1 enables post-search mean relaxation for Variant B only;
-    it never widens the variance band. base_feasible records the original checks,
-    feasible records the checks against mean_threshold_used, and relaxed marks
-    accepted mean relaxations. Remaining failures follow on_infeasible.
+    Inputs are shared (N0 = M = T), and the reference pools all available real data.
+    Use delta=variance_tolerance=inf for the unfiltered control. matched_counts
+    keeps uniformly random rows on its own stream and measures, but does not enforce,
+    the constraints. Generation 1 is initialization and has no selection diagnostics.
     """
-    if mode not in MODES or reference not in REFERENCES or statistic not in STATISTICS:
-        raise ValueError(f'need mode in {MODES}, reference in {REFERENCES}, statistic in {STATISTICS}')
-    if on_infeasible not in ON_INFEASIBLE or variance_check not in VARIANCE_CHECKS:
-        raise ValueError(f'need on_infeasible in {ON_INFEASIBLE}, variance_check in {VARIANCE_CHECKS}')
+    if mode not in MODES:
+        raise ValueError(f'need mode in {MODES}')
+    if on_infeasible not in ON_INFEASIBLE:
+        raise ValueError(f'need on_infeasible in {ON_INFEASIBLE}')
     if np.isnan(delta) or delta < 0 or np.isnan(variance_tolerance) or variance_tolerance < 0:
         raise ValueError('thresholds must be nonnegative')
     if not np.isfinite(mean_relaxation_cap) or mean_relaxation_cap < 1:
         raise ValueError('mean_relaxation_cap must be finite and >= 1')
-    separate = variance_check == 'separate'
-    statistic = 'mean' if separate else statistic
-    tolerance = variance_tolerance if separate and reestimate_sigma else np.inf
-    relaxation_cap = mean_relaxation_cap if separate and reestimate_sigma else 1.
+    tolerance = variance_tolerance if reestimate_sigma else np.inf
+    relaxation_cap = mean_relaxation_cap if reestimate_sigma else 1.
     n_min = default_n_min(d, T) if n_min is None else n_min
     if not d + 2 <= n_min <= T:
         raise ValueError('need d + 2 <= n_min <= T')
@@ -352,36 +298,32 @@ def simulate_method1(d, T, sigma, n_gens, n_seeds, mode, reestimate_sigma, *,
             if mode == REPLENISH:
                 y_real = np.einsum('std,sd->st', X, w_star) + sigma * rng_real.standard_normal((S, T))
                 real = np.concatenate([X, y_real[..., None]], axis=2)
-                if reference == 'real_pool':
-                    ref_root = _qr_root([ref_root, real])
-                    n_real += T
+                ref_root = _qr_root([ref_root, real])
+                n_real += T
             w_ref = _solve_root(ref_root, d)
             s0_sq = ref_root[:, d, d] ** 2 / (n_real - d)
             keys = rng_random.random((S, T)) if matched_counts is not None else None
-            rests = ([None] * S if variance_check == 'batch' or mode == REPLACE or
-                     (separate and (not reestimate_sigma or np.isinf(tolerance))) else
+            rests = ([None] * S if mode == REPLACE or not reestimate_sigma or np.isinf(tolerance) else
                      _mixture_rests(mode, root, K, total, real, gram, alpha, beta, gamma))
 
             mask = np.ones((S, T), dtype=bool)
             for s in range(S):
                 ref = (w_ref[s], s0_sq[s], sigma_x[s])
-                D_full[n, s], _, full_var_ratio[n, s] = _batch_divergence(X[s], y[s], ref, statistic, rests[s])
+                D_full[n, s], _, full_var_ratio[n, s] = _batch_divergence(X[s], y[s], ref)
                 if matched_counts is not None:
                     mask[s] = False
                     mask[s, np.argsort(keys[s])[:int(matched_counts[n, s])]] = True
                 else:
-                    choice = select_batch(X[s], y[s], ref, delta, n_min, statistic, on_infeasible, rests[s],
+                    choice = select_batch(X[s], y[s], ref, delta, n_min, on_infeasible, rests[s],
                                           variance_tolerance=tolerance, mean_relaxation_cap=relaxation_cap)
                     mask[s], feasible[n, s] = choice.mask, choice.feasible
                     relaxed[n, s] = choice.relaxed
                 X_sel, y_sel = X[s, mask[s]], y[s, mask[s]]
                 D_selected[n, s], delta_ratio[n, s], var_ratio[n, s] = _batch_divergence(
-                    X_sel, y_sel, ref, statistic, rests[s])
+                    X_sel, y_sel, ref)
                 delta_used[n, s] = max(delta, D_selected[n, s]) if relaxed[n, s] else delta
                 if relaxed[n, s] and delta_used[n, s] > relaxation_cap * delta + 1e-10:
                     raise ValueError('Refitted selected subset exceeds the mean relaxation cap')
-                if rests[s] is not None:
-                    mix_var_ratio[n, s] = mixture_var_ratios(X_sel, y_sel, rests[s], s0_sq[s])[0]
             k = mask.sum(axis=1)
             kept[n] = k
             s0_record[n] = s0_sq

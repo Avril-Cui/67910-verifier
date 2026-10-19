@@ -10,15 +10,12 @@ Experiment runners:
   with checks against fixed-design theory.
 - `run_method3.py`: frozen imperfect verifiers and complementary approval voting
   (see [definition and comparisons](docs/method_3.md)).
-- `run_method1.py`: Method 1, KL-guided batch selection. Variant A constrains mean
-  drift; Variant B additionally bounds the next training mixture's variance relative
-  to the real-data reference (default ratio band [0.8, 1.25]). Chooses thresholds
-  on validation seeds, flags infeasible fallbacks, and compares with unfiltered
-  training and matched random discard. Outputs go to `results/method1_separate/`
-  (see [method, validation rules and historical results](docs/method_1.md#11-current-method-mean-only-for-a-separate-thresholds-for-b)).
-- `run_method1_adaptive.py`: paired Variant B comparison of fixed thresholds and
-  capped adaptive mean thresholds, with the variance band held fixed. The main
-  runner also supports `--mean-relaxation-cap 2` (or another factor); `1` disables it.
+- `run_method1.py`: Method 1, KL-guided batch selection. Variant A filters mean
+  drift. Variant B also checks the next training mixture's variance and can relax
+  its mean threshold by at most 2x after a failed search. The variance-ratio band
+  stays fixed at [0.8, 1.25]. Runs both variants with validation-selected thresholds,
+  matched controls and explicit failure diagnostics. Current results are in
+  `results/method1/` (see [method, usage and results](docs/method_1.md)).
 - `run_method2.py`: Method 2 KL regularization with a frozen initial model,
   fixed reference inputs, and overlays on the original A/B setups
   (see [objective and usage](docs/method_2.md)).
@@ -47,6 +44,17 @@ python3 run_baselines.py \
 This runs both noise variants and a selected-count sweep for Variant A. Use
 `--no-sweep` to omit the sweep or `--variant A` / `--variant B` to select a variant.
 Use a different `--out` directory to preserve the saved results.
+
+Run the current capped Method 1 experiment (both variants, 50 generations, 200
+validation and 200 test trajectories), or redraw its saved figures:
+
+```bash
+python3 run_method1.py
+python3 run_method1.py --plot-only
+```
+
+See `results/method1/overview.png` for the A/B comparison and
+`results/method1/summary.csv` for final errors, relaxation rates and failures.
 
 Run the unfiltered theory experiments separately:
 

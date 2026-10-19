@@ -16,8 +16,6 @@
     0.05,
     0.02
   ],
-  "reference": "real_pool",
-  "statistic": "decoupled",
   "n_min": 20,
   "weights": [
     0.4,
@@ -25,34 +23,49 @@
     0.2
   ],
   "on_infeasible": "best",
+  "variance_tolerances": [
+    0.22314355131420976
+  ],
+  "max_validation_infeasible": 0.05,
+  "mean_relaxation_cap": 2.0,
   "out": "results/method1",
   "plot_only": false,
   "T": 50,
   "c": 0.2564102564102564,
+  "method": "capped_mean_and_mixture_variance",
   "deltas": {
-    "0.9": 0.17835943239907406,
-    "0.7": 0.1326117086612105,
-    "0.5": 0.10610829514324752,
-    "0.3": 0.08347601022345522,
-    "0.2": 0.07153474519501683,
-    "0.1": 0.057107958509245334,
-    "0.05": 0.04677488712588049,
-    "0.02": 0.036842755842806704
+    "0.9": 0.15999942923721677,
+    "0.7": 0.11781248712323969,
+    "0.5": 0.09341045264845092,
+    "0.3": 0.07266104524536823,
+    "0.2": 0.06180605441364449,
+    "0.1": 0.04866574896071244,
+    "0.05": 0.039407533457685016,
+    "0.02": 0.030549273558754916
   },
   "chosen": {
     "replace": {
       "q": 0.02,
-      "delta": 0.036842755842806704,
+      "delta": 0.030549273558754916,
+      "variance_tolerance": null,
+      "validation_eligible": true,
+      "mean_relaxation_cap": 1.0,
       "at_grid_edge": true
     },
     "accumulate": {
       "q": 0.02,
-      "delta": 0.036842755842806704,
+      "delta": 0.030549273558754916,
+      "variance_tolerance": null,
+      "validation_eligible": true,
+      "mean_relaxation_cap": 1.0,
       "at_grid_edge": true
     },
     "replenish": {
       "q": 0.02,
-      "delta": 0.036842755842806704,
+      "delta": 0.030549273558754916,
+      "variance_tolerance": null,
+      "validation_eligible": true,
+      "mean_relaxation_cap": 1.0,
       "at_grid_edge": true
     }
   },

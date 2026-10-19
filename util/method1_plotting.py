@@ -6,7 +6,6 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
 from linear.linreg_recursion import MODES
-from linear.method1 import r_min
 from util.plotting import style_axis
 
 COLORS = {'unfiltered': '#2a78d6', 'method1': '#1baf7a', 'random': '#eb6834'}
@@ -50,11 +49,10 @@ def plot_regime(path, mode, curves, info):
             _line(main, n, mean, se, color, ls)
             plotted[main].append(mean)
             if v == 'B':
-                metric = 'rho' if info[v].get('variance_check') == 'separate' else 'sigma2'
-                n, mean, se = _series(rows, mode, method, metric)
+                n, mean, se = _series(rows, mode, method, 'rho')
                 _line(sigma2, n, mean, se, color, ls)
                 plotted[sigma2].append(mean)
-        if v == 'B' and info[v].get('variance_check') == 'separate':
+        if v == 'B':
             eps = info[v]['chosen'][mode]['variance_tolerance']
             sigma2.axhspan(np.exp(-eps), np.exp(eps), color=GRAY, alpha=.12)
             sigma2.axhline(1, color=GRAY, ls=':', lw=1)
@@ -91,11 +89,9 @@ def plot_regime(path, mode, curves, info):
     infeasible.set_title('infeasible rounds')
     infeasible.set_ylim(-.02, 1.02)
     style_axis(div)
-    separate = all(i.get('variance_check') == 'separate' for i in info.values())
-    div.set_title((r'mean $D_\mu$' if separate else r'$D$') + ': full (thin), selected (thick), threshold (gray)')
+    div.set_title(r'mean $D_\mu$: full (thin), selected (thick), base threshold (gray)')
     style_axis(sigma2)
-    sigma2.set_title(r'$\hat\sigma_n^2 / s_{0,n}^2$ (B); shaded = allowed band' if separate else
-                     r'$\hat\sigma_n^2 / \sigma^2$ (Variant B: re-estimated noise)')
+    sigma2.set_title(r'$\hat\sigma_n^2 / s_{0,n}^2$ (B); shaded = allowed band')
 
     qs = ', '.join(f"q={info[v]['chosen'][mode]['q']:g} ({v})" for v in curves)
     handles = [Line2D([], [], color=COLORS[m], lw=2) for m in COLORS]
@@ -104,7 +100,7 @@ def plot_regime(path, mode, curves, info):
     labels += ['real-only (reference fit)'] + [f"Variant {v} (T={info[v]['T']})" for v in curves]
     fig.legend(handles, labels, loc='lower center', ncol=len(labels), frameon=False, fontsize=9)
     any_info = next(iter(info.values()))
-    warning = ('; B: no validation-eligible setting' if 'B' in info and separate and
+    warning = ('; B: no validation-eligible setting' if 'B' in info and
                not info['B']['chosen'][mode].get('validation_eligible', True) else '')
     fig.suptitle(f"Method 1, {mode}: d={any_info['d']}, {any_info['seeds']} test trajectories; "
                  f"error in units of each variant's c = σ²d/(T−d−1); q chosen on validation seeds",
@@ -132,6 +128,10 @@ def plot_sweep(path, rows, info):
                     capsize=3, label='Method 1 (test)')
         ax.plot(q, col('validation_error'), '--', color=COLORS['method1'], alpha=.5, label='Method 1 (validation)')
         ax.plot(q, col('random_error'), '-s', color=COLORS['random'], label=LABELS['random'])
+        if info['variant'] == 'B':
+            bad = col('validation_eligible') == 0
+            ax.scatter(q[bad], col('error')[bad], marker='x', color='#b33',
+                       label='validation ineligible', zorder=5)
         ax.axhline(sub[0]['unfiltered_error'], color=COLORS['unfiltered'], label='unfiltered')
         ax.axhline(sub[0]['real_error'], color=GRAY, ls=':', label='real-only')
         _log_if_wide(ax, [col('error'), col('random_error'), np.array([sub[0]['unfiltered_error']])])
@@ -166,36 +166,69 @@ RATIO_SERIES = (('r_full', 'full candidate batch r', GRAY, 1.2),
                 ('rho', r'training mixture $\rho_n=\hat\sigma_n^2/s_{0,n}^2$ (feeds back)', COLORS['method1'], 2.4))
 
 
-def plot_variance_check(path, runs):
-    """Variant B: variance ratios to the reference per generation (median, IQR band),
-    one row per variance check, one column per regime, with the floor r_min(delta)."""
-    checks = [c for c in ('batch', 'mixture', 'separate') if c in runs]
-    fig, axes = plt.subplots(len(checks), len(MODES), figsize=(17, 4.6 * len(checks)), squeeze=False, sharey=True)
-    for i, check in enumerate(checks):
-        rows, info = runs[check]
-        for j, mode in enumerate(MODES):
-            ax = axes[i, j]
-            for metric, label, color, lw in RATIO_SERIES:
-                sub = [r for r in rows if r['regime'] == mode and r['method'] == 'method1' and r['metric'] == metric]
-                n = np.array([r['n'] for r in sub])
-                ax.fill_between(n, [r['q25'] for r in sub], [r['q75'] for r in sub], color=color, alpha=.15, lw=0)
-                ax.plot(n, [r['median'] for r in sub], color=color, lw=lw, label=label)
-            if check == 'separate':
-                eps = info['chosen'][mode]['variance_tolerance']
-                ax.axhspan(np.exp(-eps), np.exp(eps), color=GRAY, alpha=.12, label='allowed mixture band')
-                if not info['chosen'][mode].get('validation_eligible', True):
-                    ax.text(.02, .98, 'No validation-eligible setting', transform=ax.transAxes,
-                            va='top', color='#b33')
-            else:
-                ax.axhline(r_min(info['chosen'][mode]['delta']), color='k', ls='--', lw=1,
-                           label=r'floor $r_{\min}(\delta)$')
-            ax.axhline(1, color='k', ls=':', lw=.8)
-            style_axis(ax, ylabel=f'{check} check: ratio to $s_0^2$' if j == 0 else None)
-            ax.set_title(f"{mode}, {check} check (q={info['chosen'][mode]['q']:g})")
-    handles, labels = axes[0, 0].get_legend_handles_labels()
+def plot_variance_diagnostics(path, rows, info):
+    """B's candidate, selected-batch and actual mixture variance; median and IQR."""
+    fig, axes = plt.subplots(1, len(MODES), figsize=(17, 4.6), sharey=True)
+    for j, mode in enumerate(MODES):
+        ax = axes[j]
+        for metric, label, color, lw in RATIO_SERIES:
+            sub = [r for r in rows if r['regime'] == mode and r['method'] == 'method1' and r['metric'] == metric]
+            n = np.array([r['n'] for r in sub])
+            ax.fill_between(n, [r['q25'] for r in sub], [r['q75'] for r in sub], color=color, alpha=.15, lw=0)
+            ax.plot(n, [r['median'] for r in sub], color=color, lw=lw, label=label)
+        eps = info['chosen'][mode]['variance_tolerance']
+        ax.axhspan(np.exp(-eps), np.exp(eps), color=GRAY, alpha=.12, label='allowed mixture band')
+        if not info['chosen'][mode]['validation_eligible']:
+            ax.text(.02, .98, 'No validation-eligible setting', transform=ax.transAxes, va='top', color='#b33')
+        ax.axhline(1, color='k', ls=':', lw=.8)
+        style_axis(ax, ylabel=r'variance ratio to $s_0^2$' if j == 0 else None)
+        ax.set_title(f"{mode} (q={info['chosen'][mode]['q']:g}, cap={info['mean_relaxation_cap']:g})")
+    handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc='lower center', ncol=len(labels), frameon=False, fontsize=9)
-    fig.suptitle(f"Variant B, Method 1: noise variance relative to the reference "
-                 f"(median and IQR over {runs[checks[0]][1]['seeds']} trajectories)", fontsize=12)
-    fig.tight_layout(rect=(0, .05, 1, 1))
+    fig.suptitle(f"Variant B: noise variance relative to the real reference "
+                 f"(median and IQR over {info['seeds']} trajectories)", fontsize=12)
+    fig.tight_layout(rect=(0, .08, 1, 1))
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
+def plot_overview(path, curves, info):
+    """Current A/B error comparisons with filtering failures and relaxations visible."""
+    variants = list(curves)
+    fig, axes = plt.subplots(len(variants), len(MODES), figsize=(16, 4.4 * len(variants)), squeeze=False)
+    for i, variant in enumerate(variants):
+        for j, mode in enumerate(MODES):
+            ax, rows = axes[i, j], curves[variant]
+            values = []
+            for method, color in COLORS.items():
+                n, mean, se = _series(rows, mode, method, 'error')
+                _line(ax, n, mean, se, color, '-')
+                values.append(mean)
+            n, real, _ = _series(rows, mode, 'method1', 'real_error')
+            ax.plot(n, real, color=GRAY, lw=1.3, ls=':')
+            values.append(real)
+            _log_if_wide(ax, values)
+            choice = info[variant]['chosen'][mode]
+            cap_label = 'mean only' if variant == 'A' else f"cap={choice['mean_relaxation_cap']:g}x"
+            ax.set_title(f"{mode.capitalize()} | q={choice['q']:g}, {cap_label}", fontsize=11)
+            failures = _series(rows, mode, 'method1', 'infeasible')[1].mean()
+            relaxed = _series(rows, mode, 'method1', 'relaxed')[1].mean()
+            note = f"failed rounds: {failures:.1%}"
+            if variant == 'B':
+                note += f"; relaxed: {relaxed:.1%}"
+                if not choice['validation_eligible']:
+                    note += '\nExploratory: validation fidelity requirement failed'
+            ax.text(.03, .03, note, transform=ax.transAxes, fontsize=8,
+                    color='#b33' if variant == 'B' and not choice['validation_eligible'] else GRAY,
+                    bbox=dict(facecolor='white', alpha=.85, edgecolor='none'))
+            ylabel = f"Variant {variant} (T={info[variant]['T']})\ntest error / c" if j == 0 else None
+            style_axis(ax, ylabel=ylabel)
+    handles = [Line2D([], [], color=color, lw=2) for color in COLORS.values()]
+    handles.append(Line2D([], [], color=GRAY, lw=1.3, ls=':'))
+    fig.legend(handles, [*LABELS.values(), 'real-only reference'], loc='lower center', ncol=4, frameon=False)
+    first = info[variants[0]]
+    fig.suptitle(f"Method 1: {first['gens']} generations, {first['seeds']} test trajectories; "
+                 'thresholds chosen on independent validation seeds; bands = ±1 SE', fontsize=12)
+    fig.tight_layout(rect=(0, .05, 1, .95))
     fig.savefig(path, dpi=150)
     plt.close(fig)
