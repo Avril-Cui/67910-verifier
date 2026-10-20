@@ -19,20 +19,23 @@ def load_curves(out, variants):
     """Read original raw-unit tables; deduplicate shared controls across lambda files."""
     curves, info = {}, {}
     for variant in variants:
-        paths = ([out / 'method2_A.csv'] if variant == 'A' else
-                 sorted(out.glob('variant_B_kl_lambda_*.csv')))
+        paths = sorted(out.glob(f'variant_{variant}_lambda_*.csv'))
+        if not paths:
+            paths = ([out / 'method2_A.csv'] if variant == 'A' else
+                     sorted(out.glob('variant_B_kl_lambda_*.csv')))
         if not paths:
             raise FileNotFoundError(f'No saved Variant {variant} CSVs in {out}')
         unique, settings = {}, None
         for path in paths:
             with path.open() as f:
                 for source in csv.DictReader(f):
-                    row = {k: (v if k in ('variant', 'regime', 'method', 'metric') or v == '' else float(v))
+                    row = {k: (v if k in ('variant', 'regime', 'method', 'metric', 'variance_protocol') or v == '' else float(v))
                            for k, v in source.items()}
                     if row['variant'] != variant:
                         raise ValueError(f'Unexpected variant in {path}')
+                    row.setdefault('variance_protocol', 'mixture_residual')
                     current = tuple(row[k] for k in ('d', 'N0', 'M', 'sigma', 'seeds', 'seed',
-                                                     'reference_size', 'kl_variance'))
+                                                     'reference_size', 'kl_variance', 'variance_protocol'))
                     if settings is not None and settings != current:
                         raise ValueError(f'Incompatible experiment settings in {path}')
                     settings = current
@@ -43,7 +46,7 @@ def load_curves(out, variants):
         curves[variant] = sorted(unique.values(), key=lambda r: (r['regime'], r['method'],
                                               r['kl_lambda'], r['metric'], r['n']))
         first = curves[variant][0]
-        info[variant] = dict(T=int(first['N0']), d=int(first['d']), seeds=int(first['seeds']),
+        info[variant] = dict(variance_protocol=first['variance_protocol'], T=int(first['N0']), d=int(first['d']), seeds=int(first['seeds']),
                              gens=int(max(r['n'] for r in curves[variant])),
                              lambdas=sorted({r['kl_lambda'] for r in curves[variant]
                                              if r['method'] == 'regularized'}))
@@ -59,7 +62,7 @@ def _series(rows, mode, strength, metric, max_generation=None):
 
 def _colors(info):
     strengths = sorted({s for i in info.values() for s in i['lambdas']})
-    palette = [GREEN, ORANGE, '#8557b0', '#3575b5']
+    palette = [GREEN, ORANGE, '#8557b0', '#c33c54', '#00a3ad', '#9a7522']
     return {0.: BLUE, **{s: palette[j % len(palette)] for j, s in enumerate(strengths)}}
 
 
@@ -101,7 +104,7 @@ def _legend(fig, colors, variants=False):
     if variants:
         handles.extend(Line2D([], [], color='k', ls=STYLES[v]) for v in variants)
         labels.extend(f'Variant {v}' for v in variants)
-    fig.legend(handles, labels, loc='lower center', ncol=len(labels), frameon=False, fontsize=9)
+    fig.legend(handles, labels, loc='lower center', ncol=min(5, len(labels)), frameon=False, fontsize=9)
 
 
 def plot_overview(path, curves, info, max_generation=None):
@@ -125,9 +128,10 @@ def plot_overview(path, curves, info, max_generation=None):
             style_axis(ax, ylabel=f"Variant {variant} (T={info[variant]['T']})\nexcess prediction error / c"
                        if j == 0 else None)
     _legend(fig, colors)
-    fig.suptitle('Method 2: KL-regularized training | saved A/B experiments | bands = ±1 SE\n'
+    protocols = ', '.join(sorted({i['variance_protocol'] for i in info.values()}))
+    fig.suptitle(f'Method 2: KL-regularized training | variance protocol: {protocols} | bands = ±1 SE\n'
                  'Error in units of each variant\'s c; real-only curves are theoretical expectations', fontsize=12)
-    fig.tight_layout(rect=(0, .05, 1, .94))
+    fig.tight_layout(rect=(0, .09, 1, .94))
     fig.savefig(path, dpi=150)
     plt.close(fig)
 
@@ -145,7 +149,7 @@ def plot_regime(path, mode, curves, info, max_generation=None):
         for strength in (0., *info[variant]['lambdas']):
             series = _series(rows, mode, strength, 'err', max_generation)
             values.append(_line(main, series, colors[strength], STYLES[variant]))
-            if variant == 'B':
+            if variant == 'B' and (strength == 0 or info[variant]['variance_protocol'] != 'within_batch'):
                 variance = _series(rows, mode, strength, 'sigma2', max_generation)
                 _line(noise, variance, colors[strength], '-')
                 _line(typical, variance, colors[strength], '-', stat='median', band='iqr')
@@ -154,21 +158,23 @@ def plot_regime(path, mode, curves, info, max_generation=None):
     _auto_log(main, values)
     style_axis(main, ylabel='excess prediction error / c')
     main.set_title('Test error (mean ± SE)', fontweight='bold')
-    for ax, title in ((noise, 'Variant B noise variance (mean ± SE)'),
-                      (typical, 'Variant B noise variance (median, IQR)')):
+    for ax, title in ((noise, 'Variant B variance: mean ± SE'),
+                      (typical, 'Variant B variance: median and IQR')):
         if 'B' in curves:
             ax.set_yscale('log')
             ax.axhline(1, color=GRAY, ls=':', lw=1)
         else:
             ax.text(.5, .5, 'Variant B not selected', transform=ax.transAxes, ha='center', color=GRAY)
         style_axis(ax, ylabel=r'$\hat\sigma_n^2 / \sigma^2$')
-        ax.set_title(title)
+        shared = ('B' in info and info['B']['variance_protocol'] == 'within_batch')
+        ax.set_title(title + ('\nShared across all λ' if shared else ''))
     horizons = ', '.join(f"{v}: {min(i['gens'], max_generation or i['gens'])} generations, "
                          f"{i['seeds']:,} trajectories" for v, i in info.items())
     fig.suptitle(f'Method 2, {mode}: {horizons}\n'
-                 'Saved experimental horizons retained; real-only curves show expected error', fontsize=12)
+                 'Variance protocol: ' + ', '.join(sorted({i['variance_protocol'] for i in info.values()})) +
+                 '; real-only curves show expected error', fontsize=12)
     _legend(fig, colors, variants=list(curves))
-    fig.tight_layout(rect=(0, .05, 1, .94))
+    fig.tight_layout(rect=(0, .09, 1, .94))
     fig.savefig(path, dpi=150)
     plt.close(fig)
 

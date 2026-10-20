@@ -53,9 +53,45 @@ def test_long_replacement_matches_explicit_lstsq():
         np.testing.assert_allclose(r.sigma2[:, 0], s2, rtol=1e-7, atol=1e-10)
 
 
+def test_within_batch_matches_explicit_batches():
+    # Unequal sizes, random selection, and zero source masses exercise the
+    # distinction between pooling batch estimates and dividing pooled RSS.
+    for mode in MODES:
+        for reest in (False, True):
+            for weights in ((.4, .4, .2), (0., 1., 0.), (.7, 0., .3)):
+                kw = dict(candidate_size=25, kl_lambda=2.3, reference_size=7,
+                          kl_variance=.8, variance_protocol="within_batch")
+                r = simulate(3, 12, .7, 8, 1, mode, reest, seed=11, weights=weights,
+                             verifier=RANDOM_DISCARD, k=8, **kw)
+                err, s2 = _reference_general(3, 12, .7, 8, mode, weights,
+                                            RANDOM_DISCARD, 8, reest, 11, **kw)
+                np.testing.assert_allclose(r.err[:, 0], err, rtol=1e-8, atol=1e-12)
+                np.testing.assert_allclose(r.sigma2[:, 0], s2, rtol=1e-8, atol=1e-12)
+
+
+def test_within_batch_separates_noise_and_mean():
+    for mode in MODES:
+        kw = dict(d=3, T=12, sigma=.7, n_gens=30, n_seeds=50, mode=mode)
+        for reest in (False, True):
+            base = simulate(**kw, reestimate_sigma=reest, variance_protocol="within_batch")
+            anchored = simulate(**kw, reestimate_sigma=reest, kl_lambda=1.,
+                                variance_protocol="within_batch")
+            np.testing.assert_allclose(base.sigma2, anchored.sigma2, rtol=1e-12, atol=1e-14)
+            assert not np.allclose(base.err[-1], anchored.err[-1])
+        old_a = simulate(**kw, reestimate_sigma=False, kl_lambda=1.)
+        np.testing.assert_array_equal(old_a.err, simulate(**kw, reestimate_sigma=False,
+                                      kl_lambda=1., variance_protocol="within_batch").err)
+    for protocol, verifier in (("unknown", "none"), ("within_batch", "oracle")):
+        with np.testing.assert_raises(ValueError):
+            simulate(3, 12, 1., 3, 2, REPLENISH, True,
+                     variance_protocol=protocol, verifier=verifier)
+
+
 if __name__ == '__main__':
     test_method2_matches_explicit_augmented_lstsq()
     test_zero_lambda_and_frozen_anchor()
     test_invalid_regularization_parameters()
     test_long_replacement_matches_explicit_lstsq()
+    test_within_batch_matches_explicit_batches()
+    test_within_batch_separates_noise_and_mean()
     print('Method 2 checks passed')

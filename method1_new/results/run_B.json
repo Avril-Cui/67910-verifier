@@ -1,0 +1,64 @@
+{
+  "variant": "B",
+  "config": {
+    "d": 10,
+    "T": 20,
+    "generations": 50,
+    "trajectories": 200,
+    "real_fraction": 0.2,
+    "variance_tolerance": 0.22314355131420976,
+    "mean_cap": 2.0
+  },
+  "chosen": {
+    "replace": {
+      "variant": "B",
+      "regime": "replace",
+      "q": 0.9,
+      "delta": 0.39999857309304193,
+      "error": 2.7372732724502544,
+      "error_se": 0.17996875922442038,
+      "failed_rounds": 0.03244897959183668,
+      "relaxed_rounds": 0.27510204081632655,
+      "min_generation_median_rho": 0.9093215236213488,
+      "max_generation_median_rho": 1.0757394166849192,
+      "fidelity_eligible": true,
+      "exploratory": false
+    },
+    "accumulate": {
+      "variant": "B",
+      "regime": "accumulate",
+      "q": 0.02,
+      "delta": 0.0763731838968873,
+      "error": 1.5081542393626355,
+      "error_se": 0.1491866722303393,
+      "failed_rounds": 0.0,
+      "relaxed_rounds": 0.0,
+      "min_generation_median_rho": 0.8004692615314458,
+      "max_generation_median_rho": 0.8336780662541236,
+      "fidelity_eligible": true,
+      "exploratory": false
+    },
+    "replenish": {
+      "variant": "B",
+      "regime": "replenish",
+      "q": 0.9,
+      "delta": 0.39999857309304193,
+      "error": 0.6137005982367214,
+      "error_se": 0.06387866903285093,
+      "failed_rounds": 0.0,
+      "relaxed_rounds": 0.0,
+      "min_generation_median_rho": 0.905005436218997,
+      "max_generation_median_rho": 1.036830434955946,
+      "fidelity_eligible": true,
+      "exploratory": false
+    }
+  },
+  "validation_trajectories": 100,
+  "seeds": {
+    "test": 0,
+    "validation": 20000,
+    "calibration": 10000
+  },
+  "protocol": "trusted initial reference; hidden origins; full raw archive re-filtered; unit row weights",
+  "failure_policy": "best visited subset; failed constraints reported explicitly"
+}

@@ -18,8 +18,9 @@ Experiment runners:
   `results/method1/` (see [method, usage and results](docs/method_1.md)).
 - `run_method2.py`: Method 2 KL regularization with a frozen initial model and
   fixed reference inputs. Its A/B overview and regime figures use Method 1's layout;
-  `--plot-only` redraws saved results without simulation. Original horizons remain
-  A: 10 generations, B: 300 (see [objective and usage](docs/method_2.md)).
+  `--plot-only` redraws saved results without simulation. Both variants use 50
+  generations and a lambda sweep; B estimates noise within each batch separately
+  (see [objective and usage](docs/method_2.md)).
 - `run_baselines.py`: a privileged oracle verifier compared with uniform random
   selection, using the same candidate and selected-training counts.
 

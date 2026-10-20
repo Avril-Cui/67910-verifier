@@ -66,7 +66,7 @@ class RunResult:
     verifier: str  # filter applied to synthetic labels
     n_accept: int  # synthetic labels kept per generation (M when verifier == "none")
     err: np.ndarray # ||w_hat_n - w_star||^2  (excess test error)
-    sigma2: np.ndarray # sigma_hat_n^2 (weighted RSS / effective dof)
+    sigma2: np.ndarray # noise estimate under variance_protocol
     initial_size: int
     candidate_size: int
     oracle_threshold: float
@@ -76,6 +76,7 @@ class RunResult:
     kl_variance: float
     drift: np.ndarray  # squared parameter distance from the frozen initial fit
     reference_kl: np.ndarray  # mean Gaussian predictive KL on fixed reference inputs
+    variance_protocol: str = "mixture_residual"
     verifier_diagnostics: dict[str, np.ndarray] | None = None
 
 
@@ -134,6 +135,7 @@ def simulate(
     reference_size: int = 100,
     kl_variance: float = 1.0,
     verifier_config: BallVerifiers | None = None,
+    variance_protocol: str = "mixture_residual",
 ) -> RunResult:
     """Run one case (regime x fixed/re-estimated sigma x verifier).
 
@@ -166,11 +168,20 @@ def simulate(
     the frozen generation-1 fit on independent reference_size inputs, using fixed
     Gaussian variance kl_variance. See docs/method_2.md for the normalized objective.
 
+    Optional variance_protocol="within_batch" pools each batch's unregularized
+    RSS/(batch_size-d), weighted by its training row mass. This separates noise
+    from batch mean disagreement and anchoring bias. It supports full batches
+    and random discard only. The default mixture_residual preserves old runs.
+
     Calls with the same ``seed`` and sizes consume the random stream in the same
     order, so all cases share X, w_star and the standard-normal draws E_n
     (common random numbers). Selection uses a separate stream. Replenishment and REAL_POOL share
     an independent fresh-real stream.
     """
+    if variance_protocol not in ("mixture_residual", "within_batch"):
+        raise ValueError("variance_protocol must be mixture_residual or within_batch")
+    if variance_protocol == "within_batch" and verifier not in (NO_VERIFIER, RANDOM_DISCARD):
+        raise ValueError("within_batch noise estimation requires label-independent selection")
     # Method 2 uses mean half-squared supervised loss and fixed-variance
     # Gaussian predictive KL. See docs/method_2.md for the objective.
     if not np.isfinite(kl_lambda) or kl_lambda < 0:
@@ -257,6 +268,7 @@ def simulate(
     K = np.zeros((S, d, d))
     wsum = np.zeros(S)
     within = np.zeros(S)
+    noise_mass = np.zeros(S)  # sum_b omega_b N_b RSS_OLS,b/(N_b-d)
     between = np.zeros(S)
 
     for n in range(1, n_gens + 1):
@@ -363,13 +375,21 @@ def simulate(
             data_gradient = beta * (data_gradient - np.einsum("sde,se->sd", G, m))
             for wt, G_b, a_b in parts:
                 data_gradient += wt * np.einsum("sde,se->sd", G_b, a_b - m)
+        if variance_protocol == "within_batch":
+            noise_mass = beta * noise_mass
+            if alpha > 0:
+                count = mask.sum(axis=1)
+                noise_mass += alpha * count * within_s / (count - d)
+            if gamma > 0:
+                noise_mass += gamma * N0 * within_r / (N0 - d)
         G, wsum = G_new, wsum_new
         delta_initial = w_hat - w_initial
         drift[n - 1] = np.einsum("sd,sd->s", delta_initial, delta_initial)
         reference_kl[n - 1] = M_norm(delta_initial, C_ref) / (2 * kl_variance)
 
         dof = wsum - np.trace(np.linalg.solve(G, K), axis1=1, axis2=2)
-        s2 = (within + between) / dof
+        s2 = (noise_mass / wsum if variance_protocol == "within_batch"
+              else (within + between) / dof)
         diff = w_hat - w_star
         err[n - 1] = np.einsum("sd,sd->s", diff, diff)
         sigma2[n - 1] = s2
@@ -383,7 +403,7 @@ def simulate(
                      initial_size=N0, candidate_size=M, oracle_threshold=oracle_threshold,
                      eligible_counts=eligible_counts, kl_lambda=kl_lambda,
                      reference_size=reference_size, kl_variance=kl_variance,
-                     drift=drift, reference_kl=reference_kl,
+                     drift=drift, reference_kl=reference_kl, variance_protocol=variance_protocol,
                      verifier_diagnostics=verifier_diagnostics)
 
 

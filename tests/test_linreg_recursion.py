@@ -99,7 +99,8 @@ def test_replenish_matches_explicit_weighted_lstsq():
 
 def _reference_general(d, T, sigma, n_gens, mode, weights, verifier, k, reestimate_sigma, seed,
                        initial_size=None, candidate_size=None, oracle_threshold=np.inf,
-                       kl_lambda=0.0, reference_size=100, kl_variance=1.0):
+                       kl_lambda=0.0, reference_size=100, kl_variance=1.0,
+                       variance_protocol="mixture_residual"):
     """Literal version of everything: store accepted rows per batch, weighted lstsq."""
     rng = np.random.default_rng(seed)
     rng_real = np.random.default_rng([seed, 1])
@@ -157,6 +158,11 @@ def _reference_general(d, T, sigma, n_gens, mode, weights, verifier, k, reestima
         wrss = sum(o * np.sum((Yb - Xb @ w_hat) ** 2) for Xb, Yb, o in batches)
         dof = sum(o * len(Yb) for _, Yb, o in batches) - np.trace(np.linalg.solve(G, Kmat))
         s2 = wrss / dof
+        if variance_protocol == "within_batch":
+            batch_variances = [np.sum((Yb - Xb @ np.linalg.lstsq(Xb, Yb, rcond=None)[0])**2)
+                               / (len(Yb) - d) for Xb, Yb, _ in batches]
+            masses = [o * len(Yb) for _, Yb, o in batches]
+            s2 = np.dot(masses, batch_variances) / sum(masses)
         errs.append(np.sum((w_hat - w_star) ** 2))
         sig2s.append(s2)
         if reestimate_sigma:

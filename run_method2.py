@@ -1,10 +1,11 @@
-"""Method 2 results in the Method 1 plotting layout, retaining the original A/B setups.
+"""Method 2: fixed-reference mean anchoring and configurable noise estimation.
 
-    python3 run_method2.py --plot-only  # redraw saved CSVs without simulation
-    python3 run_method2.py              # reproduce simulations, then redraw
+    python3 run_method2.py --plot-only
+    python3 run_method2.py --gens 50 --seeds 2000 --lambdas .01 .1 1 10
 
-Writes overview.png and one figure per regime. Source CSVs preserve the original
-A: 10-generation and B: 300-generation experiments and both saved B lambda values.
+The default within_batch protocol estimates noise independently of the penalty.
+Use --variance-protocol mixture_residual --out results/method2_comparison to
+reproduce the alternative total-mixture residual model on the same settings.
 """
 import argparse
 import csv
@@ -26,25 +27,9 @@ def run_modes(args, strength):
     return {mode: simulate(d=args.d, T=args.T, sigma=args.sigma, n_gens=args.gens,
                            n_seeds=args.seeds, seed=0, mode=mode,
                            reestimate_sigma=args.variant == 'B', kl_lambda=strength,
-                           reference_size=args.reference_size, kl_variance=1.)
+                           reference_size=args.reference_size, kl_variance=1.,
+                           variance_protocol=args.variance_protocol)
             for mode in MODES}
-
-
-def check_baseline(results, variant):
-    """Check simulation summaries against the original six-digit saved CSVs."""
-    path = ROOT / 'results' / f'variant_{variant}_summary.csv'
-    with path.open() as source:
-        saved = list(csv.DictReader(source))
-    for mode, result in results.items():
-        metrics = ('err',) if variant == 'A' else ('err', 'sigma2')
-        for metric in metrics:
-            for stat, values in summarize(getattr(result, metric)).items():
-                if variant == 'A' and stat not in ('mean', 'se', 'median'):
-                    continue
-                key = f'{mode}_{stat}' if variant == 'A' else f'{mode}_{metric}_{stat}'
-                np.testing.assert_allclose(values, [float(row[key]) for row in saved],
-                                           rtol=6e-6, atol=1e-18, err_msg=key)
-    print(f'Variant {variant}: original baseline verified.', flush=True)
 
 
 def write_figure_csv(path, baseline, regularized, strength, args):
@@ -67,6 +52,7 @@ def write_figure_csv(path, baseline, regularized, strength, args):
                 for i, generation in enumerate(n):
                     rows.append(dict(
                         variant=args.variant, regime=mode, method=method, kl_lambda=lam,
+                        variance_protocol=args.variance_protocol,
                         metric=metric, n=int(generation),
                         **{key: float(value[i]) for key, value in stats.items()},
                         plot_scale=c if metric == 'err' else args.sigma**2,
@@ -93,23 +79,42 @@ def main():
     parser.add_argument('--out', type=Path, default=ROOT / 'results/method2')
     parser.add_argument('--plot-only', action='store_true', help='redraw the saved CSVs without simulation')
     parser.add_argument('--max-generation', type=int, help='optionally truncate displayed generations; never extrapolate')
+    parser.add_argument('--gens', type=int, default=50)
+    parser.add_argument('--seeds', type=int, default=2000)
+    parser.add_argument('--lambdas', type=float, nargs='+', default=[.01, .1, 1., 10.])
+    parser.add_argument('--variance-protocol', choices=('within_batch', 'mixture_residual'),
+                        default='within_batch')
     options = parser.parse_args()
+    if options.gens < 1 or options.seeds < 2:
+        parser.error('need gens >= 1 and seeds >= 2')
+    if any(not np.isfinite(lam) or lam <= 0 for lam in options.lambdas):
+        parser.error('lambdas must be finite and positive')
     if options.max_generation is not None and options.max_generation < 1:
         parser.error('max generation must be positive')
     options.out.mkdir(parents=True, exist_ok=True)
     variants = ('A', 'B') if options.variant == 'both' else (options.variant,)
     for variant in (() if options.plot_only else variants):
         args = SimpleNamespace(variant=variant, d=10, T=50 if variant == 'A' else 20,
-                               sigma=1., gens=10 if variant == 'A' else 300,
-                               seeds=5000 if variant == 'A' else 2000, reference_size=100)
+                               sigma=1., gens=options.gens, seeds=options.seeds, reference_size=100,
+                               variance_protocol=options.variance_protocol)
         baseline = run_modes(args, 0.)
-        check_baseline(baseline, variant)
-        for strength in ((.01,) if variant == 'A' else (.01, .03)):
+        # Archive previous tables so changed sweeps cannot silently mix settings.
+        old_paths = list(options.out.glob(f'variant_{variant}_lambda_*.csv'))
+        old_paths += ([options.out / 'method2_A.csv'] if variant == 'A' else
+                      list(options.out.glob('variant_B_kl_lambda_*.csv')))
+        for old in old_paths:
+            if old.exists():
+                archive = options.out / 'previous_runs'
+                archive.mkdir(exist_ok=True)
+                destination = archive / old.name
+                suffix = 1
+                while destination.exists():
+                    destination = archive / f'{old.stem}_{suffix}.csv'
+                    suffix += 1
+                old.rename(destination)
+        for strength in sorted(set(options.lambdas)):
             regularized = run_modes(args, strength)
-            if variant == 'A':
-                path = options.out / 'method2_A.csv'
-            else:
-                path = options.out / f'variant_B_kl_lambda_{strength:g}.csv'
+            path = options.out / f'variant_{variant}_lambda_{strength:g}.csv'
             write_figure_csv(path, baseline, regularized, strength, args)
             print(f'Saved {path}', flush=True)
     plot_all(options.out, variants, options.max_generation)
