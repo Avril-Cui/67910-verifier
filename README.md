@@ -16,9 +16,10 @@ Experiment runners:
   stays fixed at [0.8, 1.25]. Runs both variants with validation-selected thresholds,
   matched controls and explicit failure diagnostics. Current results are in
   `results/method1/` (see [method, usage and results](docs/method_1.md)).
-- `run_method2.py`: Method 2 KL regularization with a frozen initial model,
-  fixed reference inputs, and overlays on the original A/B setups
-  (see [objective and usage](docs/method_2.md)).
+- `run_method2.py`: Method 2 KL regularization with a frozen initial model and
+  fixed reference inputs. Its A/B overview and regime figures use Method 1's layout;
+  `--plot-only` redraws saved results without simulation. Original horizons remain
+  A: 10 generations, B: 300 (see [objective and usage](docs/method_2.md)).
 - `run_baselines.py`: a privileged oracle verifier compared with uniform random
   selection, using the same candidate and selected-training counts.
 

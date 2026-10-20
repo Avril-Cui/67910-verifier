@@ -53,16 +53,22 @@ The reference covariance can be rank-deficient when |R| < d; directions it does
 not observe are not anchored. Large lambda need not improve test error because
 it also preserves errors in the initial model.
 
-## Reproducing the retained figures
+## Reproducing the figures
 
 ```bash
+# Redraw the saved results in the same layout as Method 1; no simulation.
+python3 run_method2.py --plot-only
+
+# Reproduce the original experiments, verify their controls, and draw the figures.
 python3 run_method2.py
 python3 -m tests.test_method2
 ```
 
-Use `--variant A` or `--variant B` to regenerate only that variant, and `--out`
-to write to another directory. The runner writes three PNGs and three matching CSVs; no tuning
-sweeps or intermediate results are retained.
+Use `--variant A` or `--variant B` to draw only that variant, and `--out` to select
+another output/source directory. `--max-generation 50` optionally limits the
+shown horizon; it never extrapolates Variant A beyond its saved generation 10.
+
+The saved experiment sizes remain:
 
 | Variant | d | T=N0=M | Generations | Trajectories | Lambda |
 | --- | --- | --- | --- | --- | --- |
@@ -70,32 +76,39 @@ sweeps or intermediate results are retained.
 | B | 10 | 20 | 300 | 2000 | 0.01, 0.03 |
 
 Both use sigma=1, seed=0, reference size=100, KL predictive variance=1, and
-replenishment source masses (0.4, 0.4, 0.2). Every candidate is used. Baseline
-statistics are checked against the original `results/variant_A_summary.csv`
-and `results/variant_B_summary.csv` within their six-digit rounding precision.
+replenishment source masses (0.4, 0.4, 0.2). Every candidate is used. These are
+replots of the original results, not experiments matched to Method 1's 50-generation,
+200-trajectory configuration. Horizons and trajectory counts are explicit in the figures.
+Baseline statistics are checked against the original `results/variant_A_summary.csv`
+and `results/variant_B_summary.csv` when simulations are rerun.
 
-Outputs:
+Current figures in `results/method2/`:
 
-- `results/method2/method2_A.png`: original Variant A two-panel layout. Blue,
-  orange, and green retain their original regime meanings. Markers with standard
-  errors and pale solid theory curves show unregularized training; dashed curves
-  in matching colors show regularized mean error at lambda=0.01. Theory limits
-  refer to the unregularized model.
-- `results/method2/variant_B_overlay/variant_B_kl_lambda_0.01.png`
-- `results/method2/variant_B_overlay/variant_B_kl_lambda_0.03.png`
+- `overview.png`: the Method 1 layout, with A and B in rows and the three regimes
+  in columns. Blue is unfiltered, green is Method 2 at lambda=0.01, orange is
+  Method 2 at lambda=0.03 (available for B only). Lines show means with ±1 SE bands.
+  Each variant uses its own error normalization c. Wide ranges use logarithmic axes.
+- `method2_replace.png`, `method2_accumulate.png`, `method2_replenish.png`: a large
+  A/B error panel (solid A, dashed B), plus B noise variance as mean ±SE and
+  median/IQR. Noise panels retain logarithmic axes to expose collapse and tail effects.
 
-Each figure has a CSV with the same stem in the same directory. Rows contain
-both unregularized and regularized summaries for every generation and regime:
-mean, standard error, median, and quartiles. Variant A includes test error;
-Variant B includes test error and residual variance. Values are saved at full
-precision in raw units; divide by `plot_scale` to recover the plotted values.
-Reference curves and simulation settings are included. The `alpha`, `beta`,
-and `gamma` metadata specify replenishment source masses only.
+The gray real-only comparator is an **expected error**, not an empirical trajectory.
+It is 1 in units of c for replacement and accumulation, which have only the initial
+real batch; it is 1/n for replenishment, which receives fresh real labels.
+The plotted error is excess population prediction MSE, excluding irreducible sigma².
 
-In the first three Variant B columns, gray denotes unregularized training and
-color denotes KL training; solid curves are means, dashed curves medians, and
-shading the interquartile range. The final column compares regime medians with
-dotted baselines and solid KL curves.
+The three original CSVs remain unchanged:
+
+- `method2_A.csv`
+- `variant_B_kl_lambda_0.01.csv`
+- `variant_B_kl_lambda_0.03.csv`
+
+Rows contain full-precision means, standard errors, medians and quartiles in raw
+units; divide by `plot_scale` to recover plotted values. Reference curves and
+simulation settings are included. Shared B controls are deduplicated and checked
+for consistency before plotting. The `alpha`, `beta`, and `gamma` metadata specify
+replenishment source masses only. The superseded three PNG layouts are replaced
+by the overview and per-regime figures above.
 
 Variant B replacement remains tail-sensitive. These settings lower test error
 and slow typical variance collapse over 300 generations, but do not demonstrate

@@ -1,10 +1,10 @@
-"""Reproduce the three retained Method 2 figures on the original A/B setups.
+"""Method 2 results in the Method 1 plotting layout, retaining the original A/B setups.
 
-    python3 run_method2.py             # all three figures
-    python3 run_method2.py --variant A # fixed-noise lambda=.01 comparison
-    python3 run_method2.py --variant B # lambda=.01 and .03 overlays
+    python3 run_method2.py --plot-only  # redraw saved CSVs without simulation
+    python3 run_method2.py              # reproduce simulations, then redraw
 
-Each PNG has a matching CSV. Configuration is fixed here for reproducibility.
+Writes overview.png and one figure per regime. Source CSVs preserve the original
+A: 10-generation and B: 300-generation experiments and both saved B lambda values.
 """
 import argparse
 import csv
@@ -16,7 +16,7 @@ from linear.linreg_recursion import (
     theory_err_mixture, theory_err_real_only, theory_sigma2_typical_replace,
 )
 from util.stats import summarize
-from util.method2_plotting import plot_overlay, plot_variant_a
+from util.method2_plotting import plot_all
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent
@@ -91,9 +91,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--variant', choices=('A', 'B', 'both'), default='both')
     parser.add_argument('--out', type=Path, default=ROOT / 'results/method2')
+    parser.add_argument('--plot-only', action='store_true', help='redraw the saved CSVs without simulation')
+    parser.add_argument('--max-generation', type=int, help='optionally truncate displayed generations; never extrapolate')
     options = parser.parse_args()
+    if options.max_generation is not None and options.max_generation < 1:
+        parser.error('max generation must be positive')
     options.out.mkdir(parents=True, exist_ok=True)
-    for variant in ('A', 'B') if options.variant == 'both' else (options.variant,):
+    variants = ('A', 'B') if options.variant == 'both' else (options.variant,)
+    for variant in (() if options.plot_only else variants):
         args = SimpleNamespace(variant=variant, d=10, T=50 if variant == 'A' else 20,
                                sigma=1., gens=10 if variant == 'A' else 300,
                                seeds=5000 if variant == 'A' else 2000, reference_size=100)
@@ -102,14 +107,13 @@ def main():
         for strength in ((.01,) if variant == 'A' else (.01, .03)):
             regularized = run_modes(args, strength)
             if variant == 'A':
-                path = options.out / 'method2_A.png'
-                plot_variant_a(path, baseline, regularized, args)
+                path = options.out / 'method2_A.csv'
             else:
-                path = options.out / 'variant_B_overlay' / f'variant_B_kl_lambda_{strength:g}.png'
-                path.parent.mkdir(parents=True, exist_ok=True)
-                plot_overlay(path, baseline, regularized, strength, args)
-            write_figure_csv(path.with_suffix('.csv'), baseline, regularized, strength, args)
-            print(f'Saved {path} and matching CSV', flush=True)
+                path = options.out / f'variant_B_kl_lambda_{strength:g}.csv'
+            write_figure_csv(path, baseline, regularized, strength, args)
+            print(f'Saved {path}', flush=True)
+    plot_all(options.out, variants, options.max_generation)
+    print(f'Saved Method 2 overview and regime figures in {options.out}', flush=True)
 
 
 if __name__ == '__main__':
