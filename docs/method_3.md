@@ -45,6 +45,10 @@ python3 run_method3.py --N0 50 --M 1000 --d 10 --k 35 \
   --out results/method3
 ```
 
+The saved Variant B results extend this configuration to 50 generations using
+`--variant B --gens 50`. Its run metadata is saved in `run_B.json`;
+`run.json` describes the original 10-generation run, including Variant A.
+
 Both A and B run replacement, accumulation, and normalized replenishment, with
 fixed inputs and retained historical labels, exactly as the baseline protocol.
 No KL penalty is applied. All methods have the same candidate and training
@@ -71,7 +75,7 @@ estimated variance, eligibility, and voting diagnostics. Generation 1 has no
 verification; voting diagnostics begin at generation 2. For voting, eligibility
 means at least one approval. Variant A plots excess test error only, with means and one-standard-error bands.
 Variant B plots estimated noise variance above excess test error, with solid
-medians and dashed means. Error is normalized by initial expected error and
+medians, dashed means, and mean ± one-standard-error bands. Error is normalized by initial expected error and
 variance by the true noise variance.
 `run.json` records parameters, exact offsets, and validation choices.
 
@@ -84,17 +88,18 @@ low parameter error alone does not establish preservation of label noise.
 
 ## Saved default run
 
-The saved run uses 500 test trajectories and 200 independent validation
-trajectories. Final mean squared parameter errors are:
+The saved results use 500 test trajectories and 200 independent validation
+trajectories, with 10 generations for A and 50 for B.
+Final mean squared parameter errors are:
 
 | Variant | Regime | Validation-selected single | Voting |
 | --- | --- | ---: | ---: |
 | A | Replacement | 0.03443 | 0.01886 |
 | A | Accumulation | 0.01360 | 0.00810 |
 | A | Replenishment | 0.01850 | 0.01388 |
-| B | Replacement | 0.04030 | 0.02185 |
-| B | Accumulation | 0.01679 | 0.01042 |
-| B | Replenishment | 0.01845 | 0.01422 |
+| B | Replacement | 0.04615 | 0.02578 |
+| B | Accumulation | 0.01057 | 0.00421 |
+| B | Replenishment | 0.01769 | 0.01402 |
 
 Voting improved final mean parameter error over every constituent in this run.
 Identical voting matched single_0, and no selected row had zero approvals.

@@ -33,8 +33,10 @@ def plot_method3(path, rows, best, variant, scale, sigma2=1.):
                     ax.plot(n, mean, '-', color=color, marker=marker, lw=2, ms=6)
                 else:
                     median = np.array([float(r['median']) for r in subset])/divisor
-                    ax.plot(n, median, '-', color=color, marker=marker, lw=2, ms=6,
-                            markevery=max(1, len(n)//8))
+                    se = np.array([float(r['se']) for r in subset])/divisor
+                    ax.fill_between(n, np.clip(mean-se, 1e-300, None), mean+se,
+                                    color=color, alpha=.15, lw=0)
+                    ax.plot(n, median, '-', color=color, lw=2)
                     ax.plot(n, mean, '--', color=color, lw=1, alpha=.8)
         for row, metric in enumerate(metrics):
             ylabel = (r'test error $\|\hat w_n-w^\star\|^2 / c$' if metric=='error'
@@ -47,7 +49,8 @@ def plot_method3(path, rows, best, variant, scale, sigma2=1.):
         axes[0,col].set_title(title, fontweight='bold')
         axes[0,col].text(.02,.02,f'validation best: {best[mode]}',
                          transform=axes[0,col].transAxes, fontsize=8, color='#555555')
-    handles = [Line2D([],[],color=VERIFIER_COLORS[m],marker=VERIFIER_MARKERS[m],lw=2,ms=6)
+    handles = [Line2D([],[],color=VERIFIER_COLORS[m],
+                      marker=VERIFIER_MARKERS[m] if variant=='A' else None,lw=2,ms=6)
                for m in methods]
     legend_labels = list(labels)
     if variant=='B':
@@ -55,7 +58,7 @@ def plot_method3(path, rows, best, variant, scale, sigma2=1.):
                     Line2D([],[],color='#6b6b6b',lw=1.2,ls=':')]
         legend_labels += ['median','mean',r'true $\sigma^2$ (top)']
     shared_legend(fig, handles, legend_labels, ncol=3 if variant=='A' else 4)
-    convention = 'fixed $\\sigma$; mean ± SE' if variant=='A' else 're-estimated $\\sigma$; solid: median, dashed: mean'
+    convention = 'fixed $\\sigma$; mean ± SE' if variant=='A' else 're-estimated $\\sigma$; solid: median, dashed: mean; bands: ±1 SE'
     fig.suptitle(f'Method 3, Variant {variant} ({convention}); c = {scale:.3f}')
     fig.tight_layout(rect=(0,.09 if variant=='A' else .06,1,1))
     fig.savefig(path, dpi=150)
