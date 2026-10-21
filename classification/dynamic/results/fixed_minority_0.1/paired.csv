@@ -1,0 +1,15 @@
+case,method,baseline,difference,paired_se
+fixed_minority_0.1,filter_frozen,unfiltered_split,0.0,0.0
+fixed_minority_0.1,filter_frozen,unfiltered_full,0.0011324233361468374,0.00020325825923446852
+fixed_minority_0.1,filter_frozen,random_frozen,0.0,0.0
+fixed_minority_0.1,filter_frozen,frozen_full,-0.009820457963533038,0.0008013510361707589
+fixed_minority_0.1,filter_ema,unfiltered_split,0.0,0.0
+fixed_minority_0.1,filter_ema,unfiltered_full,0.0011324233361468374,0.00020325825923446852
+fixed_minority_0.1,filter_ema,filter_frozen,0.0,0.0
+fixed_minority_0.1,filter_ema,random_ema,0.0,0.0
+fixed_minority_0.1,filter_ema,frozen_full,-0.009820457963533038,0.0008013510361707589
+fixed_minority_0.1,filter_gated,unfiltered_split,0.0,0.0
+fixed_minority_0.1,filter_gated,unfiltered_full,0.0011324233361468374,0.00020325825923446852
+fixed_minority_0.1,filter_gated,filter_frozen,0.0,0.0
+fixed_minority_0.1,filter_gated,random_gated,0.0,0.0
+fixed_minority_0.1,filter_gated,frozen_full,-0.009820457963533038,0.0008013510361707589

@@ -45,3 +45,8 @@ The same frozen-reference limitation seen in the linear experiment persists: bou
 
 See [implementation and reproduction](IMPLEMENTATION.md) and [theory notes](THEORY.md). The theory notes derive the influence formula and a conditional accepted-KL drift bound; they do not claim a complete finite-sample recursive theorem. The common small ridge also affects population updates and is documented explicitly.
 
+The separate [moving-reference replenishment experiment](dynamic/RESULTS.md)
+compares arrivals-only selection with frozen, averaged, and validation-gated
+references, including the cost of reserving an initial trusted holdout. It does
+not replace these original results.
+

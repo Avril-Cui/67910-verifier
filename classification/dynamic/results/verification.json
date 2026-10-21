@@ -1,0 +1,30 @@
+[
+  {
+    "case": "fixed_balanced",
+    "accepted_KL_checks": 29400,
+    "reconstructed_reference_decisions": 29400,
+    "promotions": 9828,
+    "passed": true
+  },
+  {
+    "case": "fixed_minority_0.1",
+    "accepted_KL_checks": 29400,
+    "reconstructed_reference_decisions": 29400,
+    "promotions": 9878,
+    "passed": true
+  },
+  {
+    "case": "fresh_balanced",
+    "accepted_KL_checks": 29400,
+    "reconstructed_reference_decisions": 29400,
+    "promotions": 9878,
+    "passed": true
+  },
+  {
+    "case": "fresh_minority_0.1",
+    "accepted_KL_checks": 29400,
+    "reconstructed_reference_decisions": 29400,
+    "promotions": 9878,
+    "passed": true
+  }
+]

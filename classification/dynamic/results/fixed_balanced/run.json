@@ -1,0 +1,39 @@
+{
+  "config": {
+    "d": 5,
+    "batch_size": 200,
+    "holdout": 40,
+    "generations": 50,
+    "trajectories": 200,
+    "input_mode": "fixed",
+    "prevalence": 0.5,
+    "real_fraction": 0.2,
+    "ridge": 0.0001,
+    "reference_size": 256,
+    "test_size": 4096,
+    "eta": 0.2,
+    "margin": 0.0001,
+    "z": 2.58,
+    "search_budget": 24
+  },
+  "chosen": {
+    "frozen": 0.02,
+    "ema": 0.02,
+    "gated": 0.02
+  },
+  "tuning_trajectories": 30,
+  "tuning_seed": 20000,
+  "test_seed": 0,
+  "delta_grid": [
+    0.001,
+    0.005,
+    0.02,
+    0.08
+  ],
+  "code_hash": "9968a7e879d75db812cf16750dab93d1c7d5656723be3fea58f1fbfcb2f92ea2",
+  "accepted_updates_audited": 29400,
+  "elapsed_seconds": 110.43090508296154,
+  "gate": "paired holdout improvement > 2.58 SE + 0.0001; heuristic under adaptive reuse",
+  "reference_update": "probability EMA, eta=0.2; no source labels or mixture fraction",
+  "storage": "lossless sparse reference updates; classification.dynamic.storage.load reconstructs full arrays"
+}

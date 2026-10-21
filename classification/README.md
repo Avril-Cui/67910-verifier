@@ -130,6 +130,11 @@ and plotting are implemented. See [run instructions and protocol](IMPLEMENTATION
 [saved results and interpretation](RESULTS.md), and
 [theory assumptions and conditional bound](THEORY.md).
 
+A separate [moving-reference replenishment experiment](dynamic/README.md) tests
+arrivals-only selection with protected history, frozen/averaged/validation-gated
+references, and controls that account for the trusted holdout budget. It does
+not replace the original whole-pool study above.
+
 ```bash
 python3 -m classification.tests
 python3 -m classification.run --workers 4
