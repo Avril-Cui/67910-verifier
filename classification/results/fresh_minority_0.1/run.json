@@ -1,0 +1,126 @@
+{
+  "case": "fresh_minority_0.1",
+  "signature": {
+    "config": {
+      "d": 5,
+      "batch_size": 200,
+      "generations": 50,
+      "trajectories": 200,
+      "input_mode": "fresh",
+      "prevalence": 0.1,
+      "slope_norm": 1.5,
+      "real_fraction": 0.2,
+      "ridge": 0.0001,
+      "reference_size": 256,
+      "test_size": 4096,
+      "search_budget": 24,
+      "cap": 2.0
+    },
+    "validation_trajectories": 50,
+    "validation_size": 1024,
+    "deltas": [
+      0.001,
+      0.005,
+      0.02,
+      0.08
+    ],
+    "seed": 0,
+    "code_hash": "a1b38f91d0ddccc5813fb25b4ecf5e5897b83cb957a719c69e3f6ec7ed9215b5",
+    "skip_gate": 0.05
+  },
+  "chosen": {
+    "replace": {
+      "fixed": {
+        "regime": "replace",
+        "policy": "fixed",
+        "delta": 0.08,
+        "validation_ce": 0.3581067003016352,
+        "validation_se": 0.0077507938932844436,
+        "skipped": 0.004081632653061225,
+        "relaxed": 0.0,
+        "accepted_violation_rate": 0.0,
+        "eligible": true,
+        "exploratory": false
+      },
+      "adaptive": {
+        "regime": "replace",
+        "policy": "adaptive",
+        "delta": 0.08,
+        "validation_ce": 0.3561295554939117,
+        "validation_se": 0.00793977974397799,
+        "skipped": 0.0,
+        "relaxed": 0.006530612244897959,
+        "accepted_violation_rate": 0.0,
+        "eligible": true,
+        "exploratory": false
+      }
+    },
+    "accumulate": {
+      "fixed": {
+        "regime": "accumulate",
+        "policy": "fixed",
+        "delta": 0.02,
+        "validation_ce": 0.2772462458095,
+        "validation_se": 0.0033174219926778844,
+        "skipped": 0.0,
+        "relaxed": 0.0,
+        "accepted_violation_rate": 0.0,
+        "eligible": true,
+        "exploratory": false
+      },
+      "adaptive": {
+        "regime": "accumulate",
+        "policy": "adaptive",
+        "delta": 0.005,
+        "validation_ce": 0.2749063416580117,
+        "validation_se": 0.0035061870836846603,
+        "skipped": 0.011428571428571429,
+        "relaxed": 0.31183673469387757,
+        "accepted_violation_rate": 0.0,
+        "eligible": true,
+        "exploratory": false
+      }
+    },
+    "replenish": {
+      "fixed": {
+        "regime": "replenish",
+        "policy": "fixed",
+        "delta": 0.08,
+        "validation_ce": 0.2570990925690998,
+        "validation_se": 0.002406160015078765,
+        "skipped": 0.0,
+        "relaxed": 0.0,
+        "accepted_violation_rate": 0.0,
+        "eligible": true,
+        "exploratory": false
+      },
+      "adaptive": {
+        "regime": "replenish",
+        "policy": "adaptive",
+        "delta": 0.08,
+        "validation_ce": 0.2570990925690998,
+        "validation_se": 0.002406160015078765,
+        "skipped": 0.0,
+        "relaxed": 0.0,
+        "accepted_violation_rate": 0.0,
+        "eligible": true,
+        "exploratory": false
+      }
+    }
+  },
+  "completed": [
+    "replace",
+    "accumulate",
+    "replenish"
+  ],
+  "validation_metric": "sampled held-out cross-entropy on independent clean validation trajectories",
+  "seeds": {
+    "validation": 20000,
+    "test": 0
+  },
+  "protocols": {
+    "selection": "whole raw pool, source-blind, forward predictive Bernoulli KL",
+    "failures": "freeze learner; matching random control skips",
+    "matching": "per-trajectory and generation selected counts, separately for each policy"
+  }
+}

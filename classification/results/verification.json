@@ -1,0 +1,21 @@
+{
+  "passed": true,
+  "cases": [
+    "fixed_balanced",
+    "fixed_minority_0.1",
+    "fresh_balanced",
+    "fresh_minority_0.1"
+  ],
+  "accepted_filtered_updates": 233271,
+  "skipped_filtered_updates": 1929,
+  "checks": [
+    "finite fits and risks",
+    "ridge norm bound",
+    "exact count/skip matching",
+    "freeze on skipped update",
+    "origin-count accounting",
+    "accepted KL and caps",
+    "reference KL recomputed from saved parameters",
+    "real-only reference without new real data"
+  ]
+}
