@@ -1,0 +1,5 @@
+case,method,earlier_start,earlier_end,later_start,later_end,loss_change,paired_se
+fixed_minority_0.1,arrivals_previous,101,150,151,200,-0.000258303088533908,0.00013606326796763087
+fixed_minority_0.1,unfiltered_history,101,150,151,200,-0.0007061396480424405,4.166636371017065e-05
+fixed_minority_0.1,online_gradient,101,150,151,200,7.941774521653724e-05,0.00014213911919452868
+fixed_minority_0.1,oracle_real,101,150,151,200,-0.00017194028169884268,1.6206884912176295e-05

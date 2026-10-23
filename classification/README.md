@@ -1,10 +1,11 @@
-# Method 1: KL-based batch selection for logistic regression
+# Recursive logistic regression: Methods 1 and 2
 
-**Question:** Can KL-based subset selection prevent degradation under hidden
+**Question:** Can KL-based selection or regularization prevent degradation under hidden
 real/synthetic provenance while preserving learning from fresh real data?
 
-**Scope:** Method 1 and its threshold variants only. Methods 2 and 3 are outside
-this investigation.
+**Scope:** The original study below implements Method 1 and its threshold variants.
+A separate [Method 2 study](method2/README.md) now tests KL-regularized loss with
+frozen and previous-model references. Method 3 remains outside this investigation.
 
 ## 1. Data and model
 
@@ -17,8 +18,9 @@ this investigation.
   \qquad \sigma(z)=\frac{1}{1+e^{-z}}.
   $$
 
-- Fit an initial model $p_0$ on trusted real training data. Freeze it as the
-  reference; reserve separate trusted validation data for tuning.
+- Fit an initial model $p_0$ on trusted real training data. The original Method 1
+  freezes it as the reference. Method 2 compares that anchor with the previous
+  model; global tuning uses separate trusted validation trajectories.
 - Sample synthetic labels from $\operatorname{Bernoulli}(p_{n-1}(x))$; do not use argmax
   labels. Each learner generates its own future data using shared exogenous draws.
 - Use the same small, fixed $\ell_2$ penalty on fitted parameters, including the
@@ -134,6 +136,22 @@ A separate [moving-reference replenishment experiment](dynamic/README.md) tests
 arrivals-only selection with protected history, frozen/averaged/validation-gated
 references, and controls that account for the trusted holdout budget. It does
 not replace the original whole-pool study above.
+
+The [cross-fitted gradient-directed experiment](gradient/README.md) uses mixed
+arrivals to guide selection while keeping an exact KL guard. It needs no trusted
+holdout, row origins, or mixture ratio, and compares selection with matched
+random discard and an all-arrival gradient-step baseline.
+
+The [Method 2 implementation](method2/README.md) minimizes mean cross-entropy plus
+a predictive KL penalty, using every row in either the full available pool or the
+current arrivals. See its [results and figures](method2/RESULTS.md) and
+[population interpretation](method2/THEORY.md). Run it separately:
+
+```bash
+python3 -m classification.method2.tests
+python3 -m classification.method2.run --workers 4
+python3 -m classification.method2.run --plot-only
+```
 
 ```bash
 python3 -m classification.tests

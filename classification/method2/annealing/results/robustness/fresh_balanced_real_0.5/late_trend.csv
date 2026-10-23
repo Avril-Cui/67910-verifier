@@ -1,0 +1,14 @@
+case,method,difference,paired_se
+fresh_balanced_real_0.5,kl_constant,-0.00030332074283021584,5.801702051009219e-05
+fresh_balanced_real_0.5,kl_scheduled,-0.00015440188702142354,4.1052501928163555e-05
+fresh_balanced_real_0.5,gradient_constant,-0.00022817138091064414,7.122642791938088e-05
+fresh_balanced_real_0.5,gradient_scheduled,-0.00017939341552225047,4.1638792276909683e-05
+fresh_balanced_real_0.5,kl_constant_average,-0.0009574613075999675,9.96997467622526e-05
+fresh_balanced_real_0.5,kl_scheduled_average,-0.00035756597739867855,4.224266672366639e-05
+fresh_balanced_real_0.5,gradient_constant_average,-0.0007422776684092775,0.00010412229720631013
+fresh_balanced_real_0.5,gradient_scheduled_average,-0.0002693068824801244,3.1738173318240754e-05
+fresh_balanced_real_0.5,unfiltered_history,-0.00019173285406437504,2.44524184415519e-05
+fresh_balanced_real_0.5,unfiltered_arrivals,0.0003730492797122037,0.0006486527056178081
+fresh_balanced_real_0.5,online_gradient,-7.242065814261175e-05,8.046576658754226e-05
+fresh_balanced_real_0.5,frozen_initial,0.0,0.0
+fresh_balanced_real_0.5,oracle_real,-6.933078752313233e-05,1.4158814632659397e-05

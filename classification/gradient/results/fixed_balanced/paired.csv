@@ -1,0 +1,14 @@
+case,method,baseline,difference,paired_se
+fixed_balanced,gradient_select,unfiltered,8.464868919842939e-05,0.00040490415992274815
+fixed_balanced,gradient_select,kl_only,8.464868919842939e-05,0.00040490415992274815
+fixed_balanced,gradient_select,arrival_gradient,0.002483647383349038,0.0002944725207967105
+fixed_balanced,gradient_select,random_select,-0.0021162667627027897,0.00044089645705982437
+fixed_balanced,gradient_select,frozen_initial,-0.009099643160511801,0.0008211419494262493
+fixed_balanced,kl_only,unfiltered,0.0,0.0
+fixed_balanced,kl_only,arrival_gradient,0.002398998694150609,0.0002705500246432162
+fixed_balanced,kl_only,random_select,-0.002200915451901219,0.00030189508480077794
+fixed_balanced,kl_only,frozen_initial,-0.009184291849710232,0.0006458658617473258
+fixed_balanced,arrival_gradient,unfiltered,-0.002398998694150609,0.0002705500246432162
+fixed_balanced,arrival_gradient,kl_only,-0.002398998694150609,0.0002705500246432162
+fixed_balanced,arrival_gradient,random_select,-0.004599914146051828,0.0003566180584713647
+fixed_balanced,arrival_gradient,frozen_initial,-0.011583290543860838,0.0007014806313703358

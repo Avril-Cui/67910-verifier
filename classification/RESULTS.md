@@ -50,3 +50,19 @@ compares arrivals-only selection with frozen, averaged, and validation-gated
 references, including the cost of reserving an initial trusted holdout. It does
 not replace these original results.
 
+The subsequent [gradient-directed selection study](gradient/RESULTS.md) finds
+better final loss than matched random discard, but no improvement over
+unfiltered training. A separate all-arrival gradient-step baseline improves
+final excess cross-entropy by 18–31% in the tested replenishment conditions.
+
+The [Method 2 study](method2/RESULTS.md) tests KL-regularized logistic loss rather
+than filtering. Current-arrival loss with a previous-model KL reference lowers
+final replenishment excess cross-entropy by 16–26% versus unregularized full-history
+refitting in the tested settings, while remaining slightly worse in mean than the
+earlier online-gradient baseline. The fixed-initial reference retains its bias.
+
+In the [200-generation follow-up](method2/LONG_HORIZON.md), that Method 2 variant
+improves further and then approaches a plateau. It has lower mean loss than both
+full-history refitting and the online-gradient baseline at generation 200; the
+lambda choices remain fixed from the original 50-generation validation.
+

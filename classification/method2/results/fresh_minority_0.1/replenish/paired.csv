@@ -1,0 +1,15 @@
+case,regime,method,baseline,difference,paired_se
+fresh_minority_0.1,replenish,history_frozen,unfiltered_history,-1.4487008958197767e-05,2.6359613208322366e-05
+fresh_minority_0.1,replenish,history_frozen,online_gradient,0.0012849720747383508,0.00025727834535461063
+fresh_minority_0.1,replenish,history_frozen,frozen_initial,-0.011756417204640532,0.0008084778877772104
+fresh_minority_0.1,replenish,history_previous,unfiltered_history,-2.4739949642923476e-05,3.7301880918015163e-05
+fresh_minority_0.1,replenish,history_previous,online_gradient,0.001274719134053625,0.00026418885164580124
+fresh_minority_0.1,replenish,history_previous,frozen_initial,-0.011766670145325257,0.0008145852684195127
+fresh_minority_0.1,replenish,arrivals_frozen,unfiltered_arrivals,-0.03449460477419148,0.0024786120178452845
+fresh_minority_0.1,replenish,arrivals_frozen,unfiltered_history,0.01110694182732288,0.0007709146282867286
+fresh_minority_0.1,replenish,arrivals_frozen,online_gradient,0.012406400911019428,0.0008317197991390436
+fresh_minority_0.1,replenish,arrivals_frozen,frozen_initial,-0.0006349883683594529,0.00012585299742453928
+fresh_minority_0.1,replenish,arrivals_previous,unfiltered_arrivals,-0.04670217722846401,0.002260315320276218
+fresh_minority_0.1,replenish,arrivals_previous,unfiltered_history,-0.0011006306269496554,0.00024912965491191117
+fresh_minority_0.1,replenish,arrivals_previous,online_gradient,0.000198828456746893,0.00011916361376375392
+fresh_minority_0.1,replenish,arrivals_previous,frozen_initial,-0.01284256082263199,0.0008319658461442088

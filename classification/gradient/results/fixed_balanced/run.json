@@ -1,0 +1,70 @@
+{
+  "config": {
+    "d": 5,
+    "batch_size": 200,
+    "generations": 50,
+    "trajectories": 200,
+    "input_mode": "fixed",
+    "prevalence": 0.5,
+    "real_fraction": 0.2,
+    "ridge": 0.0001,
+    "reference_size": 256,
+    "test_size": 4096
+  },
+  "chosen": {
+    "gradient_select": {
+      "method": "gradient_select",
+      "delta": 0.02,
+      "z": 0.0,
+      "step": 0.1,
+      "tuning_ce": 0.5322830915758806,
+      "tuning_se": 0.0030363906722524897,
+      "admission_rate": 0.487921768707483
+    },
+    "kl_only": {
+      "method": "kl_only",
+      "delta": 0.02,
+      "z": 0.0,
+      "step": 0.1,
+      "tuning_ce": 0.5335252953327825,
+      "tuning_se": 0.003020562014673892,
+      "admission_rate": 1.0
+    },
+    "arrival_gradient": {
+      "method": "arrival_gradient",
+      "delta": 0.02,
+      "z": 0.0,
+      "step": 0.1,
+      "tuning_ce": 0.5310202375502362,
+      "tuning_se": 0.002889559120496674,
+      "admission_rate": 1.0
+    }
+  },
+  "tuning_trajectories": 30,
+  "tuning_seed": 20000,
+  "test_seed": 0,
+  "grid": {
+    "deltas": [
+      0.001,
+      0.005,
+      0.02
+    ],
+    "z_grid": [
+      0.0,
+      0.5,
+      1.0
+    ],
+    "steps": [
+      0.025,
+      0.05,
+      0.1,
+      0.25
+    ]
+  },
+  "code_hash": "02b9af254ddf619eb3960d05eff4cd80ec567c76548deb3d4ba2f60acff489d5",
+  "accepted_KL_checks": 29400,
+  "elapsed_seconds": 93.74486929201521,
+  "information": "all 200 initial labels fitted; mixed arrival labels only; no source or mixture ratio",
+  "selection": "cross-fitted gradient ranking, local quadratic proposal score, exact half checks and union KL",
+  "uncertainty": "SE penalty is heuristic, not an adaptive confidence guarantee"
+}

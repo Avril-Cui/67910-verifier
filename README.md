@@ -1,10 +1,17 @@
 # Recursive synthetic-data verification
 
-This repository studies how filtering synthetic training data affects prediction
-error and variance across generations of linear regression models. Each generation
+This repository studies how filtering and KL regularization affect prediction
+error across generations of linear and logistic regression models. Each generation
 produces synthetic labels that are used to fit the next model.
 
 Experiment runners:
+
+- `python3 -m classification.method2.run`: logistic Method 2, with KL-regularized
+  cross-entropy and frozen or previous-model references. Compares full-history and
+  arrival-only loss under hidden provenance, emphasizing replenishment
+  (see [protocol](classification/method2/README.md) and [results](classification/method2/RESULTS.md)).
+- `python3 -m classification.run`: original logistic Method 1, KL-based pool
+  selection with matched random controls (see [classification studies](classification/README.md)).
 
 - `run_experiments.py`: unfiltered replacement, accumulation, and replenishment,
   with checks against fixed-design theory.

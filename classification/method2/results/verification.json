@@ -1,0 +1,86 @@
+[
+  {
+    "case": "fixed_balanced",
+    "regime": "accumulate",
+    "passed": true,
+    "reconstructed_KL_penalties": 39200,
+    "maximum_original_objective_gradient": 9.942752325326481e-09
+  },
+  {
+    "case": "fixed_balanced",
+    "regime": "replace",
+    "passed": true,
+    "reconstructed_KL_penalties": 39200,
+    "maximum_original_objective_gradient": 9.942752325326481e-09
+  },
+  {
+    "case": "fixed_balanced",
+    "regime": "replenish",
+    "passed": true,
+    "reconstructed_KL_penalties": 39200,
+    "maximum_original_objective_gradient": 9.996535697296727e-09
+  },
+  {
+    "case": "fixed_minority_0.1",
+    "regime": "accumulate",
+    "passed": true,
+    "reconstructed_KL_penalties": 39200,
+    "maximum_original_objective_gradient": 9.977480109621685e-09
+  },
+  {
+    "case": "fixed_minority_0.1",
+    "regime": "replace",
+    "passed": true,
+    "reconstructed_KL_penalties": 39200,
+    "maximum_original_objective_gradient": 9.977480109621685e-09
+  },
+  {
+    "case": "fixed_minority_0.1",
+    "regime": "replenish",
+    "passed": true,
+    "reconstructed_KL_penalties": 39200,
+    "maximum_original_objective_gradient": 9.989375609943283e-09
+  },
+  {
+    "case": "fresh_balanced",
+    "regime": "accumulate",
+    "passed": true,
+    "reconstructed_KL_penalties": 39200,
+    "maximum_original_objective_gradient": 9.975141262516518e-09
+  },
+  {
+    "case": "fresh_balanced",
+    "regime": "replace",
+    "passed": true,
+    "reconstructed_KL_penalties": 39200,
+    "maximum_original_objective_gradient": 9.938226022214993e-09
+  },
+  {
+    "case": "fresh_balanced",
+    "regime": "replenish",
+    "passed": true,
+    "reconstructed_KL_penalties": 39200,
+    "maximum_original_objective_gradient": 9.99813226136505e-09
+  },
+  {
+    "case": "fresh_minority_0.1",
+    "regime": "accumulate",
+    "passed": true,
+    "reconstructed_KL_penalties": 39200,
+    "maximum_original_objective_gradient": 9.993932868419598e-09
+  },
+  {
+    "case": "fresh_minority_0.1",
+    "regime": "replace",
+    "passed": true,
+    "reconstructed_KL_penalties": 39200,
+    "maximum_original_objective_gradient": 9.965407256320525e-09
+  },
+  {
+    "case": "fresh_minority_0.1",
+    "regime": "replenish",
+    "passed": true,
+    "reconstructed_KL_penalties": 39200,
+    "maximum_original_objective_gradient": 9.993813128764107e-09
+  }
+]

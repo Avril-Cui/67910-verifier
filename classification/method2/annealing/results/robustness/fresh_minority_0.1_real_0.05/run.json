@@ -1,0 +1,75 @@
+{
+  "signature": {
+    "config": {
+      "d": 5,
+      "batch_size": 200,
+      "generations": 200,
+      "trajectories": 50,
+      "input_mode": "fresh",
+      "prevalence": 0.1,
+      "real_fraction": 0.05,
+      "ridge": 0.0001,
+      "reference_size": 256,
+      "test_size": 1024
+    },
+    "test_seed": 40000,
+    "code_hash": "3c8c51ee7bafeeea66c2d0b2aa85169cd4b56aa821b1d986ecd43d81b7eed9e0",
+    "rules": {
+      "kl_constant": {
+        "kind": "kl",
+        "initial": 30.0,
+        "exponent": 0.0,
+        "scale": 20.0
+      },
+      "kl_scheduled": {
+        "kind": "kl",
+        "initial": 10.0,
+        "exponent": 0.6,
+        "scale": 20.0
+      },
+      "gradient_constant": {
+        "kind": "gradient",
+        "initial": 0.6,
+        "exponent": 0.0,
+        "scale": 20.0
+      },
+      "gradient_scheduled": {
+        "kind": "gradient",
+        "initial": 1.0,
+        "exponent": 0.6,
+        "scale": 20.0
+      }
+    },
+    "burnin": 20
+  },
+  "chosen": {
+    "kl_constant": {
+      "kind": "kl",
+      "initial": 30.0,
+      "exponent": 0.0,
+      "scale": 20.0
+    },
+    "kl_scheduled": {
+      "kind": "kl",
+      "initial": 10.0,
+      "exponent": 0.6,
+      "scale": 20.0
+    },
+    "gradient_constant": {
+      "kind": "gradient",
+      "initial": 0.6,
+      "exponent": 0.0,
+      "scale": 20.0
+    },
+    "gradient_scheduled": {
+      "kind": "gradient",
+      "initial": 1.0,
+      "exponent": 0.6,
+      "scale": 20.0
+    }
+  },
+  "independent_saved_update_checks": 39800,
+  "controls": "new paired baseline recursions",
+  "tuning": "none; settings transferred from independent primary validation at 20% real",
+  "elapsed_seconds": 90.54526691697538
+}

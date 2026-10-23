@@ -1,0 +1,42 @@
+{
+  "signature": {
+    "config": {
+      "d": 5,
+      "batch_size": 200,
+      "generations": 50,
+      "trajectories": 200,
+      "input_mode": "fixed",
+      "prevalence": 0.5,
+      "real_fraction": 0.2,
+      "ridge": 0.0001,
+      "reference_size": 256,
+      "test_size": 4096
+    },
+    "mode": "accumulate",
+    "lambdas": [
+      0.0,
+      0.01,
+      0.1,
+      1.0,
+      10.0,
+      100.0
+    ],
+    "tuning_trajectories": 30,
+    "tuning_seed": 20000,
+    "test_seed": 0,
+    "code_hash": "fa033467675ed774d21525b17a52b5d448a9b5036f99a38d2c3064987bdf36dc"
+  },
+  "chosen": {
+    "history_frozen": 100.0,
+    "history_previous": 100.0,
+    "arrivals_frozen": 10.0,
+    "arrivals_previous": 100.0
+  },
+  "accepted_stationarity_and_KL_checks": 39200,
+  "elapsed_seconds": 87.51213916693814,
+  "tuning_metric": "final sampled cross-entropy on 1024 independent labeled examples; not simulator truth",
+  "KL": "mean KL(Bernoulli(reference) || Bernoulli(current)) on 256 fixed unlabeled contexts",
+  "objective": "mean supervised CE + lambda mean predictive KL + ridge ||theta||^2/2",
+  "no_information": "no origins, mixture fraction, test labels or test risks enter the optimizer",
+  "controls": "unfiltered full history, unfiltered arrivals, predefined online gradient step=.1, frozen initial, pooled-real oracle"
+}
