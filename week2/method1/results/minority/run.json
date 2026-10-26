@@ -1,0 +1,37 @@
+{
+  "signature": {
+    "config": {
+      "d": 5,
+      "initial_size": 200,
+      "arrivals": 400,
+      "fresh_count": 80,
+      "budget": 200,
+      "rounds": 100,
+      "reference_size": 256,
+      "test_size": 2048,
+      "prevalence": 0.1,
+      "ridge": 0.0001,
+      "search_steps": 8
+    },
+    "test_seed": 92025,
+    "validation_seed": 82025,
+    "trajectories": 200,
+    "validation_trajectories": 30,
+    "deltas": [
+      0.0001,
+      0.001,
+      0.01
+    ],
+    "code_hash": "b931bb019217503d42c7f320e9021efe0928528f3500c654996df05da4addc92"
+  },
+  "settings": {
+    "strict": {
+      "delta": 0.0001,
+      "cap": 1.0
+    },
+    "capped": {
+      "delta": 0.0001,
+      "cap": 2.0
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "original_full_trajectory_files": [
+    {
+      "case": "balanced",
+      "path": "week2/archive/original_runs/balanced/trajectories.npz",
+      "sha256": "b625d03ef74e0f6a1c394fea737d235f91c4591fb66754e3bc2c604f0500b289"
+    },
+    {
+      "case": "minority",
+      "path": "week2/archive/original_runs/minority/trajectories.npz",
+      "sha256": "5f729adc8b4c2ab0bb277cb37cceb575241778a02134b2fcc8b17a5e4a6ff66b"
+    }
+  ],
+  "note": "Original full runs and shards preserved byte-for-byte; category-specific NPZ files contain subsets of original methods."
+}

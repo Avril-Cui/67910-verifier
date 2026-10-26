@@ -188,13 +188,13 @@ def report(root,data,meta):
         'Scheduled KL and the three selection heuristics are omitted from current figures '
         'for readability. This is presentation simplification, not evidence of equivalence '
         'between scheduled and constant KL. The original comparison and negative results '
-        'remain in [the full archive](archive/full_comparison/RESULTS.md); raw original '
+        'remain in [the full archive](../../archive/full_comparison/RESULTS.md); raw original '
         'trajectories, validation results and audit.json are unchanged.','',
         'Each lambda trajectory is independently reconstructed and checked for selected '
         'indices, row budget and original-objective stationarity. See each condition’s '
         '`constant_kl_sweep/run.json` for audit counts and source hashes. Original λ=10 '
         'reuse also passes an exact full-trajectory reproduction check.','',
-        '```bash','python3 -m week2.kl_sweep --resume','python3 -m week2.run --plot-only',
+        '```bash','python3 -m week2.method2.run --sweep','python3 -m week2.method2.run',
         'python3 -m unittest week2.tests -v','```','',
-        '[Next experiments and literature](../NEXT_METHODS.md) · [Protocol](../README.md)']
+        '[Next experiments and literature](../../NEXT_METHODS.md) · [Protocol](../README.md)']
     (root/'RESULTS.md').write_text('\n'.join(lines)+'\n')

@@ -1,0 +1,42 @@
+{
+  "signature": {
+    "config": {
+      "batch": 200,
+      "fresh": 40,
+      "rounds": 100,
+      "d": 5,
+      "test_size": 2048,
+      "reference_size": 256,
+      "ridge": 0.0001
+    },
+    "trajectories": 200,
+    "validation_trajectories": 30,
+    "validation_seed": 102025,
+    "test_seed": 112025,
+    "code_hash": "09fef01852ceae0ce9b7ecfb2362cdab2d9cfa2062e574f6d5eaf293f88c00dd",
+    "lambdas": [
+      1.0,
+      10.0,
+      30.0
+    ]
+  },
+  "selected_strength": 10.0,
+  "candidates": [
+    {
+      "strength": 1.0,
+      "validation_loss": 7.437852217734998,
+      "se": 0.007702290405613746
+    },
+    {
+      "strength": 10.0,
+      "validation_loss": 7.388876294936748,
+      "se": 0.005874626721308495
+    },
+    {
+      "strength": 30.0,
+      "validation_loss": 7.392685275437269,
+      "se": 0.0060581301769641605
+    }
+  ],
+  "criterion": "Minimum final sampled loss on independent clean validation data; no test tuning."
+}

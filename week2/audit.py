@@ -112,5 +112,5 @@ def audit(root):
 
 if __name__=='__main__':
     p=argparse.ArgumentParser()
-    p.add_argument('--root',type=Path,default=Path(__file__).resolve().parent/'results')
+    p.add_argument('--root',type=Path,default=Path(__file__).resolve().parent/'archive/original_runs')
     audit(p.parse_args().root)

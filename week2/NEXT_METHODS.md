@@ -5,6 +5,13 @@ Current results support constant KL as a baseline, not a claim that KL is unique
 effective. The gradient control remains competitive on balanced labels. Keep the
 fixed-row training budget and hidden later provenance for every proposal.
 
+Results now live under [Method 1](method1/results/RESULTS.md) and
+[Method 2](method2/results/RESULTS.md). The added previous-reference threshold
+selection experiment mainly skips updates at its validation-selected thresholds;
+it does not establish useful learning beyond freezing initialization. This is
+separate from the earlier fixed-cardinality selector and from the parameter
+trust-region proposal below.
+
 ## 1. Bounded mixed-data replay plus constant KL — first priority
 
 **Motivation.** [Collapse or Thrive, ICML 2025](https://proceedings.mlr.press/v267/kazdan25a.html)

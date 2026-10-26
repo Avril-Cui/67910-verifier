@@ -1,153 +1,90 @@
-# Week 2: fresh-data replenishment with a fixed training budget
+# Week 2: recursive learning
 
-This is a separate classification experiment. All earlier studies and results
-are preserved. [Results and plots](results/RESULTS.md).
+**Current requested protocol:** every model trains on exactly 200 observations.
+Generation 0 uses 200 real observations; each next mixed batch contains 160
+previous-model synthetic samples plus 40 newly arriving real samples, with no
+selection or subsampling. Compare fresh-only fitting on 200 new real observations,
+unregularized mixed fitting, and Method 2. This is now implemented for both
+logistic regression and **Gaussian distribution fitting**:
+[protocol](method2/fixed_budget/README.md) ·
+[results and figures](method2/fixed_budget/results/RESULTS.md).
 
-**Current presentation:** focus on constant KL with $\lambda\in\{1,10,30\}$.
-The independently validation-selected value remains 10. Scheduled KL and selection
-heuristics are excluded from the current figures; the original full comparison,
-including negative results, is saved in
-[the archive](results/archive/full_comparison/RESULTS.md). The competitive gradient
-control is shown separately. [Proposed next methods](NEXT_METHODS.md).
+The earlier 400-arrival/200-row selection study below is preserved separately;
+it is not the same protocol as this new exact-200 experiment.
 
-```bash
-python3 -m week2.kl_sweep --resume
-python3 -m week2.run --plot-only
-```
+Results are grouped by method:
 
-The protocol below documents the original experiment as well as the retained
-baselines. Original simulation, validation and audit data are unchanged.
+| Folder | Approach | Results |
+|---|---|---|
+| [method1](method1/README.md) | KL-constrained batch selection relative to the previous predictor | [Threshold experiment](method1/results/RESULTS.md) |
+| [method2](method2/README.md) | Constant previous-model KL regularization in the training loss | [λ = 1, 10, 30](method2/results/RESULTS.md) |
+| [archive](archive/README.md) | Complete original experiments, negative results and raw shards | [Full original comparison](archive/full_comparison/RESULTS.md) |
 
-**Question:** Can origin-blind selection improve learning from fresh, contaminated
-arrivals under a fixed supervised training-data budget, beyond simply preserving
-the initial model or reducing update size?
+## Earlier selection-study data setting
 
-## Data and observable information
-
-Reuse the existing logistic model and exact convex solvers:
-
-$$X\sim\mathcal N(0,I_5),\qquad
-Y\mid X\sim\operatorname{Bernoulli}(p_\star(X)),\qquad
+$$X\sim\mathcal N(0,I_5),\quad
+Y\mid X\sim\operatorname{Bernoulli}(p_\star(X)),\quad
 p_\star(x)=\sigma(1.5x_1+b_\star).$$
 
-Calibrate $b_\star$ to positive prevalence 50% or 10%. The same teacher orientation
-across independent runs permits direct estimation-variance comparisons.
+Calibrate $b_\star$ for balanced (50%) or minority (10%) positive prevalence.
+Initialize on 200 trusted real observations. Each recursive round receives
+**400 new observations: 80 fresh real labels and 320 labels sampled from that
+learner's own previous model**. All inputs are newly drawn Gaussian vectors;
+only labels are synthesized. Source masks and the 20% mixture fraction are hidden
+from learners. Later labels are observed but their correctness is unknown.
 
-Round zero trains on 200 trusted real observations. At each round $n=1,\dots,100$,
-receive 400 new independent input vectors: exactly 80 have fresh real labels and
-320 have labels sampled from that learner's previous model. Shuffle origins.
-Thus the expected arrival law is
+The expected arrival law is
 
 $$Q_n=0.2P_\star+0.8P_{\theta_{n-1}}.$$
 
-Counts are fixed, so the full batch is stratified by unobserved origin, rather
-than 400 independent mixture draws. Labels are stochastic Bernoulli samples,
-never argmax labels. Every method generates from its own previous parameters;
-exogenous inputs, assignments, and label uniforms are shared for paired comparisons.
+Each learner generates its own future labels. Shared exogenous inputs, origin
+assignments and uniform label draws support paired comparisons. No historical
+rows enter active learners' training sets. Retain parameters and 256 fixed
+independent unlabeled reference inputs. Use mean supervised loss and fixed ridge
+$10^{-4}$, including the intercept.
 
-Main methods train on exactly $N=200$ of the $B=400$ current arrivals. They retain
-parameters, the trusted initial model, and 256 fixed independent unlabeled reference
-inputs, but no historical training rows. Source masks, mixture fraction, truth,
-and test information are not learner inputs. The fixed ridge is $10^{-4}$ on all
-parameters, including intercept. Losses are normalized by supervised row count.
+- **Method 1:** select at most 200 arrivals satisfying a previous-model KL
+  threshold, then fit without predictive-KL regularization. Strict and capped
+  variants can retain fewer rows or skip updates. Include autonomous random
+  controls matched in counts and skips.
+- **Method 2:** train on exactly 200 uniformly selected arrivals, with a
+  previous-model KL penalty. Constant $\lambda=10$ was independently selected;
+  1 and 30 provide sensitivity. Gradient and larger-budget references are
+  supplementary controls.
 
-## Methods
+Both studies use 100 rounds and 200 test trajectories per condition. Method 1
+uses new validation/test seeds (82025/92025) and reruns Method 2 on its cohort for
+a paired comparison. Method 2's original seeds and results are preserved. Do not
+pair individual trajectories across different seed cohorts.
 
-| Method | Selection and update |
-|---|---|
-| Uniform random | Uniform 200-row subset, converged logistic fit |
-| Frozen-reference KL selection | Fit size-200 candidates and choose low predictive KL to initial model |
-| Previous-reference KL selection | Same search, referencing previous model |
-| Confidence selection | Top 200 by initial classifier probability of each observed label |
-| Constant KL loss | Same random 200 rows, forward predictive KL to previous model |
-| Scheduled KL loss | Same random 200 rows, increasing previous-model KL weight |
-| Gradient control | Same random 200 rows, one constant or decaying gradient step selected on validation |
-| All arrivals | Fit all 400 rows; larger-budget reference |
-| Frozen initial | No updates; preservation reference |
-| Pooled-real oracle | Accumulate all real rows using hidden provenance; privileged reference |
+## Evaluation
 
-The fixed-budget selectors adapt the old KL batch-selection principle:
+Excess CE equals true-to-model conditional KL. Also report reverse KL, TV,
+Hellinger, JS, Brier, class precision/recall, retained count, and separate
+estimation/conditional label variance. Truth and provenance are evaluation-only.
+Clean labeled validation is offline, never an input to per-round updates.
+The pooled-real oracle knows provenance and has larger memory; it is privileged.
 
-$$\min_{S\subseteq\mathcal A_n,\ |S|=N}
-\frac1{|\mathcal R|}\sum_{x\in\mathcal R}
-D_{\mathrm{KL}}\!\left(
-\operatorname{Bern}(p_{\mathrm{ref}}(x))\,\middle\|
-\operatorname{Bern}(p_{\hat\theta(S)}(x))\right).$$
+The 200-row limit is a training-data budget, not equal computation. Subset search
+uses extra fits and scans more candidates. Track skipped updates: a frozen model
+is stable without necessarily learning.
 
-Search one eight-block greedy deletion path from the full batch to exactly 200
-rows, ranking deletions by logistic influence scores. Compare the final exact
-fit against one exact fit on a uniform 200-row candidate, selecting the lower KL.
-This is a heuristic, not a globally optimal solution. This fixed-cardinality
-objective replaces the old maximum-cardinality threshold problem **only here**;
-cap relaxation and fallback are not used, and no threshold guarantee is claimed.
-
-Confidence selection is an adaptation of the latent-space-filtering paper's
-class-confidence principle. It uses raw logistic features and the original model,
-not a diffusion embedding or an externally trained verifier. It may select easy
-or majority examples and discard useful stochastic labels; evaluate that explicitly.
-
-The KL-loss methods minimize
-
-$$\frac1N\sum_{i\in S_n}\ell(\theta;x_i,y_i)
-+\lambda_n\frac1{|\mathcal R|}\sum_{x\in\mathcal R}
-D_{\mathrm{KL}}\!\left(p_{\theta_{n-1}}(\cdot\mid x)\|p_\theta(\cdot\mid x)\right)
-+\frac{10^{-4}}2\|\theta\|^2.$$
-
-Tune constant $\lambda\in\{1,10,30\}$ and scheduled
-$\lambda_n=(1+\lambda_1)(1+(n-1)/20)^{0.6}-1$ with
-$\lambda_1\in\{1,10,30\}$. Gradient step candidates start at 0.1, 0.5, or 1,
-with exponent 0 or 0.6. Use 30 independent validation trajectories per class
-condition and minimum final **sampled clean validation CE**. This requires offline
-clean validation information; no clean label is used to select rows or update
-within a test trajectory. Test seed 72025 is disjoint from validation seed 62025.
-
-## Evaluation and compute
-
-Run 200 independent test trajectories per condition and 100 recursive rounds.
-Use 2,048 held-out inputs per trajectory for expected CE, both KL directions, TV,
-squared Hellinger, JS, Brier, accuracy, positive precision/recall, prevalence,
-and conditional label variance. Truth is evaluation-only. Save source-specific
-retention only after selection. Undefined precision is NaN with finite-run counts.
-
-Estimate prediction variance on 1,024 independent common inputs, with jackknife
-SE; report bias squared and probability MSE as well. Variance reduction alone is
-not evidence of improvement. FID and image generative precision/recall are not
-meaningful in this conditional logistic setting.
-
-Fixed $N$ is a **supervised training-row budget**, not equal wall-clock compute.
-Selection scans all $B$ candidates and performs extra fits. Save fit counts and
-worker times, and label larger-budget and privileged controls explicitly.
-
-## Literature grounding and next studies
-
-- [MAD, ICLR 2024](https://proceedings.iclr.cc/paper_files/paper/2024/hash/ebc042e767de551803ccfcc45e2454f5-Abstract-Conference.html):
-  fresh real plus previous-model synthetic arrivals; quality/diversity diagnostics.
-- [Collapse or Thrive, ICML 2025](https://proceedings.mlr.press/v267/kazdan25a.html):
-  fixed-budget motivation. Their archive subsampling is a **different workflow**
-  from the current-arrival protocol here; add it as a separate memory experiment.
-- [Latent Space Filtering, AAAI 2026](https://ojs.aaai.org/index.php/AAAI/article/view/39067):
-  initial-real reference confidence as an individual-sample scoring comparator.
-- [Token editing, ICML 2025](https://proceedings.mlr.press/v267/zhu25d.html):
-  motivates protecting difficult/rare patterns and deriving method-specific error
-  dynamics. Its editing bound does not transfer to this selection protocol.
-
-Next: declined fresh fractions, archive subsampling with matched memory, training
-budget and runtime sensitivity, and linear known-variance theory separating
-inherited error, selection bias and fitting noise. Preserve this first constant-
-fraction study as the baseline; do not infer asymptotic guarantees from its horizon.
-
-## Reproduction
-
-From the repository root:
+## Commands and code
 
 ```bash
-OPENBLAS_NUM_THREADS=1 python3 -m unittest week2.tests -v
-python3 -m week2.run --resume
-python3 -m week2.run --plot-only
-python3 -m week2.audit
+python3 -m week2.method1.run --resume
+python3 -m week2.method1.run --plot-only
+python3 -m week2.method1.audit
+python3 -m week2.method2.run
+python3 -m week2.method2.run --sweep
+python3 -m unittest week2.tests week2.method1.tests -v
 ```
 
-Four workers produce resumable 25-trajectory shards. Configuration and source
-hashes guard resumption. Use another `--out` directory for changed configurations.
-The training code imports the existing classifier and KL solvers without editing
-them. Raw results include model parameters and selected row indices.
+`method1/` owns the selector, runner, audit, tests and figures. `method2/` owns its
+entry point, protocol and grouped results. `core.py`, `plotting.py`, `kl_sweep.py`
+and `classification/` supply shared simulation, metric, solver and plotting code;
+they are reused instead of copied mathematical implementations. The root `run.py`
+is a compatibility launcher for Method 2 plots. Raw NPZ/JSON and CSV files live
+under their method's `results/`; complete historical runs live under `archive/`.
+
+[Literature-grounded next experiments](NEXT_METHODS.md).
