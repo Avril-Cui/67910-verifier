@@ -1,0 +1,76 @@
+\section{Results}
+\label{sec:results}
+
+
+\begin{table}[t]
+  \caption{Predicted versus measured trajectories. Top: risk relative to the initial
+  fit, $\mathcal R_n/\mathcal R_0$, with theory from \cref{prop:constant} (known
+  covariance, mean only). Bottom: KDE variance ratio, with theory from the population
+  recursion and the measured initial value.}
+  \label{tab:theory}
+  \centering
+  \small
+  \begin{tabular}{llccc}
+    \toprule
+    & & $n=10$ & $n=50$ & $n=100$\\
+    \midrule
+    \multirow{3}{*}{$\lambda=0$}  & theory   & 2.76 & 2.78 & 2.78\\
+                                  & Gaussian & 2.77 & 2.70 & 2.72\\
+                                  & logistic & 2.72 & 2.94 & 3.06\\
+    \midrule
+    \multirow{3}{*}{$\lambda=10$} & theory   & 0.76 & 0.35 & 0.25\\
+                                  & Gaussian & 0.75 & 0.33 & 0.23\\
+                                  & logistic & 0.74 & 0.33 & 0.23\\
+    \midrule
+    \multicolumn{5}{l}{\emph{KDE variance ratio}}\\
+    \multirow{2}{*}{$\lambda=0$}  & theory   & 1.169 & 1.186 & 1.186\\
+                                  & measured & 1.158 & 1.165 & 1.194\\
+    \multirow{2}{*}{$\lambda=30$} & theory   & 1.044 & 1.077 & 1.107\\
+                                  & measured & 1.045 & 1.077 & 1.109\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Protocol.}
+All learners share the same random draws, so comparisons are paired. The anchor
+strength is constant and chosen from $\{1,10,30\}$ by final loss on 30 validation
+trajectories whose seeds are disjoint from the 200 test trajectories. Validation
+selects $\lambda=10$ for logistic regression and the Gaussian and $\lambda=30$ for KDE,
+whose bandwidth is first chosen on fresh-only validation.
+
+\paragraph{Parametric models.}
+KL anchoring reverses the degradation of \cref{sec:setup}: risk falls steadily
+instead of rising (\cref{fig:results}). At generation 100 its KL is
+$0.0038\pm0.0002$ for balanced logistic regression ($0.0038$ with 10\% positives),
+against $0.051$ unregularized and $0.016$ fresh-only, and $0.0122\pm0.0003$ for the
+Gaussian, against $0.145$ and $0.053$. That is 12--13 times lower than unregularized
+fitting and about 4 times lower than fresh-only, although fresh-only receives five
+times more real data each generation: the anchored learner accumulates information
+across generations, which a memoryless learner cannot. Spread recovers too. Label
+variance rises to $0.99$ of the truth, above the fresh-only $0.97$, and the
+covariance trace stays at $1.00$, consistent with a larger effective sample size
+reducing the overconfidence of finite-sample fits.
+
+\paragraph{Agreement with theory.}
+\Cref{prop:constant} assumes a known covariance and a Gaussian mean, yet it predicts
+both experiments to within about 10\% at every checkpoint (\cref{tab:theory}): the
+Gaussian also estimates its covariance, and logistic regression is covered by the
+first-order argument of \cref{sec:method}. This holds for the unregularized plateau
+and for the anchored trajectory. The anchored risk is nearly flat by generation
+100, as its predicted saturation at 872 effective samples implies: constant
+anchoring raises the floor about twelvefold but does not escape scaling collapse.
+
+\paragraph{KDE.}
+Anchoring helps KDE but does not fix it. Its KL at generation 100 is $0.058$, half
+the unregularized $0.119$ but above the fresh-only $0.026$, and still rising. The
+variance shows why. It follows the population recursion
+$v_n=v_\infty-(1-af)^n(v_\infty-v_0)$ to within $0.002$ at every checkpoint, toward
+the same fixed point $v_\infty=1+h^2/(f\sigma_\star^2)\approx1.19$ as the unregularized
+run. Anchoring with $\lambda=30$ lengthens the approach from a half-life of about 3
+generations to about 107, which is why validation at generation 100 prefers a large
+$\lambda$, but it cannot remove the smoothing bias.
+
+Together, the results confirm both sides of \cref{sec:method}. KL anchoring
+suppresses the sampling noise that synthetic data carries across generations, but
+not a bias that the fitting step reintroduces; and with constant strength it
+saturates, which motivates testing the growing schedule of \cref{prop:schedule}.

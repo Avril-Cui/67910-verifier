@@ -1,0 +1,74 @@
+\section{Problem Setup and Baseline}
+\label{sec:setup}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/baseline_fixed_budget.pdf}
+  \caption{Recursive baseline under a fixed budget ($N=200$: 40 fresh real and 160
+  synthetic observations per generation) against the fresh-only reference (200 new
+  real observations per generation). Top: true-to-model KL. Bottom: model variance
+  relative to the truth (label variance, covariance trace, density variance). Means
+  over 200 trajectories, $\pm1$ SE.}
+  \label{fig:baseline}
+\end{figure*}
+
+\paragraph{Generation process.}
+Let $P_\star$ be a fixed target and $\mathcal A$ a fitting procedure. Generation~0 fits
+$N$ real observations, $\widehat P_0=\mathcal A(D_0)$ with $D_0\sim P_\star^{\otimes N}$.
+Each later generation receives $r$ fresh real observations and fills the rest of its
+fixed budget with samples from the previous model,
+\begin{equation}
+  D_n^{\mathrm{real}}\sim P_\star^{\otimes r},\qquad
+  D_n^{\mathrm{syn}}\sim \widehat P_{n-1}^{\otimes(N-r)},
+  \label{eq:generation}
+\end{equation}
+and fits $\widehat P_n=\mathcal A(D_n^{\mathrm{real}}\cup D_n^{\mathrm{syn}})$. Every fit
+uses exactly $N$ observations, and $M_n=N+nr$ real observations have arrived by
+generation $n$. We use $N=200$ and $r=40$, so 80\% of each batch is synthetic.
+
+\paragraph{What the learner knows and retains.}
+The learner sees only the current batch, without provenance labels or the mixture
+ratio, and discards it after fitting; it keeps only the fitted model, which
+generates the next synthetic batch. $P_\star$ and provenance are used only by the
+simulator and the evaluator. In this section $\mathcal A$ is plain maximum
+likelihood, with no filtering or regularization: the \emph{recursive baseline}.
+
+\paragraph{Model families.}
+\emph{Logistic regression:} $X\sim\mathcal N(0,I_5)$ and
+$Y\mid X\sim\mathrm{Bernoulli}(\sigma(1.5X_1+b_\star))$, with $b_\star=0$ (balanced) or
+$b_\star\approx-2.95$ (10\% positives). Synthetic examples pair fresh inputs with labels
+drawn from $\widehat P_{n-1}(\cdot\mid X)$, so recursion acts only on labels; fits use a
+$10^{-4}$ ridge. \emph{Gaussian density:} a five-dimensional $\mathcal
+N(\mu_\star,\Sigma_\star)$, $\mu_\star=(-1,-0.5,0,0.5,1)$, with a rotated covariance of
+eigenvalues $0.5,\dots,2$; mean and full covariance are fit. \emph{KDE:} the bimodal
+target $0.65\,\mathcal N(-2,0.7^2)+0.35\,\mathcal N(2,1)$, with a Gaussian kernel of
+bandwidth $h=0.4$ (chosen on validation data), stored on a 512-bin grid.
+
+\paragraph{Reference and evaluation.}
+The \emph{fresh-only} reference refits on $N$ new real observations every generation,
+without memory, so its risk is $\Rreal(N)$ throughout. It uses five times more real
+data per generation, so it is a benchmark rather than a lower bound. The risk is
+$\mathcal R_n=\E[\KL(P_\star\,\|\,\widehat P_n)]$, the excess log loss over the truth:
+conditional KL averaged over 2{,}048 held-out inputs for logistic regression, closed
+form for the Gaussian, and grid KL for KDE. To track spread we divide the model's
+variance by the true value: label variance $\E_X[\hat p_n(X)(1-\hat p_n(X))]$, covariance
+trace, and density variance. We run 200 trajectories of 100 generations.
+
+\paragraph{Baseline results.}
+The recursive baseline \emph{degrades} (\cref{def:collapse}) in all three families
+(\cref{fig:baseline}). Within about ten generations its KL rises from the initial fit
+to a plateau 3--5 times the fresh-only level. At generation 100 the recursive and
+fresh-only KLs are $0.051$ vs $0.016$ for balanced logistic regression ($0.053$ vs
+$0.019$ with 10\% positives), $0.145$ vs $0.053$ for the Gaussian, and $0.119$ vs
+$0.026$ for KDE. For the parametric models this is an effective sample size of about
+70, well below the initial 200, although 40 real observations arrive every generation.
+
+Spread distorts differently in each family. Logistic models become overconfident:
+label variance falls to about $0.91$ of the truth, below the fresh-only $0.97$,
+consistent with recursion compounding the overconfidence of finite-sample fits.
+Gaussian total variance stays within 2\% of the truth while KL nearly triples, so
+spread alone does not establish fidelity. KDE variance inflates to about $1.18$: each
+refit adds the kernel variance $h^2$, and only the real fraction $f=r/N$ resets it,
+giving a stationary ratio $1+h^2/(f\sigma_\star^2)\approx1.19$ for target variance
+$\sigma_\star^2\approx4.31$. Fresh data thus keep the error bounded but do not prevent
+degradation.
