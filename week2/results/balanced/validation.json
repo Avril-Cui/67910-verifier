@@ -1,0 +1,169 @@
+{
+  "candidates": [
+    {
+      "candidate": "constant_kl_1",
+      "clean_validation_ce": 0.5528667023631813,
+      "elapsed_seconds": 1.9987180000171065,
+      "family": "constant_kl",
+      "rule": {
+        "exponent": 0.0,
+        "initial": 1.0
+      },
+      "se": 0.003690339524337161
+    },
+    {
+      "candidate": "constant_kl_10",
+      "clean_validation_ce": 0.5329368436504553,
+      "elapsed_seconds": 1.882730667013675,
+      "family": "constant_kl",
+      "rule": {
+        "exponent": 0.0,
+        "initial": 10.0
+      },
+      "se": 0.0023858667290474573
+    },
+    {
+      "candidate": "constant_kl_30",
+      "clean_validation_ce": 0.5332103337208853,
+      "elapsed_seconds": 1.7882639581803232,
+      "family": "constant_kl",
+      "rule": {
+        "exponent": 0.0,
+        "initial": 30.0
+      },
+      "se": 0.002617101275907904
+    },
+    {
+      "candidate": "gradient_0.1_0",
+      "clean_validation_ce": 0.5368280686444252,
+      "elapsed_seconds": 0.698076416971162,
+      "family": "scheduled_gradient",
+      "rule": {
+        "exponent": 0.0,
+        "initial": 0.1
+      },
+      "se": 0.003113285579736007
+    },
+    {
+      "candidate": "gradient_0.1_0.6",
+      "clean_validation_ce": 0.5391742012844093,
+      "elapsed_seconds": 0.7170698340050876,
+      "family": "scheduled_gradient",
+      "rule": {
+        "exponent": 0.6,
+        "initial": 0.1
+      },
+      "se": 0.0033003164756892187
+    },
+    {
+      "candidate": "gradient_0.5_0",
+      "clean_validation_ce": 0.5332940170630686,
+      "elapsed_seconds": 0.6226291249040514,
+      "family": "scheduled_gradient",
+      "rule": {
+        "exponent": 0.0,
+        "initial": 0.5
+      },
+      "se": 0.002557986027601965
+    },
+    {
+      "candidate": "gradient_0.5_0.6",
+      "clean_validation_ce": 0.5332292507540408,
+      "elapsed_seconds": 0.6182450840715319,
+      "family": "scheduled_gradient",
+      "rule": {
+        "exponent": 0.6,
+        "initial": 0.5
+      },
+      "se": 0.002784472211585225
+    },
+    {
+      "candidate": "gradient_1_0",
+      "clean_validation_ce": 0.5360298454056607,
+      "elapsed_seconds": 0.7073980418499559,
+      "family": "scheduled_gradient",
+      "rule": {
+        "exponent": 0.0,
+        "initial": 1.0
+      },
+      "se": 0.00237249922533212
+    },
+    {
+      "candidate": "gradient_1_0.6",
+      "clean_validation_ce": 0.532731664948548,
+      "elapsed_seconds": 0.7044479160103947,
+      "family": "scheduled_gradient",
+      "rule": {
+        "exponent": 0.6,
+        "initial": 1.0
+      },
+      "se": 0.002565734088120978
+    },
+    {
+      "candidate": "scheduled_kl_1",
+      "clean_validation_ce": 0.5375925827625504,
+      "elapsed_seconds": 1.9275944998953491,
+      "family": "scheduled_kl",
+      "rule": {
+        "exponent": 0.6,
+        "initial": 1.0
+      },
+      "se": 0.0024343375703380875
+    },
+    {
+      "candidate": "scheduled_kl_10",
+      "clean_validation_ce": 0.5321305369693075,
+      "elapsed_seconds": 1.8030610410496593,
+      "family": "scheduled_kl",
+      "rule": {
+        "exponent": 0.6,
+        "initial": 10.0
+      },
+      "se": 0.002510266625171126
+    },
+    {
+      "candidate": "scheduled_kl_30",
+      "clean_validation_ce": 0.5358392570839364,
+      "elapsed_seconds": 1.7533279999624938,
+      "family": "scheduled_kl",
+      "rule": {
+        "exponent": 0.6,
+        "initial": 30.0
+      },
+      "se": 0.002871472863321325
+    }
+  ],
+  "selected": {
+    "constant_kl": {
+      "exponent": 0.0,
+      "initial": 10.0
+    },
+    "scheduled_gradient": {
+      "exponent": 0.6,
+      "initial": 1.0
+    },
+    "scheduled_kl": {
+      "exponent": 0.6,
+      "initial": 10.0
+    }
+  },
+  "selection": "Minimum final clean sampled CE on independent validation trajectories; no test tuning.",
+  "signature": {
+    "code_hash": "4d49beaba5d8b204a6b0d2b428e2c20c89cea7fe9057ffd7f4bfac4de5d22090",
+    "config": {
+      "arrivals": 400,
+      "budget": 200,
+      "d": 5,
+      "fresh_count": 80,
+      "initial_size": 200,
+      "prevalence": 0.5,
+      "reference_size": 256,
+      "ridge": 0.0001,
+      "rounds": 100,
+      "search_steps": 8,
+      "test_size": 2048
+    },
+    "seed": 62025,
+    "trajectories": 30
+  }
+}

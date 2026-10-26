@@ -1,0 +1,19 @@
+{
+  "python": "3.11.2",
+  "numpy": "1.26.4",
+  "cases": {
+    "balanced": {
+      "saved_updates_checked": 180000,
+      "maximum_original_objective_gradient": 9.999639154906204e-09,
+      "maximum_reconstructed_metric_error": 0.0,
+      "source_hash": "4d49beaba5d8b204a6b0d2b428e2c20c89cea7fe9057ffd7f4bfac4de5d22090"
+    },
+    "minority": {
+      "saved_updates_checked": 180000,
+      "maximum_original_objective_gradient": 9.999959803145067e-09,
+      "maximum_reconstructed_metric_error": 0.0,
+      "source_hash": "4d49beaba5d8b204a6b0d2b428e2c20c89cea7fe9057ffd7f4bfac4de5d22090"
+    }
+  },
+  "scope": "Reconstruct every saved trajectory, own-generator label, selected row and update; no refitting."
+}

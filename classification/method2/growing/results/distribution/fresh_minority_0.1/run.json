@@ -1,0 +1,19 @@
+{
+  "source": "/Users/xiaokeai/Desktop/Class Work/6.7910/Final Project/67910-verifier/classification/method2/growing/results/fresh_minority_0.1/trajectories.npz",
+  "config": {
+    "d": 5,
+    "initial_size": 200,
+    "rounds": 200,
+    "trajectories": 200,
+    "prevalence": 0.1,
+    "ridge": 0.0001,
+    "reference_size": 256,
+    "test_size": 4096
+  },
+  "test_seed": 0,
+  "test_inputs": "exact original per-trajectory held-out inputs",
+  "maximum_absolute_KL_vs_saved_excess_CE_error": 1.2836953722228372e-16,
+  "maximum_absolute_probability_MSE_vs_excess_Brier_error": 3.469446951953614e-17,
+  "training": "none: saved parameters only",
+  "diagnostic_code_hash": "f630ec542eadf190fe182d6cd7e3319bcfadeaa5395f221a6b3f564c1736ed8d"
+}

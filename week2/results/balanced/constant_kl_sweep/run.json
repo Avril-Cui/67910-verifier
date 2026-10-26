@@ -1,0 +1,41 @@
+{
+  "signature": {
+    "config": {
+      "arrivals": 400,
+      "budget": 200,
+      "d": 5,
+      "fresh_count": 80,
+      "initial_size": 200,
+      "prevalence": 0.5,
+      "reference_size": 256,
+      "ridge": 0.0001,
+      "rounds": 100,
+      "search_steps": 8,
+      "test_size": 2048
+    },
+    "trajectories": 200,
+    "seed": 72025,
+    "lambdas": [
+      1.0,
+      10.0,
+      30.0
+    ],
+    "source_hash": "4d49beaba5d8b204a6b0d2b428e2c20c89cea7fe9057ffd7f4bfac4de5d22090",
+    "sweep_hash": "c6e2bb1209dd4257f1dcc306d8d5e814047821bd852dc0d5c23b9e46c9cefebc"
+  },
+  "audits": {
+    "kl_1": {
+      "saved_updates_checked": 20000,
+      "maximum_objective_gradient": 9.997009119827593e-09
+    },
+    "kl_10": {
+      "saved_updates_checked": 20000,
+      "maximum_objective_gradient": 9.997810696948245e-09
+    },
+    "kl_30": {
+      "saved_updates_checked": 20000,
+      "maximum_objective_gradient": 9.998758852131084e-09
+    }
+  },
+  "interpretation": "All three predeclared lambdas shown; no test-based selection. Original validation-selected lambda remains 10. Each lambda uses its own generator."
+}

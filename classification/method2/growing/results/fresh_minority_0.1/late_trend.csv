@@ -1,0 +1,6 @@
+case,method,difference,paired_se
+fresh_minority_0.1,constant_kl,-0.0005726103497944615,5.129981134161647e-05
+fresh_minority_0.1,frozen_initial,0.0,0.0
+fresh_minority_0.1,oracle_real,-0.00016139195476024,1.397940618415396e-05
+fresh_minority_0.1,scheduled_kl,-0.0003563666079016928,3.1544299098969375e-05
+fresh_minority_0.1,unfiltered_arrivals,0.002354726256559176,0.0010476913106040769

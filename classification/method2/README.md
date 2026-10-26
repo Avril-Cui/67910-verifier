@@ -148,6 +148,11 @@ each trajectory before computing paired SEs across independent trajectories.
 
 ## Interpretation and literature
 
+The [fixed-fresh growing-arrival study](growing/README.md) transfers the best
+scheduled KL without averaging to 40 real arrivals per round and an increasing
+synthetic count. It plots test risk, prediction variance, and conditional label
+variance, with the earlier fixed-ratio environment shown separately.
+
 The separate [scheduled-update and averaging study](annealing/README.md)
 implements the [literature-grounded follow-up plan](LITERATURE_PLAN.md):
 constant/scheduled previous-model KL and plain-gradient updates, each with an
