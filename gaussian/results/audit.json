@@ -1,0 +1,8 @@
+{
+  "gaussian": {
+    "fits_checked": 60600,
+    "maximum_stationarity_or_moment_error": 4.440892098500626e-15,
+    "maximum_final_metric_error": 0.0,
+    "source_hash": "09fef01852ceae0ce9b7ecfb2362cdab2d9cfa2062e574f6d5eaf293f88c00dd"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "independent_saved_density_checks": 2424,
+  "audited_trajectory_ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "maximum_mass_error": 9.313191988435943e-10,
+  "method": "Independent dense Gaussian kernels and coefficient normalization; no FFT fitting or regularize calls.",
+  "fine_grid_sensitivity": {
+    "fresh_only": {
+      "base_final_kl": 0.028478553180065917,
+      "fine_final_kl": 0.028238396394813556,
+      "base_variance_ratio": 1.0046570538398176,
+      "fine_variance_ratio": 1.0046603276205455
+    },
+    "mixed_unregularized": {
+      "base_final_kl": 0.10118674971482991,
+      "fine_final_kl": 0.10108938970182559,
+      "base_variance_ratio": 1.09976417658127,
+      "fine_variance_ratio": 1.098892343358885
+    },
+    "method2": {
+      "base_final_kl": 0.05961601171165931,
+      "fine_final_kl": 0.059716012592692345,
+      "base_variance_ratio": 1.1105425524764452,
+      "fine_variance_ratio": 1.1104732704793492
+    }
+  },
+  "all_training_count_entries_verified": true,
+  "maximum_saved_boundary_mass": {
+    "fresh_only": 9.842522847094967e-18,
+    "mixed_unregularized": 7.992602890291578e-18,
+    "method2": 4.353749348887104e-18
+  }
+}

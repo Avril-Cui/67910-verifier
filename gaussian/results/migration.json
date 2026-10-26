@@ -1,0 +1,48 @@
+{
+  "original_training_code_hashes": [
+    "09fef01852ceae0ce9b7ecfb2362cdab2d9cfa2062e574f6d5eaf293f88c00dd"
+  ],
+  "current_layout_code_hash": "15dd14823bdc18758524daf8d47cc2076868e0cc0c8541e19c4c8d0688d10167",
+  "replay_verified": true,
+  "replay_description": "All fields and all 101 generations of trajectory IDs 0 and 1 match saved numerical arrays exactly.",
+  "replay_arrays_checked": 48,
+  "raw_arrays": {
+    "trajectories.npz": {
+      "sha256": "fb8ec9a88d218164474b0a75d9512c7cdc70084c8ce8b060ee9699b79d7c45c6",
+      "original_path": "week2/method2/fixed_budget/results/gaussian/trajectories.npz"
+    },
+    "shards/0175_0200/trajectories.npz": {
+      "sha256": "1fcc1df6aeac7e684f814a06b8d22526a29494b28be09af466eb97f065921fb8",
+      "original_path": "week2/method2/fixed_budget/results/gaussian/shards/0175_0200/trajectories.npz"
+    },
+    "shards/0150_0175/trajectories.npz": {
+      "sha256": "984695785a72da30b3c0f1a055ca5af24dbda1fe4f512774263e9823c1f7f0c3",
+      "original_path": "week2/method2/fixed_budget/results/gaussian/shards/0150_0175/trajectories.npz"
+    },
+    "shards/0050_0075/trajectories.npz": {
+      "sha256": "d2d5ccdd238318b777fb4bac886c0d32b974f530e346911c56cc80976895869e",
+      "original_path": "week2/method2/fixed_budget/results/gaussian/shards/0050_0075/trajectories.npz"
+    },
+    "shards/0000_0025/trajectories.npz": {
+      "sha256": "72c25e0c0d75b53455801e43634938e750b15b080f2d48355b79588292fc48d0",
+      "original_path": "week2/method2/fixed_budget/results/gaussian/shards/0000_0025/trajectories.npz"
+    },
+    "shards/0125_0150/trajectories.npz": {
+      "sha256": "dad36a7ffd5ed39c075c7eef33b64f692350599a73c5fcc07a988df0a7c4ea55",
+      "original_path": "week2/method2/fixed_budget/results/gaussian/shards/0125_0150/trajectories.npz"
+    },
+    "shards/0025_0050/trajectories.npz": {
+      "sha256": "94c66218009c96064e13a937df4d877c01538cdc115ea23b46b5b6e7916d7073",
+      "original_path": "week2/method2/fixed_budget/results/gaussian/shards/0025_0050/trajectories.npz"
+    },
+    "shards/0100_0125/trajectories.npz": {
+      "sha256": "17db12dacfd5b0b97de6697092f0fd8d01a490adf392bf8bf5723d3bc95de5fe",
+      "original_path": "week2/method2/fixed_budget/results/gaussian/shards/0100_0125/trajectories.npz"
+    },
+    "shards/0075_0100/trajectories.npz": {
+      "sha256": "c3602b57ad5594480422e6ecf7d2c4ee2da6d6dc817dee91bac96e68aee6577c",
+      "original_path": "week2/method2/fixed_budget/results/gaussian/shards/0075_0100/trajectories.npz"
+    }
+  },
+  "note": "Training code hashes and saved metadata were not rewritten; this separate record documents a compatible layout migration."
+}

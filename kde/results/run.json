@@ -1,0 +1,53 @@
+{
+  "config": {
+    "batch": 200,
+    "fresh": 40,
+    "rounds": 100,
+    "cells": 512,
+    "half_width": 16.0,
+    "bandwidth": 0.4,
+    "test_size": 2048
+  },
+  "strength": 30.0,
+  "trajectories": 200,
+  "validation_trajectories": 30,
+  "validation_seed": 122025,
+  "test_seed": 132025,
+  "code_hash": "e386dac6925b6e33aebea2820486b53876ba66b3b0a441f5ad9b8338288ea77a",
+  "bandwidth_validation": [
+    {
+      "bandwidth": 0.15,
+      "validation_nll": 1.9569651439280145,
+      "se": 0.03329255617860143
+    },
+    {
+      "bandwidth": 0.25,
+      "validation_nll": 1.8629762809481334,
+      "se": 0.022460896139672733
+    },
+    {
+      "bandwidth": 0.4,
+      "validation_nll": 1.834676816844892,
+      "se": 0.0033848553676836942
+    }
+  ],
+  "strength_validation": [
+    {
+      "strength": 1.0,
+      "validation_nll": 1.9176916027033417,
+      "se": 0.003384787984712445
+    },
+    {
+      "strength": 10.0,
+      "validation_nll": 1.8983648406504683,
+      "se": 0.0018910623399619457
+    },
+    {
+      "strength": 30.0,
+      "validation_nll": 1.8698778067300712,
+      "se": 0.002194266281527098
+    }
+  ],
+  "objective": "Kernel-smoothed cross entropy + lambda KL(previous||new).",
+  "representation": "Piecewise-uniform Gaussian KDE approximation on a fixed grid; float32 saved masses."
+}

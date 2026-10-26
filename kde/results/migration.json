@@ -1,0 +1,16 @@
+{
+  "original_training_code_hashes": [
+    "e386dac6925b6e33aebea2820486b53876ba66b3b0a441f5ad9b8338288ea77a"
+  ],
+  "current_layout_code_hash": "b8ab7f88748161107c1a7e5521c991b80cb5ff466fb0189827fe3d4a2586f620",
+  "replay_verified": true,
+  "replay_description": "All fields and all 101 generations of trajectory IDs 0 and 1 match saved numerical arrays exactly.",
+  "replay_arrays_checked": 36,
+  "raw_arrays": {
+    "trajectories.npz": {
+      "sha256": "9c54206bcbcd5592bfd85beed0ab8aff4283b40fb93a37b95a433a589f879b4e",
+      "original_path": "week2/method2/fixed_budget/kde/results/trajectories.npz"
+    }
+  },
+  "note": "Training code hashes and saved metadata were not rewritten; this separate record documents a compatible layout migration."
+}

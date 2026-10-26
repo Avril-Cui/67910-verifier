@@ -1,0 +1,2 @@
+"""Saved scalar names retained for compatibility with original numerical artifacts."""
+SCALARS = ('excess_ce', 'cross_entropy', 'sampled_ce', 'reverse_kl', 'tv', 'hellinger_squared', 'js', 'excess_brier', 'brier', 'accuracy', 'positive_precision', 'minority_recall', 'predicted_prevalence', 'conditional_variance', 'step_kl', 'anchor_kl', 'selected_real_share', 'retained_real_fraction', 'selected_count', 'fit_count', 'gradient_norm', 'selection_kl', 'random_candidate_kl', 'update_value')

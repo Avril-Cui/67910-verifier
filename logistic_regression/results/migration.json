@@ -1,0 +1,84 @@
+{
+  "original_training_code_hashes": [
+    "09fef01852ceae0ce9b7ecfb2362cdab2d9cfa2062e574f6d5eaf293f88c00dd"
+  ],
+  "current_layout_code_hash": "8ec421b6b5c8503184f9ef530729c20bde1c31aa5cb8832906ffed1b5e9c2401",
+  "replay_verified": true,
+  "replay_description": "All fields and all 101 generations of trajectory IDs 0 and 1 match saved numerical arrays exactly.",
+  "replay_arrays_checked": 150,
+  "raw_arrays": {
+    "balanced/trajectories.npz": {
+      "sha256": "790ef8a31f5857888bef93ed6ffb3236dd18ba8007b79003d19794f229f42e94",
+      "original_path": "week2/method2/fixed_budget/results/logistic_balanced/trajectories.npz"
+    },
+    "balanced/shards/0175_0200/trajectories.npz": {
+      "sha256": "547f8ce58ec1b89aa030240d72341df00ea62ed8a3999dc08fffc25c904b8be2",
+      "original_path": "week2/method2/fixed_budget/results/logistic_balanced/shards/0175_0200/trajectories.npz"
+    },
+    "balanced/shards/0150_0175/trajectories.npz": {
+      "sha256": "f7f25ae94f640e6d780f37ed7a14e654172a6d76000055560b5df13947f4df1f",
+      "original_path": "week2/method2/fixed_budget/results/logistic_balanced/shards/0150_0175/trajectories.npz"
+    },
+    "balanced/shards/0050_0075/trajectories.npz": {
+      "sha256": "edd98fa7e9af803cff62b5b8312ab8f3a03727a8246b5b0e86d9e9d83eb2e279",
+      "original_path": "week2/method2/fixed_budget/results/logistic_balanced/shards/0050_0075/trajectories.npz"
+    },
+    "balanced/shards/0000_0025/trajectories.npz": {
+      "sha256": "1a5fce91a185330074ce3fd7576c4c9da4fda8d74dda3cd6134120076de0cf97",
+      "original_path": "week2/method2/fixed_budget/results/logistic_balanced/shards/0000_0025/trajectories.npz"
+    },
+    "balanced/shards/0125_0150/trajectories.npz": {
+      "sha256": "d9ac81f1b1389d34f888d54cff557b41ff9755dc20445cee320e2c4d1dce42f7",
+      "original_path": "week2/method2/fixed_budget/results/logistic_balanced/shards/0125_0150/trajectories.npz"
+    },
+    "balanced/shards/0025_0050/trajectories.npz": {
+      "sha256": "a3f12fc6e61f071f698583e1db4d2a00a70b3fc94307dc2667398cd2d68a1068",
+      "original_path": "week2/method2/fixed_budget/results/logistic_balanced/shards/0025_0050/trajectories.npz"
+    },
+    "balanced/shards/0100_0125/trajectories.npz": {
+      "sha256": "d08ac15e84b3de609fa0a1ebfd5bc64d8b5f404d9539a8f5bc0a70930bdb6faa",
+      "original_path": "week2/method2/fixed_budget/results/logistic_balanced/shards/0100_0125/trajectories.npz"
+    },
+    "balanced/shards/0075_0100/trajectories.npz": {
+      "sha256": "1696b90feaf1ea6d78a51315b31385d32887b5e05a978ede8a436a11508b06e6",
+      "original_path": "week2/method2/fixed_budget/results/logistic_balanced/shards/0075_0100/trajectories.npz"
+    },
+    "minority/trajectories.npz": {
+      "sha256": "484090c25b7712449008bb106af63a96b7c0c7507fcbbd5fffa1e329ad541e37",
+      "original_path": "week2/method2/fixed_budget/results/logistic_minority/trajectories.npz"
+    },
+    "minority/shards/0175_0200/trajectories.npz": {
+      "sha256": "bff7beb743d0fb8b997d9e239145d09a19120845443867dd11c61a84f973aea8",
+      "original_path": "week2/method2/fixed_budget/results/logistic_minority/shards/0175_0200/trajectories.npz"
+    },
+    "minority/shards/0150_0175/trajectories.npz": {
+      "sha256": "f04c02e6b1c4c7359a0e2d15638fa7352d0b41329eb3b01e0e612d1bd025d51c",
+      "original_path": "week2/method2/fixed_budget/results/logistic_minority/shards/0150_0175/trajectories.npz"
+    },
+    "minority/shards/0050_0075/trajectories.npz": {
+      "sha256": "9b9abfa50b6b4df02d80a183b252f4d9359c07d430ec2b91aa014d48c441d6df",
+      "original_path": "week2/method2/fixed_budget/results/logistic_minority/shards/0050_0075/trajectories.npz"
+    },
+    "minority/shards/0000_0025/trajectories.npz": {
+      "sha256": "48d6a26cb1bac14ec23563d1e410cffbf154b51a53313fc894ea67dd8a6216ee",
+      "original_path": "week2/method2/fixed_budget/results/logistic_minority/shards/0000_0025/trajectories.npz"
+    },
+    "minority/shards/0125_0150/trajectories.npz": {
+      "sha256": "8e4c6f4b4a5bd66c3c6d584289d8a38860689700cbcfa6a6c988bc006640d9b3",
+      "original_path": "week2/method2/fixed_budget/results/logistic_minority/shards/0125_0150/trajectories.npz"
+    },
+    "minority/shards/0025_0050/trajectories.npz": {
+      "sha256": "d20153794fe72104c737d920ecb47b0b4332bf6e742b3c9972c5f87603349a04",
+      "original_path": "week2/method2/fixed_budget/results/logistic_minority/shards/0025_0050/trajectories.npz"
+    },
+    "minority/shards/0100_0125/trajectories.npz": {
+      "sha256": "635e6d706c18266e5f69d0b01fe42904f2451e525df6538147cc8587702a0303",
+      "original_path": "week2/method2/fixed_budget/results/logistic_minority/shards/0100_0125/trajectories.npz"
+    },
+    "minority/shards/0075_0100/trajectories.npz": {
+      "sha256": "07dd223907cce28bc23c15d7bd57310b38d9bc378e6d9e9d70fb9d6e92c2b88b",
+      "original_path": "week2/method2/fixed_budget/results/logistic_minority/shards/0075_0100/trajectories.npz"
+    }
+  },
+  "note": "Training code hashes and saved metadata were not rewritten; this separate record documents a compatible layout migration."
+}
