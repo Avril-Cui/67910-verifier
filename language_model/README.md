@@ -4,6 +4,36 @@ This experiment tests fixed anchoring over **8 recursive updates after generatio
 It does not test growing anchoring or claim asymptotic scaling guarantees.
 Nothing downloads or trains until you run the commands below.
 
+## Resume here: the pilot jobs failed because prepared data were missing
+
+Your pilot array `27050539` failed before training because
+`$LM_DATA/manifest.json` did not exist. Do **not** submit the full `0-29` array yet.
+The code and Python environment are already installed; you do not need to
+reinstall PyTorch or recreate the CV task list.
+
+In your existing **Engaging terminal**, run:
+
+```bash
+cd ~/67910-verifier
+module load miniforge
+source activate recursive-lm
+export LM_DATA="$HOME/orcd/pool/recursive-lm/data"
+export LM_OUT="$HOME/orcd/pool/recursive-lm/fixed-kl-8gen"
+export HF_HOME="$HOME/orcd/scratch/huggingface"
+export TOKENIZERS_PARALLELISM=false
+export LM_TASKS="$LM_OUT/cv_tasks.json"
+mkdir -p "$LM_DATA" "$LM_OUT" "$HF_HOME" logs
+ls -l "$LM_DATA/manifest.json"
+```
+
+If the manifest is missing, follow **Step 3** to prepare the data and inspect the
+preparation log. If it exists, perform the validation at the end of Step 3.
+Then follow **Step 4A** to retry the two pilots. Only after both pilots finish
+successfully should you continue to **Step 4B** for the other 28 CV tasks.
+
+All submission examples below use your verified Slurm account `mit_general`.
+`sbatch` accepting a job means it was submitted, not that it completed successfully.
+
 ## Protocol
 
 - Model: pretrained `facebook/opt-125m`, full-parameter continued training.
@@ -71,7 +101,7 @@ settings requires a new run directory and task list. Do not retune on test resul
 Activate your account at https://orcd-ood.mit.edu using MIT Kerberos/Duo, then:
 
 ```bash
-ssh YOUR_KERBEROS@orcd-login.mit.edu
+ssh avrilcui@orcd-login.mit.edu
 mkdir -p ~/67910-verifier/language_model
 exit
 ```
@@ -80,22 +110,31 @@ On your Mac, open a terminal and run:
 
 ```bash
 cd "/Users/xiaokeai/Desktop/Class Work/6.7910/Final Project/67910-verifier"
-rsync -av language_model/ YOUR_KERBEROS@orcd-login.mit.edu:~/67910-verifier/language_model/
-ssh YOUR_KERBEROS@orcd-login.mit.edu
+rsync -av language_model/ avrilcui@orcd-login.mit.edu:~/67910-verifier/language_model/
+```
+
+Wait for the upload to finish successfully. Then connect:
+
+```bash
+ssh avrilcui@orcd-login.mit.edu
 cd ~/67910-verifier
+ls language_model/requirements.txt
 ```
 
 The quoted `/Users/xiaokeai/.../67910-verifier` path is your local project on your
 Mac. `~/67910-verifier` is the separate copy on Engaging. After `ssh`, the `cd`
 command and all setup and job-submission commands below run on Engaging, until
-the final download step. Replace `YOUR_KERBEROS` with your MIT username.
+the final download step. These instructions use your MIT username `avrilcui`.
+If the upload fails or the requirements file is missing, fix the upload before
+installing dependencies. A command run from the cluster home directory `~` will
+not find the project: first run `cd ~/67910-verifier`.
 
 No passwords or tokens belong in the code. Standard MIT-wide partitions are used;
 access to a research group's private partition is not assumed.
 
 ## 2. Create the environment
 
-Run on the Engaging login node:
+First-time installation only, on the Engaging login node from `~/67910-verifier`:
 
 ```bash
 module load miniforge
@@ -112,14 +151,19 @@ selection. They do not train a model or download data. Do not run `conda init`.
 The CUDA wheel is for Engaging Linux GPU nodes, not your Mac. `torch.cuda.is_available()`
 may be false on a login node; check it inside a GPU allocation.
 
-Set these paths in each shell from which you submit jobs:
+On later logins, skip environment creation and package installation. Run
+`cd ~/67910-verifier`, `module load miniforge`, and
+`source activate recursive-lm` instead.
+
+Set these paths in **each Engaging shell** from which you submit jobs. You can
+paste this block unchanged; `$HOME` refers to your cluster home, not your Mac:
 
 ```bash
 export LM_DATA="$HOME/orcd/pool/recursive-lm/data"
 export LM_OUT="$HOME/orcd/pool/recursive-lm/fixed-kl-8gen"
 export HF_HOME="$HOME/orcd/scratch/huggingface"
 export TOKENIZERS_PARALLELISM=false
-mkdir -p "$LM_OUT" "$HF_HOME" logs
+mkdir -p "$LM_DATA" "$LM_OUT" "$HF_HOME" logs
 ```
 
 Use pool storage for datasets/results and scratch for disposable downloads.
@@ -129,13 +173,29 @@ Actual usage depends on how many completed trajectories you retain.
 
 ## 3. Prepare the dataset and pretrained checkpoint
 
+This step must finish successfully **before any GPU training jobs are submitted**.
+If a preparation job is already pending or running, monitor it rather than
+submitting another preparation to the same directory.
+
 ```bash
-sbatch language_model/engaging/prepare.sbatch
+sbatch --account=mit_general language_model/engaging/prepare.sbatch
 squeue -u "$USER"
 ```
 
-Wait for `logs/prepare-JOBID.out` to report completion and for
-`$LM_DATA/manifest.json` to exist. This CPU job downloads OPT and WikiText, resolves
+The submission prints a job ID. Replace `PREP_JOB_ID` below with that number:
+
+```bash
+tail -n 60 logs/prepare-PREP_JOB_ID.out
+sacct -j PREP_JOB_ID --format=JobID,State,ExitCode,Elapsed
+```
+
+The log may not exist until the job starts. Check again after it starts. Wait for
+the preparation job to show `COMPLETED` with exit code `0:0` and the log to end
+with `Prepared ... training sequences in ...`. If it shows `FAILED` or a Python
+traceback, resolve that error before moving on. An empty `squeue` does **not**
+mean success: finished and failed jobs both disappear from the queue.
+
+This CPU job downloads OPT and WikiText, resolves
 and records immutable revisions, tokenizes articles and saves the splits. No
 training happens. OPT and WikiText do not require a gated-model approval.
 If compute-node downloads are unavailable, ask ORCD about approved network access;
@@ -144,23 +204,107 @@ do not run full tokenization on the login node.
 A successful preparation is immutable: rerunning preparation on that directory
 refuses to overwrite it. A failed preparation without a manifest can be rerun.
 
+Before continuing, validate the manifest in the exact directory training will use:
+
+```bash
+echo "$LM_DATA"
+python -m json.tool "$LM_DATA/manifest.json" > /dev/null && echo "Prepared-data manifest found and valid"
+ls "$LM_DATA/model/config.json" "$LM_DATA/train.npy" "$LM_DATA/groups.npy" "$LM_DATA/test.npy"
+```
+
+Continue only if the validation prints its success message and `ls` finds all
+four files. A missing manifest means preparation has not completed at this path.
+Do not create a manifest manually or resubmit GPU jobs to fix missing data.
+
 ## 4. Create and submit the CV jobs
+
+### 4A. Run and verify two pilots
+
+If `cv_tasks.json` was already created with the current code/configuration, keep
+it. Otherwise create it once:
 
 ```bash
 python -m language_model.experiment plan --out "$LM_OUT"
-export LM_TASKS="$LM_OUT/cv_tasks.json"
-sbatch --array=0,15%2 language_model/engaging/run.sbatch
 ```
 
-This first allocation runs two calibration trajectories (lambda 0 and lambda 1,
-fold 0). Inspect their logs and GPU memory before submitting the remaining jobs:
+Then submit the pilots. The `test` checks prevent submission if preparation or
+the task list is missing:
 
 ```bash
-sbatch --array=0-29%2 language_model/engaging/run.sbatch
+export LM_TASKS="$LM_OUT/cv_tasks.json"
+test -s "$LM_DATA/manifest.json" && test -s "$LM_TASKS" && sbatch --account=mit_general --array=0,15%2 language_model/engaging/run.sbatch
 ```
 
-Completed tasks are skipped, and unfinished tasks resume. `%2` limits the array
-to two concurrent single-GPU jobs; adjust if your allocation requires a lower limit.
+If nothing is printed, one of those files is missing: return to Step 3 or create
+the task list. If submitted, note the new array job ID. Replace `PILOT_JOB_ID`
+below with that number; do not keep using the old failed array's ID:
+
+```bash
+squeue -u "$USER"
+tail -n 60 logs/lm-PILOT_JOB_ID_0.out
+tail -n 60 logs/lm-PILOT_JOB_ID_15.out
+sacct -j PILOT_JOB_ID --format=JobID,State,ExitCode,Elapsed
+```
+
+`PD` means waiting; `R` means running. The logs may not exist while pending.
+`FAILED` or `NonZeroExitCode` requires reading the log, not submitting more jobs.
+Exit code `75` means the trajectory needs another allocation (see below).
+
+These two pilots are complete eight-update CV trajectories: index 0 is lambda 0,
+fold 0; index 15 is lambda 1, fold 0. They are not short smoke tests.
+Wait for both to finish successfully. Their logs should end with `Complete: ...`,
+and these files must exist:
+
+```bash
+ls "$LM_OUT/cv_f0_l00/done.json" "$LM_OUT/cv_f0_l05/done.json"
+```
+
+### Plot the completed pilots (optional)
+
+This standalone plotter lives under `engaging/`, outside the Python files hashed
+as training inputs. Uploading it does not invalidate the existing task list or
+run signatures. To add it to an existing cluster checkout, run on your **Mac**:
+
+```bash
+cd "/Users/xiaokeai/Desktop/Class Work/6.7910/Final Project/67910-verifier"
+rsync -av language_model/engaging/plot_pilots.py avrilcui@orcd-login.mit.edu:~/67910-verifier/language_model/engaging/
+```
+
+Then run in your activated **Engaging terminal**, from `~/67910-verifier`:
+
+```bash
+python language_model/engaging/plot_pilots.py --out "$LM_OUT"
+```
+
+The default comparison is fold 0, lambda 0 versus lambda 1. It writes
+`$LM_OUT/pilot_fold0_lambda1.png` with validation cross-entropy and perplexity.
+These are single-fold pilot scores, not final test scores, and have no error bars.
+The final selected lambda may differ after the other CV tasks finish.
+
+With the default `LM_OUT`, download the PNG from your **Mac terminal**:
+
+```bash
+cd "/Users/xiaokeai/Desktop/Class Work/6.7910/Final Project/67910-verifier"
+mkdir -p reports
+scp avrilcui@orcd-login.mit.edu:orcd/pool/recursive-lm/fixed-kl-8gen/pilot_fold0_lambda1.png reports/language_model_pilots.png
+```
+
+If you changed `LM_OUT`, use its actual remote path in the `scp` command.
+
+### 4B. Submit the remaining 28 CV trajectories
+
+Only after both pilots have finished and no CV jobs are still running, submit:
+
+```bash
+export LM_TASKS="$LM_OUT/cv_tasks.json"
+test -s "$LM_DATA/manifest.json" && test -s "$LM_OUT/cv_f0_l00/done.json" && test -s "$LM_OUT/cv_f0_l05/done.json" && sbatch --account=mit_general --array=1-14,16-29%2 language_model/engaging/run.sbatch
+```
+
+This excludes the two completed pilots. The earlier `--array=0-29%2` command
+would submit all 30 indices, including the pilots; completed trajectories are
+skipped by the runner, but the remaining-only command makes this stage clearer.
+`%2` limits the array to two concurrent single-GPU jobs; adjust if your allocation
+requires a lower limit. These index ranges assume the default, unchanged config.
 The scripts request one L40S, four CPU cores, 32 GB CPU memory, and six hours.
 A second frozen OPT copy is held on the GPU for KL; only the student has gradients.
 
@@ -177,23 +321,31 @@ and exits with code **75**. This is resumable, not a completed experiment.
 After the previous job has ended, resubmit its array index:
 
 ```bash
-sbatch --array=7 language_model/engaging/run.sbatch
+sbatch --account=mit_general --array=7 language_model/engaging/run.sbatch
 ```
 
-Resubmitting the whole array also works: completed tasks exit immediately.
+Before resubmitting, ensure `LM_TASKS` still points to the correct CV or final
+task list. Index 7 is only an example: use the index that needs resuming.
+Resubmitting the whole array also works after all previous array jobs have ended:
+completed tasks exit immediately.
 Do not edit code/configuration between resumptions. The run signature rejects
 changed inputs. Generation checkpoints are saved before evaluation and marked
 complete only after the held-out score has been written.
 
 ## 5. Select lambda, then run the final comparison
 
-After all 30 CV tasks have finished:
+After all 30 CV trajectories have `done.json` files (a job ending is not enough):
 
 ```bash
 python -m language_model.experiment select --out "$LM_OUT"
 cat "$LM_OUT/selection.json"
 export LM_TASKS="$LM_OUT/test_tasks.json"
-sbatch --array=0-14%2 language_model/engaging/run.sbatch
+```
+
+Continue only if selection succeeds and creates `test_tasks.json`. Then:
+
+```bash
+test -s "$LM_DATA/manifest.json" && test -s "$LM_TASKS" && sbatch --account=mit_general --array=0-14%2 language_model/engaging/run.sbatch
 ```
 
 Selection refuses incomplete folds. It writes the complete CV scores and creates
@@ -218,8 +370,8 @@ in a terminal on your Mac, substitute that path below:
 ```bash
 cd "/Users/xiaokeai/Desktop/Class Work/6.7910/Final Project/67910-verifier"
 mkdir -p reports
-scp YOUR_KERBEROS@orcd-login.mit.edu:/FULL/REMOTE/RESULT/PATH/comparison.png reports/language_model_fixed_kl.png
-scp YOUR_KERBEROS@orcd-login.mit.edu:/FULL/REMOTE/RESULT/PATH/summary.json reports/language_model_fixed_kl.json
+scp avrilcui@orcd-login.mit.edu:/FULL/REMOTE/RESULT/PATH/comparison.png reports/language_model_fixed_kl.png
+scp avrilcui@orcd-login.mit.edu:/FULL/REMOTE/RESULT/PATH/summary.json reports/language_model_fixed_kl.json
 ```
 
 ## Files
