@@ -76,3 +76,10 @@ and different smoothing behavior are documented in [its protocol](kde/README.md)
 Fresh-only is a memoryless finite-batch reference, not a universal lower bound.
 
 [Method 3 status](method3/README.md) · [Archive index](archived/README.md).
+
+## Language-model experiment
+
+[OPT-125M on WikiText-103](language_model/README.md): 8 recursive updates,
+article-level cross-validation of constant KL strength, and resumable Engaging
+job scripts. This experiment is prepared but has not been trained. Its fresh-only
+reference resets to the common pretrained checkpoint each round.
