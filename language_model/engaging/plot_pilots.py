@@ -61,15 +61,21 @@ def main():
             for ax, scores in zip(axes, (nll, np.exp(nll))):
                 ax.plot(generations, scores, label=label, color=color,
                         linewidth=2.2, marker='o', markersize=4)
+        for ax, value in zip(axes, (runs[0][2][0], np.exp(runs[0][2][0]))):
+            ax.axhline(value, color='#7D8793', linestyle=':', linewidth=1.5,
+                       label='Generation 0 (frozen)')
         axes[0].set_ylabel('Validation cross-entropy (nats/token)')
         axes[1].set_ylabel('Validation perplexity')
         for ax in axes:
             ax.set_xlabel('Generation $n$')
             ax.set_xticks(runs[0][1])
             ax.grid(alpha=.18)
-        fig.suptitle(f'OPT-125M on WikiText-103 | CV fold {args.fold}, one paired seed', fontsize=12)
+        c = infos[0]['config']
+        protocol = 'Reset to pretrained' if c.get('student_initialization', 'previous') == 'pretrained' else 'Warm start'
+        fig.suptitle(f'OPT-125M on WikiText-103 | {protocol}\n'
+                     f'CV fold {args.fold}, one paired seed | {c["epochs"]} passes/update', fontsize=11)
         handles, legend_labels = axes[0].get_legend_handles_labels()
-        fig.legend(handles, legend_labels, loc='lower center', ncol=2, frameon=False)
+        fig.legend(handles, legend_labels, loc='lower center', ncol=3, frameon=False, fontsize=10)
         fig.tight_layout(rect=(0, .09, 1, .93))
         output = args.out / f'pilot_fold{args.fold}_lambda{args.strength:g}.png'
         fig.savefig(output, dpi=300, bbox_inches='tight', metadata={

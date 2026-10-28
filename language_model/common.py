@@ -31,7 +31,9 @@ def file_hash(path):
 
 def config(path):
     c = read(path)
+    assert c.get('student_initialization', 'previous') in ('previous', 'pretrained')
     assert c['generations'] >= 1 and c['sequences'] > c['fresh_sequences'] > 0
+    assert 1 <= c.get('cv_generations', c['generations']) <= c['generations']
     assert 0 < c['calibration_fraction'] < 1 and c['folds'] >= 2
     assert len(c['cv_seeds']) == c['folds']
     assert len(set(c['cv_seeds'] + c['test_seeds'])) == len(c['cv_seeds'] + c['test_seeds'])
@@ -41,6 +43,11 @@ def config(path):
                 'eval_batch', 'eval_sequences', 'checkpoint_steps', 'initial_epochs', 'epochs'):
         assert c[key] >= 1
     return c
+
+
+def initial_checkpoint(c, data, previous, method):
+    reset = c.get('student_initialization', 'previous') == 'pretrained'
+    return Path(data) / 'model' if reset or method == 'fresh_only' else Path(previous)
 
 
 def source_hash():
@@ -66,5 +73,37 @@ def real_rows(pool, c, seed, generation, method):
     return arrivals if method == 'fresh_only' else arrivals[:r]
 
 
-def required_rows(c):
-    return c['sequences'] * (c['generations'] + 1)
+def generation_count(c, stage):
+    return c.get('cv_generations', c['generations']) if stage == 'cv' else c['generations']
+
+
+def required_rows(c, stage='test'):
+    return c['sequences'] * (generation_count(c, stage) + 1)
+
+
+def check_data(c, data):
+    data = Path(data)
+    manifest = read(data / 'manifest.json')
+    for key in ('model', 'dataset', 'dataset_config', 'length', 'folds',
+                'calibration_fraction', 'split_seed'):
+        if manifest[key] != c[key]:
+            raise ValueError(f'Prepared data do not match config: {key}')
+    if not (data / 'model/config.json').exists():
+        raise ValueError('Missing prepared model config. Finish dataset preparation first.')
+    training = np.load(data / 'train.npy', mmap_mode='r')
+    groups = np.load(data / 'groups.npy', mmap_mode='r')
+    if training.shape != (len(groups), c['length'] + 1):
+        raise ValueError('Prepared training arrays have incompatible shapes.')
+    for fold in range(c['folds']):
+        available = np.count_nonzero((groups >= 0) & (groups != fold))
+        if available < required_rows(c, 'cv'):
+            raise ValueError(f'CV fold {fold} needs {required_rows(c, "cv")} real rows; found {available}.')
+        if np.count_nonzero(groups == fold) < c['eval_sequences']:
+            raise ValueError(f'Insufficient validation rows in fold {fold}.')
+    if np.count_nonzero(groups == -1) < required_rows(c):
+        raise ValueError('Insufficient reserved real rows for final trajectories.')
+    test = np.load(data / 'test.npy', mmap_mode='r')
+    if test.ndim != 2 or test.shape[1] != c['length'] + 1 or len(test) < c['eval_sequences']:
+        raise ValueError('Insufficient or incompatible prepared test rows.')
+    print(f'Prepared data support {generation_count(c, "cv")} CV updates and '
+          f'{generation_count(c, "test")} final updates.', flush=True)

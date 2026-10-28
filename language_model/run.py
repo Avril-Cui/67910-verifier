@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from .common import config, digest, file_hash, pool_indices, read, real_rows, required_rows, source_hash, write
+from .common import config, digest, file_hash, generation_count, initial_checkpoint, pool_indices, read, real_rows, required_rows, source_hash, write
 from .model import evaluate, fit, load_model, sample
 
 
@@ -51,8 +51,8 @@ def run(c, data, out, task, max_seconds, allow_cpu=False):
 
     training = np.load(data / 'train.npy', mmap_mode='r')
     pool, heldout = pool_indices(data, task['stage'], task.get('fold'))
-    if len(pool) < required_rows(c):
-        raise ValueError(f'Need {required_rows(c)} available real rows; pool has {len(pool)}.')
+    if len(pool) < required_rows(c, task['stage']):
+        raise ValueError(f'Need {required_rows(c, task["stage"])} available real rows; pool has {len(pool)}.')
     if task['stage'] == 'cv':
         order = np.random.default_rng(c['split_seed'] + task['fold']).permutation(heldout)
         evaluation = np.array(training[order[:c['eval_sequences']]])
@@ -63,7 +63,8 @@ def run(c, data, out, task, max_seconds, allow_cpu=False):
     if len(evaluation) < c['eval_sequences']:
         raise ValueError('Insufficient held-out evaluation sequences.')
     history = []
-    for generation in range(c['generations'] + 1):
+    rounds = generation_count(c, task['stage'])
+    for generation in range(rounds + 1):
         folder = out / f'g{generation:02d}'
         folder.mkdir(exist_ok=True)
         metrics_path, model_path = folder / 'metrics.json', folder / 'model'
@@ -72,11 +73,12 @@ def run(c, data, out, task, max_seconds, allow_cpu=False):
                 raise RuntimeError(f'Missing completed checkpoint: {model_path}')
             history.append(read(metrics_path))
             continue
-        print(f'{task["id"]}: generation {generation}/{c["generations"]}', flush=True)
+        print(f'{task["id"]}: generation {generation}/{rounds}', flush=True)
         seed = task['seed'] + 10000 * generation
         torch.manual_seed(seed)
         previous = data / 'model' if generation == 0 else out / f'g{generation - 1:02d}' / 'model'
-        initial = data / 'model' if task['method'] == 'fresh_only' else previous
+        initial = initial_checkpoint(c, data, previous, task['method'])
+        print(f'  initialization: {initial}', flush=True)
         checkpoint = folder / 'training.pt'
         if model_path.exists():
             student = load_model(model_path, device)
@@ -117,6 +119,8 @@ def run(c, data, out, task, max_seconds, allow_cpu=False):
                       else c['fresh_sequences'],
                       evaluation_tokens=len(evaluation) * c['length'])
         write(metrics_path, metric)
+        label = 'validation' if task['stage'] == 'cv' else 'test'
+        print(f'  {label} NLL={nll:.5f}, perplexity={np.exp(nll):.3f}', flush=True)
         history.append(metric)
         if checkpoint.exists():
             checkpoint.unlink()
@@ -124,7 +128,7 @@ def run(c, data, out, task, max_seconds, allow_cpu=False):
         gc.collect()
         if device.type == 'cuda':
             torch.cuda.empty_cache()
-        if should_stop() and generation < c['generations']:
+        if should_stop() and generation < rounds:
             return False
     write(out / 'done.json', dict(signature=signature, task=task, history=history))
     print(f'Complete: {out}', flush=True)

@@ -1,38 +1,37 @@
 # OPT-125M: fixed KL anchoring on WikiText-103
 
-This experiment tests fixed anchoring over **8 recursive updates after generation 0**.
+The current experiment tests fixed anchoring over **10 recursive updates after generation 0**.
 It does not test growing anchoring or claim asymptotic scaling guarantees.
 Nothing downloads or trains until you run the commands below.
 
-## Resume here: the pilot jobs failed because prepared data were missing
+## Current experiment: five-update CV, ten-update final evaluation
 
-Your pilot array `27050539` failed before training because
-`$LM_DATA/manifest.json` did not exist. Do **not** submit the full `0-29` array yet.
-The code and Python environment are already installed; you do not need to
-reinstall PyTorch or recreate the CV task list.
+Follow **[CV5_FINAL10.md](CV5_FINAL10.md)** for the current experiment:
+lambda 0.5, 1, 3, and 5, evaluated over five updates and three folds (12 CV tasks).
+Then use ten updates and five new seeds to compare baseline, selected KL, and fresh-only.
+Each fit resets to the original pretrained OPT weights and uses five passes.
+It reuses prepared data and writes to `reset-pretrained-5epochs-cv5-final10`.
+CV plots show generations 0–5; final plots show generations 0–10.
 
-In your existing **Engaging terminal**, run:
+The longer six-lambda CV plan in **[CV10.md](CV10.md)** has been superseded.
+Cancel its array `27071546` before uploading new code; do not resume that task list.
 
-```bash
-cd ~/67910-verifier
-module load miniforge
-source activate recursive-lm
-export LM_DATA="$HOME/orcd/pool/recursive-lm/data"
-export LM_OUT="$HOME/orcd/pool/recursive-lm/fixed-kl-8gen"
-export HF_HOME="$HOME/orcd/scratch/huggingface"
-export TOKENIZERS_PARALLELISM=false
-export LM_TASKS="$LM_OUT/cv_tasks.json"
-mkdir -p "$LM_DATA" "$LM_OUT" "$HF_HOME" logs
-ls -l "$LM_DATA/manifest.json"
-```
+The earlier two-run, eight-update reset experiment is documented in
+**[RESET_PILOT.md](RESET_PILOT.md)**. Keep those results separately.
 
-If the manifest is missing, follow **Step 3** to prepare the data and inspect the
-preparation log. If it exists, perform the validation at the end of Step 3.
-Then follow **Step 4A** to retry the two pilots. Only after both pilots finish
-successfully should you continue to **Step 4B** for the other 28 CV tasks.
+## Earlier experiment: eight-update warm-start workflow
 
-All submission examples below use your verified Slurm account `mit_general`.
-`sbatch` accepting a job means it was submitted, not that it completed successfully.
+The warm-start pilots completed as array `27051461`. For the new experiment,
+use the CV5_FINAL10 guide above.
+
+The rest of this README documents the original warm-start configuration
+`config.json` and its full CV workflow. Keep its completed outputs as the earlier
+experiment. Code changes invalidate old task-list hashes; do not submit or resume
+the old task list using updated code. The standalone pilot plotter can still read
+and plot those completed outputs.
+
+All submission examples use your verified Slurm account `mit_general`.
+`sbatch` accepting a job means it was submitted, not completed successfully.
 
 ## Protocol
 

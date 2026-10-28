@@ -118,7 +118,7 @@ def sample(model, count, c, seed, bos, folder, device, should_stop):
     model.generation_config.eos_token_id = None
     rule = GenerationConfig(do_sample=True, temperature=1.0, top_k=0, top_p=1.0,
                             max_new_tokens=c['length'],
-                            eos_token_id=None, pad_token_id=bos, bos_token_id=bos,
+                            eos_token_id=None, pad_token_id=model.config.pad_token_id, bos_token_id=bos,
                             use_cache=True)
     while done < count:
         size = min(c['generation_batch'], count - done)
@@ -133,6 +133,8 @@ def sample(model, count, c, seed, bos, folder, device, should_stop):
         data.flush()
         done += size
         write(progress, {'done': done, 'total': count})
+        if done % (20 * c['generation_batch']) == 0 or done == count:
+            print(f'  sampled {done}/{count} sequences', flush=True)
         if should_stop():
             return None
     return np.array(data)
