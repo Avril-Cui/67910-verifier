@@ -3,6 +3,9 @@
 Active experiments compare **fresh-only**, **mixed unregularized**, and
 **Method 2: constant KL regularization to the previous model**.
 
+The [MNIST diffusion experiment](diffusion/README.md) adds an unconditional DDPM
+with a required generation-0 validation gate before recursive training.
+
 Start with $N=200$ trusted real observations and fit generation 0. Each subsequent
 mixed learner generates 160 observations from its own previous model and receives
 40 fresh real observations, fitting exactly 200 rows. Later row origins and the
@@ -36,8 +39,8 @@ on archived modules. [Read the combined results](reports/SUMMARY.md), then the
 
 ## Run
 
-From the repository root, install `requirements.txt` if needed. Redraw saved
-results without retraining:
+From the repository root, install `requirements.txt` for all experiments,
+including MNIST diffusion. Redraw saved results without retraining:
 
 ```bash
 python3 -m logistic_regression.run --plot-only

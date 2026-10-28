@@ -11,3 +11,6 @@ env/
 *.swp
 .DS_Store
 logs/
+.venv-diffusion/
+diffusion/data/
+diffusion/results/
