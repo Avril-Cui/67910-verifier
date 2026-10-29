@@ -1,35 +1,76 @@
 #!/bin/bash
 # Runs on Engaging (called by from_mac.sh through ssh; also usable directly after logging in):
-#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status
+#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status [predict|long]
 set -eo pipefail
 cd ~/67910-verifier
 module load miniforge
 source activate recursive-lm
+case "${2:-predict}" in
+  predict) CONFIG=language_model/tinystory_v2/config.json; RUN=ts2-predict-N10000-f50 ;;
+  long)    CONFIG=language_model/tinystory_v2/config_long.json; RUN=ts2-long-kl5ctx2ep2-g12 ;;
+  *) echo "run must be predict or long" >&2; exit 2 ;;
+esac
 export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
 export SWEEP_OUT="$HOME/orcd/pool/recursive-lm/ts2-sweep"
-export PRED_OUT="$HOME/orcd/pool/recursive-lm/ts2-predict-N10000-f50"
+export OUT="$HOME/orcd/pool/recursive-lm/$RUN"
 export TOKENIZERS_PARALLELISM=false
 mkdir -p logs
 case "${1:-}" in
   launch)
     echo ">>> Unit tests"
     python -m unittest language_model.tinystory_v2.tests
-    echo ">>> Plan"
+    echo ">>> Plan ($CONFIG -> $OUT)"
     python -m language_model.tinystory_v2.experiment plan --stage recursion \
-      --config language_model/tinystory_v2/config.json --data "$TS_DATA" \
-      --sweep "$SWEEP_OUT" --out "$PRED_OUT"
+      --config "$CONFIG" --data "$TS_DATA" --sweep "$SWEEP_OUT" --out "$OUT"
+    if [ "${2:-predict}" = long ]; then
+      echo ">>> Reusing generations 0-4 of kl5ctx2ep2 from the predict run (identical settings)"
+      python - "$HOME/orcd/pool/recursive-lm/ts2-predict-N10000-f50" "$OUT" <<'PY'
+import json, shutil, sys
+from pathlib import Path
+src, out = Path(sys.argv[1]), Path(sys.argv[2])
+a, b = json.loads((src / 'config.json').read_text()), json.loads((out / 'config.json').read_text())
+behaviour = ('lambda', 'anchor_factor', 'epoch_factor', 'fresh', 'ce')
+va = next(v for v in a['variants'] if v['name'] == 'kl5ctx2ep2')
+vb = next(v for v in b['variants'] if v['name'] == 'kl5ctx2ep2')
+ignore = {'generations', 'seeds', 'baselines', 'variants'}
+if {k: v for k, v in a.items() if k not in ignore} != {k: v for k, v in b.items() if k not in ignore} \
+        or {k: va[k] for k in behaviour} != {k: vb[k] for k in behaviour}:
+    sys.exit('Settings differ from the predict run; refusing to reuse its generations.')
+if json.loads((src / 'tasks.json').read_text())['source_hash'] != json.loads((out / 'tasks.json').read_text())['source_hash']:
+    sys.exit('Training code differs from the predict run; refusing to reuse its generations.')
+for seed in b['seeds']:
+    for task, last in ((f'initial_s{seed}', 0), (f'kl5ctx2ep2_s{seed}', 4)):
+        for g in range(0 if last == 0 else 1, last + 1):
+            source, target = src / task / f'g{g:02d}', out / task / f'g{g:02d}'
+            if not (source / 'metrics.json').exists():
+                sys.exit(f'Missing finished generation: {source}')
+            if not target.exists():
+                shutil.copytree(source, target, ignore=shutil.ignore_patterns('training.pt*'))
+                print(f'  copied {task}/g{g:02d}')
+PY
+    fi
     echo ">>> Submit"
-    python -m language_model.tinystory_v2.experiment submit --out "$PRED_OUT" --parallel 4
+    python -m language_model.tinystory_v2.experiment submit --out "$OUT" --parallel 2
     squeue -u "$USER"
     ;;
   status)
     squeue -u "$USER"
-    python -m language_model.tinystory_v2.experiment status --out "$PRED_OUT"
-    python -m language_model.tinystory_v2.experiment plot --out "$PRED_OUT" \
+    python -m language_model.tinystory_v2.experiment status --out "$OUT"
+    python -m language_model.tinystory_v2.experiment plot --out "$OUT" \
       || echo "(plot needs generation 0 to finish first)"
+    echo
+    echo ">>> Test NLL per learner and seed (generation 1 onward; generation 0 is the initial_s* row)"
+    python - "$OUT" <<'PY'
+import glob, json, os, sys
+for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
+    rows = sorted(glob.glob(os.path.join(folder, 'g*', 'metrics.json')))
+    if rows:
+        values = '  '.join(f"{json.load(open(r))['test_nll']:.3f}" for r in rows)
+        print(f'{os.path.basename(folder):24s} {values}')
+PY
     ;;
   *)
-    echo "usage: remote.sh launch|status" >&2
+    echo "usage: remote.sh launch|status [predict|long]" >&2
     exit 2
     ;;
 esac

@@ -1,14 +1,20 @@
 #!/bin/bash
 # Run on your Mac from anywhere:
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch   # sync code, plan + submit the run
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" status   # progress table + redraw figures
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" fetch    # copy figures + summary into reports/
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch [predict|long]  # sync code, plan + submit
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" status [predict|long]  # progress + redraw figures
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" fetch  [predict|long]  # figures + summary -> reports/
+# The second argument picks the run (default: predict).
 # One SSH connection is opened first, so you type your password and approve Duo once;
 # the following rsync/ssh/scp steps reuse it for 15 minutes.
 set -euo pipefail
 ACTION="${1:-}"
+WHICH="${2:-predict}"
 HOST="avrilcui@orcd-login.mit.edu"
-RUN="ts2-predict-N10000-f50"
+case "$WHICH" in
+  predict) RUN="ts2-predict-N10000-f50" ;;
+  long)    RUN="ts2-long-kl5ctx2ep2-g12" ;;
+  *) echo "run must be predict or long" >&2; exit 2 ;;
+esac
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 mkdir -p "$HOME/.ssh"
 OPTS=(-o ControlMaster=auto -o "ControlPath=$HOME/.ssh/cm-%r@%h:%p" -o ControlPersist=15m)
@@ -25,22 +31,22 @@ case "$ACTION" in
     rsync -a --exclude='__pycache__/' --exclude='data/' --exclude='results/' \
       -e "ssh ${OPTS[*]}" "$REPO/language_model/" "$HOST:~/67910-verifier/language_model/"
     echo ">>> Planning and submitting on Engaging"
-    ssh "${OPTS[@]}" -t "$HOST" "bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch"
+    ssh "${OPTS[@]}" -t "$HOST" "bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch $WHICH"
     ;;
   status)
     connect
-    ssh "${OPTS[@]}" -t "$HOST" "bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh status"
+    ssh "${OPTS[@]}" -t "$HOST" "bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh status $WHICH"
     ;;
   fetch)
     connect
     mkdir -p "$REPO/reports"
     for file in comparison.png training_curves.png summary.json; do
-      scp "${OPTS[@]}" "$HOST:orcd/pool/recursive-lm/$RUN/$file" "$REPO/reports/tinystory_predict_$file" \
-        && echo "saved reports/tinystory_predict_$file"
+      scp "${OPTS[@]}" "$HOST:orcd/pool/recursive-lm/$RUN/$file" "$REPO/reports/tinystory_${WHICH}_$file" \
+        && echo "saved reports/tinystory_${WHICH}_$file"
     done
     ;;
   *)
-    echo "usage: bash from_mac.sh launch|status|fetch" >&2
+    echo "usage: bash from_mac.sh launch|status|fetch [predict|long]" >&2
     exit 2
     ;;
 esac
