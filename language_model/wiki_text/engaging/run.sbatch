@@ -17,6 +17,6 @@ export HF_HUB_OFFLINE=1
 export TRANSFORMERS_OFFLINE=1
 export OMP_NUM_THREADS=4
 srun python -m language_model.run \
-  --config "${LM_CONFIG:-language_model/config.json}" \
+  --config "${LM_CONFIG:-language_model/wiki_text/config.json}" \
   --data "$LM_DATA" --out "$LM_OUT" --tasks "$LM_TASKS" \
   --index "${SLURM_ARRAY_TASK_ID:-0}"

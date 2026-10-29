@@ -1,0 +1,195 @@
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import numpy as np
+import torch
+from torch.nn import functional as F
+
+from .analysis import Curve
+from .common import (BOS, DATA_KEYS, EOS, check_recursion, config, file_hash, lossy_meff, read, reference_rows,
+                     rows_needed, tasks, theory_meff, write)
+from .experiment import inputs, plan, report, submit
+from .model import GPT, fit, seed_all, token_losses
+from .run import run
+
+
+def tiny_config():
+    c = config(Path(__file__).with_name('config_overnight.json'))
+    c['variants'] = c['variants'] + [dict(name='kl2ctl', **{'lambda': 2}, anchor_factor=0, epoch_factor=1,
+                                          fresh=True, ce=True, control='distill')]
+    c.update(stories=4, fresh_fraction=.5, generations=2, length=4, layers=1, width=8, heads=2,
+             vocab_size=260, eval_stories=2, microbatch=1, accumulation=2, checkpoint_steps=1,
+             generation_batch=2, eval_batch=2, warmup_steps=2, sweep_sizes=[2, 3, 4, 6, 8, 12],
+             max_epochs=3, patience=1, seeds=[3100])
+    return c
+
+
+def fixture(root, c, count=40):
+    root.mkdir()
+    for split, n in [('train', count), ('validation', 2), ('test', 2)]:
+        rows = np.tile([BOS, 4, 5, EOS, 0], (n, 1)).astype(np.uint16)
+        rows[:, 1] = np.arange(n) % 200 + 4
+        np.save(root / f'{split}.npy', rows)
+        np.save(root / f'{split}_lengths.npy', np.full(n, 3, dtype=np.uint16))
+    manifest = dict(preparation={k: c[k] for k in DATA_KEYS}, fixture=True,
+                    files={p.name: file_hash(p) for p in root.glob('*.npy')})
+    write(root / 'manifest.json', manifest)
+    return manifest
+
+
+class TinyStoryV2Tests(unittest.TestCase):
+    def test_theory_matches_proposition(self):
+        self.assertAlmostEqual(theory_meff(.5, 5, 0), 1.0)
+        self.assertAlmostEqual(theory_meff(.5, 5, 4), 1.707, places=3)
+        self.assertAlmostEqual(theory_meff(.5, 0, 50), .5 * 1.5, places=4)
+        self.assertAlmostEqual(theory_meff(.4, .5, 200), .4 * 2.6, places=4)
+
+    def test_mixed_learners_see_exactly_the_sweep_prefix(self):
+        c = tiny_config()
+        order = np.random.default_rng(0).permutation(rows_needed(c, 'recursion'))
+        seen = list(reference_rows(order, c, 0, 'initial'))
+        for n in range(1, c['generations'] + 1):
+            fresh = reference_rows(order, c, n, 'kl')
+            self.assertEqual(len(fresh), 2)
+            seen += list(fresh)
+            m = c['stories'] + n * 2
+            np.testing.assert_array_equal(seen, order[:m])  # = cumulative-real sweep subset of size M_n
+            reset = reference_rows(order, c, n, 'fresh_reset')
+            self.assertEqual(len(reset), c['stories'])
+            self.assertFalse(set(reset) & set(order[:c['sweep_sizes'][-1]]))
+
+    def test_task_lists(self):
+        c = tiny_config()
+        self.assertEqual([t['id'] for t in tasks(c, 'recursion')],
+                         ['initial_s3100', 'unregularized_s3100', 'fresh_reset_s3100', 'kl5_s3100', 'kl2_s3100',
+                          'kl5ctx2_s3100', 'kl5ep2_s3100', 'distill_s3100', 'distillctx2_s3100', 'kl2ctl_s3100'])
+        self.assertEqual([t['id'] for t in tasks(dict(c, baselines=[]), 'recursion')][:2],
+                         ['initial_s3100', 'kl5_s3100'])
+        with self.assertRaises(ValueError):
+            check_recursion(dict(c, epochs=3, variants=c['variants'] + [dict(c['variants'][-1], name='bad',
+                                                                                 control='kl5')]))
+        check_recursion(dict(c, epochs=3))
+        np.testing.assert_allclose(lossy_meff(.5, 5, [0.0] * 4), [theory_meff(.5, 5, n) for n in range(5)])
+        self.assertLess(lossy_meff(.5, 5, [.2] * 4)[-1], lossy_meff(.5, 5, [.1] * 4)[-1])
+        many = dict(c, seeds=[3100, 3101])
+        self.assertNotIn('distill_s3101', [t['id'] for t in tasks(many, 'recursion')])
+        self.assertIn('kl5_s3101', [t['id'] for t in tasks(many, 'recursion')])
+        self.assertEqual(len(tasks(c, 'sweep')), len(c['sweep_sizes']))
+
+    def test_kl_gradient_is_soft_label_cross_entropy(self):
+        torch.manual_seed(12)
+        logits = torch.randn(2, 3, 7, requires_grad=True)
+        teacher = torch.randn_like(logits, requires_grad=True)
+        targets = torch.tensor([[4, 2, 0], [5, 6, 2]])
+        mask = torch.tensor([[True, True, False], [True, True, True]])
+        ce, kl = token_losses(logits, targets, mask, teacher)
+        lam = 5.0
+        soft = (F.one_hot(targets[mask], 7) + lam * teacher.detach()[mask].softmax(-1)) / (1 + lam)
+        equivalent = -(1 + lam) * (soft * logits[mask].log_softmax(-1)).sum()
+        gradient = torch.autograd.grad(ce + lam * kl, logits, retain_graph=True)[0]
+        torch.testing.assert_close(gradient, torch.autograd.grad(equivalent, logits)[0])
+        self.assertIsNone(torch.autograd.grad(ce + kl, teacher, allow_unused=True)[0])
+
+    def test_fit_resume_is_exact_and_early_stopping_restores_best(self):
+        c = tiny_config()
+        rows = np.array([[BOS, 4, 5, EOS, 0], [BOS, 7, EOS, 0, 0], [BOS, 6, 7, 8, EOS]], dtype=np.uint16)
+        sizes = np.array([3, 2, 4], dtype=np.uint16)
+        device = torch.device('cpu')
+        monitor = lambda m: dict(validation_nll=float(sum(p.detach().sum() for p in m.parameters())))
+        with tempfile.TemporaryDirectory() as directory, patch('builtins.print'):
+            root = Path(directory)
+            seed_all(19)
+            first = GPT(c)
+            ok, full = fit(first, None, rows, sizes, 0, c, 11, root / 'full.pt', device, lambda: False, 3, monitor)
+            self.assertTrue(ok)
+            seed_all(19)
+            resumed = GPT(c)
+            ok, _ = fit(resumed, None, rows, sizes, 0, c, 11, root / 'part.pt', device, lambda: True, 3, monitor)
+            self.assertFalse(ok)
+            ok, part = fit(resumed, None, rows, sizes, 0, c, 11, root / 'part.pt', device, lambda: False, 3, monitor)
+            self.assertTrue(ok)
+            self.assertEqual(full, part)
+            for a, b in zip(first.parameters(), resumed.parameters()):
+                torch.testing.assert_close(a, b, rtol=0, atol=0)
+            seed_all(19)
+            stopped = GPT(c)
+            ok, history = fit(stopped, None, rows, sizes, 0, c, 11, root / 'early.pt', device, lambda: False, 3,
+                              monitor, early_stop=True)
+            best = min(history, key=lambda r: r['validation_nll'])
+            self.assertTrue(best['selected'])
+            self.assertAlmostEqual(monitor(stopped)['validation_nll'], best['validation_nll'], places=4)
+
+    def test_curve_interpolates_and_inverts(self):
+        curve = Curve([1000, 2000, 4000], [3.0, 2.8, 2.6])
+        self.assertAlmostEqual(float(curve.ce(2000)), 2.8)
+        self.assertAlmostEqual(float(curve.size(2.7)), np.sqrt(2000 * 4000), places=3)
+        self.assertTrue(np.isnan(curve.ce(500)))
+        self.assertTrue(np.isnan(curve.size(3.5)))
+
+    def test_end_to_end_sweep_then_recursion_on_cpu(self):
+        c = tiny_config()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data, sweep, out = root / 'data', root / 'sweep', root / 'recursion'
+            fixture(data, c)
+            with patch('language_model.tinystory_v2.run.signal.signal'), \
+                 patch('torch.cuda.is_available', return_value=False), patch('builtins.print'):
+                plan(c, 'sweep', data, sweep)
+                for task in tasks(c, 'sweep'):
+                    self.assertTrue(run(c, 'sweep', data, sweep, task, 9999, allow_cpu=True))
+                report(sweep)
+                self.assertTrue((sweep / 'learning_curve.png').is_file())
+                with self.assertRaises(ValueError):
+                    plan(dict(c, dropout=.2), 'recursion', data, out, sweep)
+                plan(c, 'recursion', data, out, sweep)
+                resolved, value = inputs(out)
+                best = read(sweep / 'sweep_m4_s3100/fit/metrics.json')['best_epoch']
+                self.assertEqual(resolved['epochs'], best)
+                for task in value['tasks']:
+                    self.assertTrue(run(resolved, 'recursion', data, out, task, 9999, allow_cpu=True))
+                report(out)
+            summary = read(out / 'summary.json')
+            self.assertIn('KL $\\lambda=5$ [kl5]', summary['methods'])
+            controlled = summary['methods']['KL $\\lambda=2$ [kl2ctl]']
+            if 'control' in controlled:  # tiny fixture curves can leave the sweep range
+                self.assertEqual(controlled['control'], 'distill')
+                self.assertLessEqual(len(controlled['lossy_meff_over_N']), c['generations'] + 1)
+            kl = read(out / 'kl5_s3100/g01/metrics.json')
+            self.assertEqual((kl['reference_stories'], kl['recursive_stories'], kl['strength']), (2, 2, 5))
+            self.assertIn('validation_kl_to_previous', kl['history'][-1])
+            reset = read(out / 'fresh_reset_s3100/g02/metrics.json')
+            self.assertEqual((reset['reference_stories'], reset['recursive_stories']), (4, 0))
+            self.assertEqual(len(kl['history']), resolved['epochs'])
+            wide = read(out / 'kl5ctx2_s3100/g01/metrics.json')
+            self.assertEqual((wide['anchor_stories'], wide['training_stories'], wide['ce_weight']), (8, 4, 1.0))
+            longer = read(out / 'kl5ep2_s3100/g01/metrics.json')
+            self.assertEqual(len(longer['history']), 2 * resolved['epochs'])
+            distill = read(out / 'distillctx2_s3100/g02/metrics.json')
+            self.assertEqual((distill['reference_stories'], distill['recursive_stories'], distill['ce_weight'],
+                              distill['anchor_stories']), (0, 4, 0.0, 8))
+            self.assertTrue((out / 'comparison.png').is_file() and (out / 'training_curves.png').is_file())
+
+    def test_submission_dependencies(self):
+        c = tiny_config()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data, out = root / 'data', root / 'sweep'
+            fixture(data, c)
+            calls = []
+            def fake(command, **kwargs):
+                calls.append(command)
+                return SimpleNamespace(returncode=0, stdout=f'{100 + len(calls)}\n', stderr='')
+            with patch('builtins.print'), patch('language_model.tinystory_v2.experiment.subprocess.run',
+                                                side_effect=fake):
+                plan(c, 'sweep', data, out)
+                submit(out, 3)
+            self.assertIn('--array=0,1,2,3,4,5%3', calls[0])
+            self.assertIn('--dependency=afterok:101', calls[1])
+            self.assertTrue((out / 'code/language_model/tinystory_v2/model.py').exists())
+
+
+if __name__ == '__main__':
+    unittest.main()

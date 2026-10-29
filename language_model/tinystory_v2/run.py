@@ -1,0 +1,211 @@
+import argparse
+import fcntl
+import gc
+import signal
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from .common import (check_data, check_recursion, config, digest, file_hash, read, reference_rows, rows_needed,
+                     source_hash, tasks, variant, variant_epochs, write)
+from .model import atomic_save, evaluate, fit, load_model, sample, seed_all, story_statistics
+
+
+def load_split(data, split, count):
+    return (np.load(data / f'{split}.npy', mmap_mode='r')[:count],
+            np.load(data / f'{split}_lengths.npy', mmap_mode='r')[:count])
+
+
+def finish(model, metric, current, evaluation, c, device):
+    scores = {f'{split}_nll': evaluate(model, *values, c, device) for split, values in evaluation.items()}
+    metric.update(scores, test_perplexity=float(np.exp(scores['test_nll'])),
+                  checkpoint_hash=file_hash(current / 'model.pt'))
+    write(current / 'metrics.json', metric)
+    print(f'  validation NLL={scores["validation_nll"]:.5f}; test NLL={scores["test_nll"]:.5f}', flush=True)
+    (current / 'training.pt').unlink(missing_ok=True)
+    return metric
+
+
+def run_sweep(c, data, folder, task, device, stop, evaluation):
+    """Cumulative-real reference: fit order[:m] from scratch, early-stopped on validation NLL."""
+    current = folder / 'fit'
+    current.mkdir(exist_ok=True)
+    if (current / 'metrics.json').exists():
+        return True
+    rows, lengths = load_split(data, 'train', None)
+    order = np.random.default_rng(task['seed']).permutation(len(rows))
+    indices = np.sort(order[:task['size']])
+    batch, sizes = np.array(rows[indices]), np.array(lengths[indices])
+    seed_all(task['seed'])
+    model = load_model(c, device)
+    print(f'{task["id"]}: {len(batch):,} reference stories, up to {c["max_epochs"]} epochs', flush=True)
+    monitor = lambda m: dict(validation_nll=evaluate(m, *evaluation['validation'], c, device))
+    complete, history = fit(model, None, batch, sizes, 0.0, c, task['seed'], current / 'training.pt', device, stop,
+                            c['max_epochs'], monitor, early_stop=True)
+    if not complete:
+        return False
+    best = next(r for r in history if r['selected'])
+    atomic_save(current / 'model.pt', model.state_dict())
+    finish(model, dict(size=task['size'], training_tokens=int(sizes.sum(dtype=np.int64)), best_epoch=best['epoch'],
+                       best_step=best['step'], hit_max_epochs=best['epoch'] == c['max_epochs'], history=history),
+           current, evaluation, c, device)
+    (current / 'training.pt.best').unlink(missing_ok=True)
+    return True
+
+
+def run_recursion(c, data, root, folder, task, device, stop, evaluation):
+    rows, lengths = load_split(data, 'train', None)
+    order = np.random.default_rng(task['seed']).permutation(len(rows))
+    first, last = (0, 0) if task['method'] == 'initial' else (1, c['generations'])
+    for generation in range(first, last + 1):
+        current = folder / f'g{generation:02d}'
+        current.mkdir(exist_ok=True)
+        if (current / 'metrics.json').exists():
+            continue
+        seed = task['seed'] + 10000 * generation
+        previous = (root / f'initial_s{task["seed"]}/g00/model.pt' if generation == 1 else
+                    folder / f'g{generation - 1:02d}/model.pt')
+        if generation and not previous.exists():
+            raise ValueError(f'Missing previous model: {previous}')
+        print(f'{task["id"]}: generation {generation}/{last}', flush=True)
+        v = variant(c, task['variant']) if task['method'] == 'kl' else None
+        indices = reference_rows(order, c, generation, task['method'])
+        if v is not None and generation and not v['fresh']:
+            indices = indices[:0]  # distillation-only control: no fresh data
+        batch, sizes = np.array(rows[indices]), np.array(lengths[indices])
+        fresh = np.ones(len(batch), dtype=bool)  # provenance: diagnostics only, never passed to fit
+        teacher, extra, diagnostics = None, None, {}
+        if generation and task['method'] in ('unregularized', 'kl'):
+            teacher = load_model(c, device, previous).eval().requires_grad_(False)
+            synthetic = sample(teacher, c['stories'] - len(batch), c, seed, current, device, stop)
+            if synthetic is None:
+                return False
+            diagnostics['synthetic_stories'] = story_statistics(*synthetic, c)
+            if len(batch):
+                diagnostics['reference_stories'] = story_statistics(batch, sizes, c)
+            batch = np.concatenate([batch, np.asarray(synthetic[0])])
+            sizes = np.concatenate([sizes, np.asarray(synthetic[1])])
+            fresh = np.concatenate([fresh, np.zeros(len(synthetic[0]), dtype=bool)])
+            if v is not None and v['anchor_factor'] > 0:
+                # Extra contexts from the previous model, used only inside the KL term (the nu of Eq. 2).
+                extra = sample(teacher, round(v['anchor_factor'] * c['stories']), c, seed + 500000, current,
+                               device, stop, prefix='anchor')
+                if extra is None:
+                    return False
+                extra = (np.asarray(extra[0]), np.asarray(extra[1]))
+        permutation = np.random.default_rng(seed).permutation(len(batch))
+        batch, sizes, fresh = batch[permutation], sizes[permutation], fresh[permutation]
+        strength = v['lambda'] if v is not None and generation else 0.0
+        ce_weight = 1.0 if v is None or v['ce'] or not generation else 0.0
+        epochs = variant_epochs(c, v) if v is not None and generation else c['epochs']
+        anchor = teacher if v is not None else None
+        seed_all(seed)
+        model = load_model(c, device)  # every generation starts from random parameters
+        print(f'  random initialization; stories={len(batch):,} ({int(fresh.sum()):,} reference); '
+              f'anchor contexts={0 if extra is None else len(extra[0]):,}; lambda={strength:g}; '
+              f'CE weight={ce_weight:g}; epochs={epochs}', flush=True)
+
+        def monitor(m):
+            if teacher is None:
+                return dict(validation_nll=evaluate(m, *evaluation['validation'], c, device))
+            nll, kl = evaluate(m, *evaluation['validation'], c, device, teacher)
+            return dict(validation_nll=nll, validation_kl_to_previous=kl)
+
+        complete, history = fit(model, anchor, batch, sizes, strength, c, seed, current / 'training.pt', device,
+                                stop, epochs, monitor, anchor=extra, ce_weight=ce_weight)
+        if not complete:
+            return False
+        atomic_save(current / 'model.pt', model.state_dict())
+        if teacher is not None:
+            # Training-set fit by origin (evaluation only).
+            for name, keep in (('reference', fresh), ('recursive', ~fresh)):
+                chosen = np.flatnonzero(keep)[:2048]
+                if len(chosen):
+                    diagnostics[f'train_nll_{name}_rows'] = evaluate(model, batch[chosen], sizes[chosen], c, device)
+        exposure = dict(training_stories=len(batch), reference_stories=int(fresh.sum()),
+                        recursive_stories=int((~fresh).sum()), training_tokens=int(sizes.sum(dtype=np.int64)),
+                        reference_tokens=int(sizes[fresh].sum(dtype=np.int64)), strength=strength,
+                        ce_weight=ce_weight, epochs=epochs, anchor_stories=0 if extra is None else len(extra[0]))
+        finish(model, dict(generation=generation, **exposure, diagnostics=diagnostics, history=history),
+               current, evaluation, c, device)
+        del model, teacher, anchor, extra, batch, sizes
+        gc.collect()
+        if device.type == 'cuda':
+            torch.cuda.empty_cache()
+        if stop() and generation < last:
+            return False
+    return True
+
+
+def run(c, stage, data, root, task, max_seconds, allow_cpu=False):
+    manifest = check_data(c, data, verify=True, required=rows_needed(c, stage))
+    signature = digest(dict(config=c, stage=stage, data=manifest, task=task, code=source_hash()))
+    folder = root / task['id']
+    record = dict(signature=signature, stage=stage, task=task)
+    if (folder / 'run.json').exists() and read(folder / 'run.json') != record:
+        raise ValueError('Run inputs changed. Use a new output directory.')
+    write(folder / 'run.json', record)
+    if (folder / 'done.json').exists():
+        print(f'Already complete: {task["id"]}', flush=True)
+        return True
+    if not torch.cuda.is_available() and not allow_cpu:
+        raise RuntimeError('Training requires a GPU allocation. CPU is only for explicit smoke tests.')
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    if device.type == 'cuda' and not torch.cuda.is_bf16_supported():
+        raise RuntimeError('Use a GPU supporting bfloat16, such as L40S.')
+    torch.set_num_threads(4)
+    started, interrupted = time.monotonic(), [False]
+
+    def handle(signum, frame):
+        interrupted[0] = True
+    for name in ('SIGUSR1', 'SIGTERM'):
+        signal.signal(getattr(signal, name), handle)
+
+    def stop():
+        return interrupted[0] or time.monotonic() - started >= max_seconds
+
+    evaluation = {split: load_split(data, split, c['eval_stories']) for split in ('validation', 'test')}
+    if stage == 'sweep':
+        complete = run_sweep(c, data, folder, task, device, stop, evaluation)
+    else:
+        if task['method'] != 'initial' and not (root / f'initial_s{task["seed"]}/done.json').exists():
+            raise ValueError('Generation 0 must finish first.')
+        complete = run_recursion(c, data, root, folder, task, device, stop, evaluation)
+    if complete:
+        write(folder / 'done.json', dict(signature=signature, task=task))
+        print(f'Complete: {task["id"]}', flush=True)
+    return complete
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--out', required=True, type=Path)
+    parser.add_argument('--index', required=True, type=int)
+    parser.add_argument('--max-seconds', type=int, default=19500)
+    parser.add_argument('--allow-cpu', action='store_true')
+    args = parser.parse_args()
+    root = args.out.expanduser().resolve()
+    plan = read(root / 'tasks.json')
+    c = config(root / 'config.json')
+    if plan['stage'] == 'recursion':
+        check_recursion(c)
+    if plan['config_hash'] != digest(c) or plan['source_hash'] != source_hash() or plan['tasks'] != tasks(c, plan['stage']):
+        raise ValueError('Task plan differs from the frozen configuration/source. Run from OUT/code.')
+    data = Path(plan['data'])
+    if plan['data_signature'] != digest(read(data / 'manifest.json')):
+        raise ValueError('Task plan uses different prepared data.')
+    task = plan['tasks'][args.index]
+    folder = root / task['id']
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / '.lock').open('w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        complete = run(c, plan['stage'], data, root, task, args.max_seconds, args.allow_cpu)
+    if not complete:
+        print('Checkpoint saved; exit 75 requests a continuation allocation.', flush=True)
+        raise SystemExit(75)
+
+
+if __name__ == '__main__':
+    main()

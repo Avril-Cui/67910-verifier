@@ -49,7 +49,7 @@ source activate recursive-lm
 
 export LM_DATA="$HOME/orcd/pool/recursive-lm/data"
 export LM_OUT="$HOME/orcd/pool/recursive-lm/reset-pretrained-5epochs-cv5-final10"
-export LM_CONFIG="language_model/config_reset_cv5.json"
+export LM_CONFIG="language_model/wiki_text/config_reset_cv5.json"
 export LM_TASKS="$LM_OUT/cv_tasks.json"
 export HF_HOME="$HOME/orcd/scratch/huggingface"
 export TOKENIZERS_PARALLELISM=false
@@ -73,7 +73,7 @@ and the ten-update final pool (22,000 rows). Continue only if it succeeds and pr
 `12 CV tasks: array indices 0-11`. Then submit once:
 
 ```bash
-sbatch --account=mit_general --array=0-11%2 language_model/engaging/run.sbatch
+sbatch --account=mit_general --array=0-11%2 language_model/wiki_text/engaging/run.sbatch
 ```
 
 | Array indices | Lambda | Folds |
@@ -113,7 +113,7 @@ index with the same exported variables and code, for example:
 
 ```bash
 export LM_TASKS="$LM_OUT/cv_tasks.json"
-sbatch --account=mit_general --array=7 language_model/engaging/run.sbatch
+sbatch --account=mit_general --array=7 language_model/wiki_text/engaging/run.sbatch
 ```
 
 Do not submit duplicate tasks, reuse the canceled task list, or edit code during runs.
@@ -149,7 +149,7 @@ After reviewing selection:
 
 ```bash
 export LM_TASKS="$LM_OUT/test_tasks.json"
-sbatch --account=mit_general --array=0-14%2 language_model/engaging/run.sbatch
+sbatch --account=mit_general --array=0-14%2 language_model/wiki_text/engaging/run.sbatch
 ```
 
 These runs reset and fit from generation 0, use reserved training articles and

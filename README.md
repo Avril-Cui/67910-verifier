@@ -82,7 +82,13 @@ Fresh-only is a memoryless finite-batch reference, not a universal lower bound.
 
 ## Language-model experiment
 
-[OPT-125M on WikiText-103](language_model/README.md): 8 recursive updates,
-article-level cross-validation of constant KL strength, and resumable Engaging
-job scripts. This experiment is prepared but has not been trained. Its fresh-only
-reference resets to the common pretrained checkpoint each round.
+[TinyStories: ~9M GPT from scratch](language_model/tinystory/README.md) is the
+active pilot: 100,000 stories per generation, 40% fresh / 60% recursive arrivals,
+eight updates, fixed KL coefficient 0.5, and one paired seed. References include
+fresh-only reset, real-only continual, cumulative real, and frozen generation 0.
+Preparation and training run on Engaging with resumable GPU jobs.
+
+The previous [OPT-125M on WikiText-103](language_model/wiki_text/README.md)
+implementation is preserved under `language_model/wiki_text/`. Its completed
+12-update results are in `reports/language_model_12gen_final.png` and
+`writeup/language_model_overnight12/`.

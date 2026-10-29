@@ -1,0 +1,281 @@
+import contextlib
+import math
+from pathlib import Path
+
+import numpy as np
+import torch
+from torch import nn
+from torch.nn import functional as F
+
+from .common import BOS, EOS, PAD, model_config, read, write
+
+
+# Small pre-norm GPT with tied embeddings, residual dropout and cached sampling.
+class Block(nn.Module):
+    def __init__(self, c):
+        super().__init__()
+        d = c['width']
+        self.heads = c['heads']
+        self.ln1, self.ln2 = nn.LayerNorm(d), nn.LayerNorm(d)
+        self.qkv, self.proj = nn.Linear(d, 3 * d), nn.Linear(d, d)
+        self.mlp = nn.Sequential(nn.Linear(d, 4 * d), nn.GELU(approximate='tanh'), nn.Linear(4 * d, d))
+        self.drop = nn.Dropout(c['dropout'])
+
+    def forward(self, x, past=None):
+        batch, length, width = x.shape
+        q, k, v = self.qkv(self.ln1(x)).view(batch, length, 3, self.heads, width // self.heads).unbind(2)
+        q, k, v = (t.transpose(1, 2) for t in (q, k, v))
+        if past is not None:
+            if length != 1:
+                raise ValueError('Cached decoding expects one new token.')
+            k, v = torch.cat([past[0], k], 2), torch.cat([past[1], v], 2)
+        attention = F.scaled_dot_product_attention(q, k, v, is_causal=past is None)
+        x = x + self.drop(self.proj(attention.transpose(1, 2).contiguous().view(batch, length, width)))
+        return x + self.drop(self.mlp(self.ln2(x))), (k, v)
+
+
+class GPT(nn.Module):
+    def __init__(self, c):
+        super().__init__()
+        self.tokens = nn.Embedding(c['vocab_size'], c['width'])
+        self.positions = nn.Embedding(c['length'], c['width'])
+        self.drop = nn.Dropout(c['dropout'])
+        self.blocks = nn.ModuleList([Block(c) for _ in range(c['layers'])])
+        self.norm = nn.LayerNorm(c['width'])
+        self.apply(self.initialize)
+
+    @staticmethod
+    def initialize(module):
+        if isinstance(module, (nn.Linear, nn.Embedding)):
+            nn.init.normal_(module.weight, std=.02)
+            if isinstance(module, nn.Linear):
+                nn.init.zeros_(module.bias)
+
+    def forward(self, ids, past=None, use_cache=False):
+        offset = 0 if past is None else past[0][0].size(2)
+        x = self.drop(self.tokens(ids) + self.positions(torch.arange(offset, offset + ids.size(1), device=ids.device)))
+        cache = []
+        for index, block in enumerate(self.blocks):
+            x, pair = block(x, None if past is None else past[index])
+            cache.append(pair)
+        logits = F.linear(self.norm(x), self.tokens.weight)
+        logits[..., :2] = -1e9  # PAD and BOS are structural, never output targets.
+        return (logits, cache) if use_cache else logits
+
+
+def autocast(device):
+    return torch.autocast('cuda', dtype=torch.bfloat16) if device.type == 'cuda' else contextlib.nullcontext()
+
+
+def seed_all(seed):
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
+
+def load_model(c, device, path=None):
+    model = GPT(model_config(c)).to(device)
+    if path is not None:
+        model.load_state_dict(torch.load(path, map_location=device, weights_only=True))
+    return model
+
+
+def atomic_save(path, value):
+    temporary = Path(str(path) + '.tmp')
+    torch.save(value, temporary)
+    temporary.replace(path)
+
+
+# The trainer sees token rows and lengths only; every valid target gets the same loss.
+def token_losses(logits, targets, mask, teacher=None):
+    logits, targets = logits[mask].float(), targets[mask]
+    logp = F.log_softmax(logits, -1)
+    ce = F.nll_loss(logp, targets, reduction='sum')
+    kl = ce.new_zeros(())
+    if teacher is not None:
+        logq = F.log_softmax(teacher.detach()[mask].float(), -1)
+        kl = (logq.exp() * (logq - logp)).sum()  # forward KL(previous || current), full vocabulary
+    return ce, kl
+
+
+def tensors(rows, lengths, device):
+    width = int(np.max(lengths))
+    ids = torch.as_tensor(np.array(rows[:, :width + 1]), dtype=torch.long, device=device)
+    mask = torch.arange(width, device=device)[None, :] < torch.tensor(np.array(lengths), dtype=torch.long, device=device)[:, None]
+    return ids, mask
+
+
+@torch.no_grad()
+def evaluate(model, rows, lengths, c, device, teacher=None):
+    """Per-token NLL; with a teacher also per-token KL(teacher || model) on the same contexts."""
+    was_training = model.training
+    model.eval()
+    nll, kl = 0.0, 0.0
+    for start in range(0, len(rows), c['eval_batch']):
+        ids, mask = tensors(rows[start:start + c['eval_batch']], lengths[start:start + c['eval_batch']], device)
+        with autocast(device):
+            q = teacher(ids[:, :-1]) if teacher is not None else None
+            ce, divergence = token_losses(model(ids[:, :-1]), ids[:, 1:], mask, q)
+        nll += ce.item()
+        kl += divergence.item()
+    model.train(was_training)
+    tokens = int(np.sum(lengths, dtype=np.int64))
+    return (nll / tokens, kl / tokens) if teacher is not None else nll / tokens
+
+
+def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, stop,
+        epochs, monitor, early_stop=False, anchor=None, ce_weight=1.0):
+    """Train for `epochs` passes (or stop early on the monitor's validation NLL).
+
+    Linear warmup then constant learning rate, so the number of steps is the only training-length
+    knob and a fit stopped at epoch E equals a fit trained for exactly E epochs.
+    `monitor(model)` returns a dict with 'validation_nll'; it is only used for selection when
+    early_stop is True (the sweep). Returns (complete, history).
+
+    Loss per step: ce_weight * CE(train rows) / T_train + strength * KL(teacher || model) / T_kl,
+    where the KL is averaged over the train rows plus, optionally, extra `anchor` rows (contexts
+    sampled from the teacher, used only in the KL term). Without anchor rows T_kl = T_train,
+    which is the original objective (CE + lambda KL) / T.
+    """
+    model.train()
+    if teacher is not None:
+        teacher.eval().requires_grad_(False)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=c['learning_rate'], weight_decay=c['weight_decay'])
+    batch = c['microbatch'] * c['accumulation']
+    steps_per_epoch = math.ceil(len(rows) / batch)
+    total_steps = epochs * steps_per_epoch
+    anchor_rows, anchor_lengths = anchor if anchor is not None else (rows[:0], lengths[:0])
+    anchor_batch = math.ceil(len(anchor_rows) / steps_per_epoch)
+    best_path = Path(str(checkpoint) + '.best')
+    first, history, best = 0, [], dict(validation_nll=math.inf, epoch=0)
+    if checkpoint.exists():
+        saved = torch.load(checkpoint, map_location=device, weights_only=False)
+        model.load_state_dict(saved['model'])
+        optimizer.load_state_dict(saved['optimizer'])
+        first, history, best = saved['step'], saved['history'], saved['best']
+        torch.set_rng_state(saved['rng'].cpu())
+        if device.type == 'cuda':
+            torch.cuda.set_rng_state_all([x.cpu() for x in saved['cuda_rng']])
+        if saved.get('finished'):
+            first = total_steps
+    order, anchor_order, epoch, finished = None, None, None, False
+    for step in range(first, total_steps):
+        current = step // steps_per_epoch
+        if current != epoch:
+            order = np.random.default_rng(seed + current).permutation(len(rows))
+            anchor_order = np.random.default_rng(seed + 7919 + current).permutation(len(anchor_rows))
+            epoch = current
+        offset = step % steps_per_epoch * batch
+        selected = order[offset:offset + batch]
+        anchor_offset = step % steps_per_epoch * anchor_batch
+        anchor_selected = anchor_order[anchor_offset:anchor_offset + anchor_batch]
+        denominator = int(np.sum(lengths[selected], dtype=np.int64))
+        kl_denominator = denominator + int(np.sum(anchor_lengths[anchor_selected], dtype=np.int64))
+        factor = min(1.0, (step + 1) / c['warmup_steps'])
+        for group in optimizer.param_groups:
+            group['lr'] = c['learning_rate'] * factor
+        optimizer.zero_grad(set_to_none=True)
+        ce_sum, kl_sum = 0.0, 0.0
+        chunks = [(rows, lengths, selected[i:i + c['microbatch']], ce_weight)
+                  for i in range(0, len(selected), c['microbatch'])]
+        chunks += [(anchor_rows, anchor_lengths, anchor_selected[i:i + c['microbatch']], 0.0)
+                   for i in range(0, len(anchor_selected), c['microbatch'])]
+        for source, source_lengths, indices, weight in chunks:
+            ids, mask = tensors(source[indices], source_lengths[indices], device)
+            with autocast(device):
+                with torch.no_grad():
+                    q = teacher(ids[:, :-1]) if teacher is not None else None
+                ce, kl = token_losses(model(ids[:, :-1]), ids[:, 1:], mask, q)
+                loss = weight * ce / denominator + strength * kl / kl_denominator
+            if not torch.isfinite(loss):
+                raise RuntimeError('Nonfinite training loss.')
+            loss.backward()
+            ce_sum += ce.item() if weight else 0.0
+            kl_sum += kl.item()
+        nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
+        optimizer.step()
+        epoch_end = (step + 1) % steps_per_epoch == 0
+        if epoch_end:
+            record = dict(epoch=current + 1, step=step + 1, train_ce=ce_sum / denominator,
+                          train_kl=kl_sum / kl_denominator, **monitor(model))
+            history.append(record)
+            print(f'  epoch {current + 1}/{epochs}: ' + ', '.join(
+                f'{k}={v:.5f}' for k, v in record.items() if isinstance(v, float)), flush=True)
+            if early_stop:
+                if record['validation_nll'] < best['validation_nll']:
+                    best = dict(validation_nll=record['validation_nll'], epoch=current + 1)
+                    atomic_save(best_path, model.state_dict())
+                finished = current + 1 - best['epoch'] >= c['patience']
+        interrupted = stop()
+        if (step + 1) % c['checkpoint_steps'] == 0 or epoch_end or interrupted or step + 1 == total_steps:
+            atomic_save(checkpoint, dict(model=model.state_dict(), optimizer=optimizer.state_dict(),
+                step=step + 1, history=history, best=best, finished=finished, rng=torch.get_rng_state(),
+                cuda_rng=torch.cuda.get_rng_state_all() if device.type == 'cuda' else []))
+        if finished:
+            break
+        if interrupted:
+            return False, history
+    if early_stop:
+        model.load_state_dict(torch.load(best_path, map_location=device, weights_only=True))
+        history = [dict(r, selected=r['epoch'] == best['epoch']) for r in history]
+    return True, history
+
+
+@torch.no_grad()
+def sample(model, count, c, seed, folder, device, stop, prefix='synthetic'):
+    """Temperature-1 ancestral sampling with no truncation; every story is kept."""
+    folder.mkdir(exist_ok=True)
+    progress = folder / f'{prefix}_sampling.json'
+    done = read(progress)['done'] if progress.exists() else 0
+    shape = (count, c['length'] + 1)
+    paths = (folder / f'{prefix}.npy', folder / f'{prefix}_lengths.npy')
+    if done and not all(path.exists() for path in paths):
+        raise ValueError('Missing partial synthetic corpus.')
+    rows = np.lib.format.open_memmap(paths[0], mode='r+' if paths[0].exists() else 'w+', dtype=np.uint16, shape=shape)
+    lengths = np.lib.format.open_memmap(paths[1], mode='r+' if paths[1].exists() else 'w+', dtype=np.uint16, shape=(count,))
+    model.eval()
+    while done < count:
+        seed_all(seed + done)
+        size = min(c['generation_batch'], count - done)
+        ids = torch.full((size, c['length'] + 1), PAD, dtype=torch.long, device=device)
+        ids[:, 0] = BOS
+        active = torch.ones(size, dtype=torch.bool, device=device)
+        sizes = torch.zeros(size, dtype=torch.long, device=device)
+        past, current = None, ids[:, :1]
+        for position in range(c['length']):
+            with autocast(device):
+                logits, past = model(current, past=past, use_cache=True)
+            next_token = torch.multinomial(logits[:, -1].float().softmax(-1), 1).squeeze(1)
+            if position == c['length'] - 1:
+                next_token = torch.full_like(next_token, EOS)
+            next_token = torch.where(active, next_token, PAD)
+            ids[:, position + 1] = next_token
+            sizes += active
+            active &= next_token != EOS
+            if not active.any():
+                break
+            current = next_token[:, None]
+        rows[done:done + size] = ids.cpu().numpy()
+        lengths[done:done + size] = sizes.cpu().numpy()
+        rows.flush()
+        lengths.flush()
+        done += size
+        write(progress, dict(done=done, total=count))
+        if done % (20 * c['generation_batch']) == 0 or done == count:
+            print(f'  sampled {done:,}/{count:,} {prefix} stories', flush=True)
+        if stop():
+            return None
+    return rows, lengths
+
+
+def story_statistics(rows, lengths, c, limit=1000):
+    """Length, truncation and distinct-4-gram ratio: a cheap degeneration check."""
+    rows, lengths = np.asarray(rows[:limit]), np.asarray(lengths[:limit]).astype(np.int64)
+    grams, total = set(), 0
+    for row, size in zip(rows, lengths):
+        tokens = row[1:size].tolist()  # drop BOS and EOS
+        for i in range(len(tokens) - 3):
+            grams.add(tuple(tokens[i:i + 4]))
+            total += 1
+    return dict(mean_tokens=float(lengths.mean()), truncated_fraction=float((lengths >= c['length']).mean()),
+                distinct_4gram_ratio=len(grams) / max(1, total))

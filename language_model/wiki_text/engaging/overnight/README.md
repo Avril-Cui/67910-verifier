@@ -36,7 +36,7 @@ In a **Mac terminal**, upload only the new tools:
 
 ```bash
 cd "/Users/xiaokeai/Desktop/Class Work/6.7910/Final Project/67910-verifier"
-rsync -av --exclude='__pycache__/' language_model/engaging/overnight/ avrilcui@orcd-login.mit.edu:~/67910-verifier/language_model/engaging/overnight/
+rsync -av --exclude='__pycache__/' language_model/wiki_text/engaging/overnight/ avrilcui@orcd-login.mit.edu:~/67910-verifier/language_model/wiki_text/engaging/overnight/
 ```
 
 In your existing **Engaging SSH terminal**:
@@ -49,15 +49,15 @@ export HF_HOME="$HOME/orcd/scratch/huggingface"
 export TOKENIZERS_PARALLELISM=false
 export LM_NIGHT="$HOME/orcd/pool/recursive-lm/overnight-cv5-final12"
 
-python language_model/engaging/overnight/tests.py -v
+python language_model/wiki_text/engaging/overnight/tests.py -v
 ```
 
 These six tests use synthetic fixtures and mocked Slurm submissions. They do
 not train models or submit jobs. Continue only if they pass. Then run setup once:
 
 ```bash
-python language_model/engaging/overnight/workflow.py setup \
-  --base-config language_model/config_reset_cv5.json \
+python language_model/wiki_text/engaging/overnight/workflow.py setup \
+  --base-config language_model/wiki_text/config_reset_cv5.json \
   --base-out "$HOME/orcd/pool/recursive-lm/reset-pretrained-5epochs-cv5-final10" \
   --data "$HOME/orcd/pool/recursive-lm/data" \
   --out "$LM_NIGHT" \
@@ -71,7 +71,7 @@ The controller should initially show `PD (Dependency)` while array 27072799 runs
 
 ```bash
 squeue -u "$USER"
-python "$LM_NIGHT/code/language_model/engaging/overnight/workflow.py" status --state "$LM_NIGHT/workflow.json"
+python "$LM_NIGHT/code/language_model/wiki_text/engaging/overnight/workflow.py" status --state "$LM_NIGHT/workflow.json"
 ```
 
 When you see the submitted controller in the queue and a ready workflow, you can
@@ -90,7 +90,7 @@ module load miniforge
 source activate recursive-lm
 export LM_NIGHT="$HOME/orcd/pool/recursive-lm/overnight-cv5-final12"
 squeue -u "$USER"
-python "$LM_NIGHT/code/language_model/engaging/overnight/workflow.py" status --state "$LM_NIGHT/workflow.json"
+python "$LM_NIGHT/code/language_model/wiki_text/engaging/overnight/workflow.py" status --state "$LM_NIGHT/workflow.json"
 ```
 
 Status reports completed counts for the original CV (12), extra CV (6), and final

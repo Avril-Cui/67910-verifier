@@ -8,7 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-PROJECT = Path(__file__).resolve().parents[3]
+PACKAGE = Path(__file__).resolve().parents[2]
+PROJECT = PACKAGE.parent if PACKAGE.name == 'language_model' else PACKAGE.parent.parent
 sys.path.insert(0, str(PROJECT))
 
 import numpy as np
@@ -132,7 +133,7 @@ def setup(args):
         code = out / 'code'
         destination = code / 'language_model'
         if not destination.exists():
-            shutil.copytree(PROJECT / 'language_model', destination,
+            shutil.copytree(PACKAGE, destination,
                             ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
         copied_hash = digest({p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                               for p in sorted(destination.glob('*.py'))})

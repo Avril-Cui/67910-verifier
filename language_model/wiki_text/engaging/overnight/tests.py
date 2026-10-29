@@ -15,7 +15,7 @@ class WorkflowTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)
-        self.base = w.config(w.PROJECT / 'language_model/config_reset_cv5.json')
+        self.base = w.config(w.PACKAGE / 'config_reset_cv5.json')
         self.base.update(sequences=4, fresh_sequences=2, length=3, eval_sequences=2)
         self.base_out, self.data, self.out = (self.root / name for name in ('base', 'data', 'followup'))
         w.write(self.root / 'base.json', self.base)

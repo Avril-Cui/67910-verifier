@@ -38,7 +38,7 @@ source activate recursive-lm
 
 export LM_DATA="$HOME/orcd/pool/recursive-lm/data"
 export LM_OUT="$HOME/orcd/pool/recursive-lm/reset-pretrained-5epochs-pilot"
-export LM_CONFIG="language_model/config_reset.json"
+export LM_CONFIG="language_model/wiki_text/config_reset.json"
 export LM_TASKS="$LM_OUT/cv_tasks.json"
 export HF_HOME="$HOME/orcd/scratch/huggingface"
 export TOKENIZERS_PARALLELISM=false
@@ -73,7 +73,7 @@ The pilot command marks the plan as pilot-only; lambda selection refuses it.
 Now submit:
 
 ```bash
-sbatch --account=mit_general --array=0-1%2 language_model/engaging/run.sbatch
+sbatch --account=mit_general --array=0-1%2 language_model/wiki_text/engaging/run.sbatch
 ```
 
 Record the printed array job ID. Do not use the earlier `0,15` or `0-29` ranges.
@@ -108,7 +108,7 @@ was saved and the task needs another allocation. After the old job has ended,
 resubmit only that index with the same exported settings, for example:
 
 ```bash
-sbatch --account=mit_general --array=1 language_model/engaging/run.sbatch
+sbatch --account=mit_general --array=1 language_model/wiki_text/engaging/run.sbatch
 ```
 
 The six-hour allocation is unchanged. Runtime for five-pass reset fitting has
@@ -120,7 +120,7 @@ duplicate jobs for the same trajectory.
 After both trajectories complete, on **Engaging**:
 
 ```bash
-python language_model/engaging/plot_pilots.py --out "$LM_OUT"
+python language_model/wiki_text/engaging/plot_pilots.py --out "$LM_OUT"
 ```
 
 The plot includes baseline, KL, and the frozen generation-0 score. It reports

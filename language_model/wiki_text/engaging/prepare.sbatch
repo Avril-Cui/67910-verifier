@@ -9,4 +9,4 @@ set -euo pipefail
 module load miniforge
 source activate recursive-lm
 : "${LM_DATA:?Set LM_DATA before submitting}"
-python -m language_model.prepare --config "${LM_CONFIG:-language_model/config.json}" --data "$LM_DATA"
+python -m language_model.prepare --config "${LM_CONFIG:-language_model/wiki_text/config.json}" --data "$LM_DATA"
