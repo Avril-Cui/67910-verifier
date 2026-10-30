@@ -1,0 +1,125 @@
+\section{Proposition proofs}
+\label{app:proofs}
+
+\paragraph{Setup and risk recursion.} Assume $0<f\le1$, $\lambda_n\ge0$ and $\sigma^2=d/(2N)=\mathcal R_0$. Each batch has $fN$ fresh observations and $(1-f)N$ independent samples from the previous model. With known covariance $\Sigma$, only the mean is fitted. Thus $\mathcal R_{\mathrm{real}}(m)=d/(2m)$ and $\meff(n)/N=\sigma^2/\mathcal R_n$. Proposition~3 also assumes the copy-loss model \eqref{eq:inexact}.
+
+The average Gaussian loss and KL penalty both use squared distance under $\Sigma^{-1}$. Their minimizer is $\hat\mu_n=a_n\bar Z_n+(1-a_n)\hat\mu_{n-1}$, where $a_n=(1+\lambda_n)^{-1}$. Conditional on the previous model,
+\[
+\bar Z_n=f\mu_\star+(1-f)\hat\mu_{n-1}+\xi_n,
+\qquad \xi_n\sim\mathcal N(0,\Sigma/N).
+\]
+Therefore $e_n=(1-fa_n)e_{n-1}+a_n\xi_n$. The cross term has zero expectation, and $\E\bigl[\|\xi_n\|_{\Sigma^{-1}}^2\bigr]=d/N$, giving
+\[
+\mathcal R_n=\tfrac12\E\bigl[\|e_n\|_{\Sigma^{-1}}^2\bigr]
+=(1-fa_n)^2\mathcal R_{n-1}+a_n^2\sigma^2.
+\]
+This proves \eqref{eq:risk} for anchors scheduled by generation.
+
+\subsection{Proof of Proposition 1}
+For constant $a=(1+\lambda)^{-1}$, set $\rho_\lambda=1-fa$. The fixed point of \eqref{eq:risk} is
+\[
+\mathcal R_\infty^{(\lambda)}
+=\frac{a^2\sigma^2}{1-\rho_\lambda^2}
+=\frac{\sigma^2}{f[2(1+\lambda)-f]}.
+\]
+Subtracting this fixed point and iterating gives
+\[
+\mathcal R_n^{(\lambda)}
+=\rho_\lambda^{2n}\sigma^2+
+(1-\rho_\lambda^{2n})\mathcal R_\infty^{(\lambda)}.
+\]
+Since $0\le\rho_\lambda<1$, risk moves monotonically from $\sigma^2$ to $\mathcal R_\infty^{(\lambda)}$.
+
+For the unanchored baseline, $f(2-f)\le1$ implies $\mathcal R_\infty^{(0)}\ge\sigma^2$, so $\mathcal R_n^{(0)}\ge\sigma^2$. If $\mathcal R_\infty^{(\lambda)}\le\sigma^2$, the formula above gives $\mathcal R_n^{(\lambda)}\le\sigma^2\le\mathcal R_n^{(0)}$. Otherwise, $\rho_\lambda\ge\rho_0$ and $\mathcal R_\infty^{(\lambda)}\le\mathcal R_\infty^{(0)}$ imply
+\[
+\begin{aligned}
+\mathcal R_n^{(\lambda)}-\sigma^2
+&=(1-\rho_\lambda^{2n})(\mathcal R_\infty^{(\lambda)}-\sigma^2)\\
+&\le(1-\rho_0^{2n})(\mathcal R_\infty^{(0)}-\sigma^2)
+=\mathcal R_n^{(0)}-\sigma^2.
+\end{aligned}
+\]
+Finally, $\meff(n)=N\sigma^2/\mathcal R_n$ gives the sample size limit, matching the stationary variance of constant-step SGD \citep{moulines2011nonasymptotic}.\hfill$\square$
+
+\subsection{Proof of Proposition 2}
+For previous risk $R\ge0$, completing the square gives
+\[
+\begin{aligned}
+(1-fa)^2R+\sigma^2a^2
+&=(\sigma^2+f^2R)
+\left(a-\frac{fR}{\sigma^2+f^2R}\right)^2\\
+&\quad+h(R),\qquad
+h(R)=\frac{\sigma^2R}{\sigma^2+f^2R}.
+\end{aligned}
+\]
+Since $h$ is increasing, a lower current risk allows a lower risk at the next step. Let $R_0^\circ=\sigma^2$ and $R_n^\circ=h(R_{n-1}^\circ)$. Every schedule satisfies $\mathcal R_n\ge h(\mathcal R_{n-1})\ge h(R_{n-1}^\circ)=R_n^\circ$ by induction. Moreover,
+\[
+\frac1{R_n^\circ}
+=\frac1{R_{n-1}^\circ}+\frac{f^2}{\sigma^2},
+\qquad R_n^\circ=\frac{\sigma^2}{1+nf^2}.
+\]
+The minimizing step $a_n=f/(1+nf^2)\in[0,1]$ gives a nonnegative anchor and attains this bound at every generation. Hence,
+\[
+\meff(n)=N(1+nf^2),\qquad
+\frac{\meff(n)}{M_n}=\frac{1+nf^2}{1+nf}\longrightarrow f>0.
+\]
+The step decays as $a_n\sim1/(fn)$, the Robbins--Monro rate \citep{robbins1951stochastic}.\hfill$\square$
+
+\subsection{Proof of Proposition 3 and its condition}
+\label{app:ceiling}
+\paragraph{A ceiling from persistent copy loss.} If $\tau_n^2\ge\tau^2>0$, completing the square gives
+\[
+\mathcal R_n\ge g(\mathcal R_{n-1}),\qquad
+g(R)=\frac{\sigma^2(R+\tau^2)}{\sigma^2+f^2(R+\tau^2)}.
+\]
+This bound holds even if the unconstrained minimizing step lies outside $[0,1]$. The function $g$ is increasing. Its unique positive fixed point solves $f^2R(R+\tau^2)=\sigma^2\tau^2$, giving
+\[
+\mathcal R^\star=\tfrac12\bigl(\sqrt{\tau^4+4\sigma^2\tau^2/f^2}-\tau^2\bigr).
+\]
+Also, $g(R)-R$ is positive below $\mathcal R^\star$ and negative above it. Thus $x_0=\sigma^2$, $x_n=g(x_{n-1})$ stays between $\sigma^2$ and $\mathcal R^\star$ and converges monotonically to $\mathcal R^\star$. Induction gives $\mathcal R_n\ge x_n$, so
+\[
+\liminf_n\mathcal R_n\ge\mathcal R^\star,\qquad
+\sup_n\frac{\meff(n)}N\le
+\max\left\{1,\frac{\sigma^2}{\mathcal R^\star}\right\}.
+\]
+A positive risk floor gives a finite effective sample size ceiling, hence saturation and scaling collapse. For small $\tau$, $\mathcal R^\star\sim\sigma\tau/f$, giving $\sigma^2/\mathcal R^\star\sim f\sigma/\tau$.
+
+\paragraph{When the stated ceiling applies.} Proposition~3's ceiling holds at every generation only if $\mathcal R^\star\le\mathcal R_0=\sigma^2$. Otherwise it falls below the initial sample size, since $\meff(0)/N=1$. The maximum above includes this starting point. The asymptotic bound $\limsup_n\meff(n)/N\le\sigma^2/\mathcal R^\star$ holds without this condition. For TinyStories, constant normalized copy loss $\tau^2=0.088$, with $\sigma^2=1$ and $f=0.5$, gives a risk floor $\mathcal R^\star\approx0.551<1$. The predicted effective sample size ceiling is therefore $N/0.551\approx1.82N$. The condition holds in this setting.
+
+\paragraph{When copy loss shrinks fast enough.} Suppose $\tau_n^2=O(n^{-2})$ and use Proposition~2's schedule. Set $b_n=1+nf^2$, so $1-fa_n=b_{n-1}/b_n$. Multiplying \eqref{eq:inexact} by $b_n^2$ gives
+\[
+b_n^2\mathcal R_n=b_{n-1}^2\mathcal R_{n-1}
++b_{n-1}^2\tau_n^2+\sigma^2f^2.
+\]
+Summing over generations from $\mathcal R_0=\sigma^2$ gives
+\[
+\mathcal R_n=\frac{\sigma^2}{b_n}
++\frac{\sum_{k=1}^n b_{k-1}^2\tau_k^2}{b_n^2}.
+\]
+Since $b_{k-1}\le k$, each summand is $O(1)$. The sum is $O(n)$ and $b_n^2$ grows as $n^2$, proving $\mathcal R_n=O(1/n)$. Thus $\meff(n)/M_n$ stays bounded away from zero. This illustrates error control in inexact proximal methods \citep{rockafellar1976monotone}.\hfill$\square$
+
+\section{Growing-anchor setup on TinyStories}
+\label{app:experiments}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\columnwidth]{fig_lm_baselines.pdf}
+  \caption{TinyStories over generations 0--6. Constant $\lambda=5$ and growing anchors both use $2N$ extra KL contexts and twice the epochs (2 seeds per anchor). Left: test cross-entropy. Right: effective sample size from the real-data learning curve. Gray dashed lines mark generation 0. Bands show $\pm1$ SE.}
+  \label{fig:lm_baselines}
+\end{figure}
+
+\paragraph{Training setup.} The growing-anchor experiment uses the same 8.6M-parameter GPT and a batch of $N=10{,}000$ stories per generation. The initial model is fitted to $N$ real stories. Each of the next 12 generations receives 5,000 fresh stories and 5,000 sampled from the previous model, so $f=0.5$. The stories are shuffled without provenance labels. Each new model is trained from random initialization, while the previous model is frozen to provide the KL targets. Earlier batches are discarded.
+
+
+\paragraph{Increasing the anchor strength.} We use the schedule from Prop.~2:
+\[
+\lambda_n=\frac{1+nf^2}{f}-1=1+\frac n2,
+\qquad n=1,\ldots,12.
+\]
+Thus $\lambda_n$ increases from 1.5 to 7 in steps of 0.5. Later generations put more weight on preserving the previous model's predictions. This schedule uses the known experimental fraction $f$, so it is a benchmark for testing the theory.
+
+\paragraph{Keeping the two copying fixes.} At each generation, we sample $2N$ additional stories from the previous model and use their prefixes as extra KL contexts. These stories do not enter the data loss. We also train for 42 epochs, twice the original 21. Both the growing anchor and the constant $\lambda=5$ comparison use these settings.
+
+\paragraph{Baselines and evaluation.} We compare the growing schedule with the constant $\lambda=5$ anchor. Figure~\ref{fig:lm_baselines} compares both anchoring schedules with unregularized training and a fresh-only learner that starts over with $N$ new real stories each generation. We evaluate test cross-entropy and convert it to effective sample size using the same real-data learning curve. This tests whether increasing the anchor can extend the gains beyond the constant-anchor plateau.
+
+\paragraph{Predicted behavior.} With exact copying, Prop.~2 gives $\meff(n)=N(1+n/4)$, reaching $4N$ at generation 12. To account for imperfect copying, we express risk relative to its initial value and iterate \eqref{eq:inexact} from normalized risk 1, with normalized copy loss $\tau^2=0.088$. This predicts a peak near $1.6N$ around generation 7, followed by a decline to about $1.49N$ at generation 12. As the anchor grows, fresh data have less influence on each update. If copying keeps adding the same error, the fresh data eventually cannot offset it. These are predictions for the growing schedule. Figure~\ref{fig:lm_baselines} shows measured results for both anchoring schedules over the first six generations.
