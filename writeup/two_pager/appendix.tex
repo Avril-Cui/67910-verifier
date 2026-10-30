@@ -104,7 +104,7 @@ Since $b_{k-1}\le k$, each summand is $O(1)$. The sum is $O(n)$ and $b_n^2$ grow
 \begin{figure}[H]
   \centering
   \includegraphics[width=\columnwidth]{fig_lm_baselines.pdf}
-  \caption{TinyStories over generations 0--6. Constant $\lambda=5$ and growing anchors both use $2N$ extra KL contexts and twice the epochs (\rev{2 seeds per anchor, 3 per baseline}). Left: test cross-entropy. Right: effective sample size from the real-data learning curve. Gray dashed lines mark generation 0. Bands show $\pm1$ SE.}
+  \caption{TinyStories over generations 0--6. Constant $\lambda=5$ and growing anchors both use $2N$ extra KL contexts and twice the epochs (\rev{2 seeds per anchor, 3 per baseline}). Left: test cross-entropy. Right: effective sample size from the real-data learning curve. \rev{Gray dotted lines mark generation 0.} Bands show $\pm1$ SE.}
   \label{fig:lm_baselines}
 \end{figure}
 
@@ -133,4 +133,15 @@ Thus $\lambda_n$ increases from 1.5 to 7 in steps of 0.5. Later generations put 
   \label{fig:growing_measured}
 \end{figure}
 
-\rev{\paragraph{What would avoid scaling collapse.} By Prop.~3, a fixed-budget learner avoids scaling collapse only if the copy loss shrinks, as $\tau_n^2=O(n^{-2})$. There are two routes. First, a \emph{warm start}, initializing each generation from the previous model's weights, makes the copy nearly lossless. The anchor then only limits how far the model moves toward the new batch, which is the setting of Prop.~2, so a warm start with a growing anchor is the configuration the theory predicts to avoid scaling collapse. We keep random initialization, the standard protocol in recursive-training studies, and leave this as a test of the theory. Second, with random initialization, the compute spent on copying (extra KL contexts and epochs) can grow with $n$ so that $\tau_n$ shrinks. Either way, a learner that stores no data keeps improving only if something else grows: the fidelity of the copy, and the compute that buys it.}
+\rev{\paragraph{What would avoid scaling collapse.} By Prop.~3, a fixed-budget learner avoids scaling collapse only if the copy loss shrinks over generations, and $\tau_n^2=O(n^{-2})$ is enough. There are two routes. First, a \emph{warm start}, initializing each generation from the previous model's weights, makes the copy nearly lossless. The anchor then only limits how far the model moves toward the new batch, which is the setting of Prop.~2, so a warm start with a growing anchor is the configuration the theory predicts to avoid scaling collapse. We keep random initialization, the standard protocol in recursive-training studies, and leave this as a test of the theory. Second, with random initialization, the compute spent on copying (extra KL contexts and epochs) can grow with $n$ so that $\tau_n$ shrinks. Either way, a learner that stores no data keeps improving only if something else grows: the fidelity of the copy, and the compute that buys it.}
+
+\section{\rev{Spread of the tractable models}}
+\label{app:variance}
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.9\textwidth]{fig_tractable_variance.pdf}
+  \caption{\rev{Modelled spread relative to the truth for the runs of \cref{fig:tractable}: conditional label variance $\E_X[\hat p_n(X)(1-\hat p_n(X))]$ for logistic regression, covariance trace for the Gaussian, and density variance for KDE, each divided by its true value. Means over 200 trajectories, $\pm1$ SE.}}
+  \label{fig:tractable_variance}
+\end{figure*}
+
+\rev{KL measures both the location and the spread of the fitted model. \Cref{fig:tractable_variance} tracks spread on its own. Without anchoring, logistic models become overconfident: label variance falls to about $0.91$ of the truth, below the fresh-only $0.97$, as recursion compounds the overconfidence of finite-sample fits. With a constant anchor it rises to $0.99$, consistent with a larger effective sample size. The Gaussian covariance trace stays within about 2\% of the truth for every learner, even though the unregularized KL nearly triples, so spread alone does not show fidelity. KDE behaves differently. Each refit adds the kernel variance $h^2$ and only the fresh fraction resets it, so the variance ratio approaches $1+h^2/(f\sigma_\star^2)\approx1.19$ (target variance $\sigma_\star^2\approx4.31$, $h=0.4$, $f=0.2$) with or without anchoring. Anchoring with $\lambda=30$ only slows the approach: the ratio is $1.11$ at generation 100, against $1.19$ without anchoring.}
