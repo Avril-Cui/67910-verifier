@@ -74,7 +74,9 @@ def check_recursion(c):
     if not 0 < c['fresh_fraction'] < 1 or not fresh.is_integer():
         raise ValueError('fresh_fraction must give an integer number of fresh stories between 0 and N.')
     names = [v['name'] for v in c['variants']]
-    if not names or len(names) != len(set(names)) or not all(n.replace('_', '').isalnum() for n in names):
+    if not names and not c.get('baselines', BASELINES):
+        raise ValueError('Run at least one variant or baseline.')
+    if len(names) != len(set(names)) or not all(n.replace('_', '').isalnum() for n in names):
         raise ValueError('variants need distinct alphanumeric names.')
     for v in c['variants']:
         if set(v) - VARIANT_KEYS or not VARIANT_KEYS - OPTIONAL_KEYS <= set(v):

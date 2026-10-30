@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs on Engaging (called by from_mac.sh through ssh; also usable directly after logging in):
-#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status [predict|long|growing]
+#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status [predict|long|growing|baselines]
 set -eo pipefail
 cd ~/67910-verifier
 module load miniforge
@@ -9,7 +9,8 @@ case "${2:-predict}" in
   predict) CONFIG=language_model/tinystory_v2/config.json; RUN=ts2-predict-N10000-f50 ;;
   long)    CONFIG=language_model/tinystory_v2/config_long.json; RUN=ts2-long-kl5ctx2ep2-g12 ;;
   growing) CONFIG=language_model/tinystory_v2/config_growing.json; RUN=ts2-growing-ctx2ep2-g12 ;;
-  *) echo "run must be predict, long or growing" >&2; exit 2 ;;
+  baselines) CONFIG=language_model/tinystory_v2/config_baselines.json; RUN=ts2-baselines-g12 ;;
+  *) echo "run must be predict, long, growing or baselines" >&2; exit 2 ;;
 esac
 export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
 export SWEEP_OUT="$HOME/orcd/pool/recursive-lm/ts2-sweep"
@@ -50,6 +51,28 @@ for seed in b['seeds']:
                 print(f'  copied {task}/g{g:02d}')
 PY
     fi
+    if [ "${2:-predict}" = growing ] || [ "${2:-predict}" = baselines ]; then
+      echo ">>> Reusing generation 0 from the predict run (same start as the lambda=5 long run)"
+      python - "$HOME/orcd/pool/recursive-lm/ts2-predict-N10000-f50" "$OUT" <<'PY'
+import json, shutil, sys
+from pathlib import Path
+src, out = Path(sys.argv[1]), Path(sys.argv[2])
+a, b = json.loads((src / 'config.json').read_text()), json.loads((out / 'config.json').read_text())
+ignore = {'generations', 'seeds', 'baselines', 'variants'}
+if {k: v for k, v in a.items() if k not in ignore} != {k: v for k, v in b.items() if k not in ignore}:
+    sys.exit('Generation-0 settings differ from the predict run; refusing to reuse it.')
+model = 'code/language_model/tinystory_v2/model.py'
+if (src / model).read_bytes() != (out / model).read_bytes():
+    sys.exit('Model/training code differs from the predict run; refusing to reuse generation 0.')
+for seed in b['seeds']:
+    source, target = src / f'initial_s{seed}/g00', out / f'initial_s{seed}/g00'
+    if not (source / 'metrics.json').exists():
+        sys.exit(f'Missing finished generation 0: {source}')
+    if not target.exists():
+        shutil.copytree(source, target, ignore=shutil.ignore_patterns('training.pt*'))
+        print(f'  copied initial_s{seed}/g00')
+PY
+    fi
     echo ">>> Submit"
     python -m language_model.tinystory_v2.experiment submit --out "$OUT" --parallel 2
     squeue -u "$USER"
@@ -72,7 +95,7 @@ for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
 PY
     ;;
   *)
-    echo "usage: remote.sh launch|status [predict|long|growing]" >&2
+    echo "usage: remote.sh launch|status [predict|long|growing|baselines]" >&2
     exit 2
     ;;
 esac
