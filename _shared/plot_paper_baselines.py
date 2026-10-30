@@ -36,6 +36,8 @@ def main():
                         help='Output directory for the PNG preview.')
     parser.add_argument('--include-proposed', action='store_true',
                         help='Include the validation-selected constant-KL method.')
+    parser.add_argument('--include-growing', action='store_true',
+                        help='Also draw the Prop. 4.2 growing-anchor schedule (Gaussian only).')
     args = parser.parse_args()
     methods = METHODS + ('method2',) if args.include_proposed else METHODS
     figure_name = 'proposed_method_fixed_budget' if args.include_proposed else 'baseline_fixed_budget'
@@ -70,6 +72,8 @@ def main():
             'mixed_unregularized': ('Unregularized', '#D66545', '-'),
             'method2': ('Proposed (constant KL)', '#6654A3', '-'),
         }
+    if args.include_growing:
+        styles['method2_growing'] = ('Growing anchor (Prop. 4.2)', '#C08A1E', '-')
     fig, axes = plt.subplots(2, 3, figsize=(7.5, 4.0), sharex=True)
     fig.subplots_adjust(left=.09, right=.975, bottom=.19, top=.89,
                         wspace=.30, hspace=.43)
@@ -92,7 +96,8 @@ def main():
         with np.load(raw) as saved:
             np.testing.assert_allclose(saved[f'{METHODS[0]}__{risk_metric}'][:, 0],
                                        saved[f'{METHODS[1]}__{risk_metric}'][:, 0], atol=1e-13)
-            for method in methods:
+            case_methods = methods + (('method2_growing',) if args.include_growing and case == 'gaussian' else ())
+            for method in case_methods:
                 np.testing.assert_allclose(saved[f'{method}__{risk_metric}'][:, 0],
                                            saved[f'fresh_only__{risk_metric}'][:, 0], atol=1e-13)
                 count_key = 'training_count' if case == 'kde' else 'selected_count'
@@ -157,7 +162,9 @@ def main():
                for label, color, line in styles.values()]
     handles.append(Line2D([], [], color='#7D8793', ls=':', lw=1.2, label='True variance ratio = 1'))
     fig.legend(handles=handles, loc='lower center', bbox_to_anchor=(.5, .015),
-               ncol=len(handles), frameon=False, handlelength=2.2, columnspacing=1.35)
+               ncol=len(handles), frameon=False, handlelength=2.0 if len(handles) <= 4 else 1.6,
+               columnspacing=1.35 if len(handles) <= 4 else .9,
+               fontsize=None if len(handles) <= 4 else 7.2)
     stem = args.out / figure_name
     png_path = args.png_out / f'{figure_name}.png'
     fig.savefig(stem.with_suffix('.pdf'))

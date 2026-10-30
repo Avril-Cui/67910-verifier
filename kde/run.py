@@ -14,7 +14,7 @@ from .core import Config, METHODS, METRICS, simulate, truth, grid
 
 ROOT = Path(__file__).resolve().parent
 VALIDATION_SEED, TEST_SEED = 122025, 132025
-BANDWIDTHS, LAMBDAS = (.15, .25, .4), (1., 10., 30.)
+BANDWIDTHS, LAMBDAS = (.15, .25, .4), (1., 5., 10., 20., 30.)
 
 
 def task(args):

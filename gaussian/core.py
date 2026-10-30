@@ -2,7 +2,16 @@
 import numpy as np
 from _shared.config import Budget
 
-METHODS=('fresh_only','mixed_unregularized','method2')
+METHODS=('fresh_only','mixed_unregularized','method2','method2_growing')
+
+def growing_strength(c,n):
+    """Prop. 4.2 schedule: a_n=f/(1+n f^2), i.e. lambda_n=(1+n f^2)/f-1, with f=fresh/batch.
+
+This schedule uses the fresh fraction f, which the learner would not know in practice;
+it is the optimal schedule for the known-covariance Gaussian mean (oracle reference).
+"""
+    f=c.fresh/c.batch
+    return (1+n*f*f)/f-1
 
 def gaussian_truth(d):
     """Nonzero mean and non-diagonal covariance; learner never receives these."""
@@ -86,7 +95,8 @@ def simulate_gaussian(c,strength,seed,start,count,final_only=False):
                         mu,cov=states[m]
                         synthetic=mu+noise@np.linalg.cholesky(cov).T
                         data=np.vstack((real[:c.fresh],synthetic))[permutation]
-                    states[m]=gaussian_fit(data,states[m],strength if m=='method2' else 0.)
+                    lam=(strength if m=='method2' else growing_strength(c,n) if m=='method2_growing' else 0.)
+                    states[m]=gaussian_fit(data,states[m],lam)
                 mean,cov=states[m]
                 result[m]['mean'][local,n]=mean; result[m]['covariance'][local,n]=cov
                 result[m]['selected_count'][local,n]=c.batch

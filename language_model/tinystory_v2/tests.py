@@ -9,8 +9,8 @@ import torch
 from torch.nn import functional as F
 
 from .analysis import Curve
-from .common import (BOS, DATA_KEYS, EOS, check_recursion, config, file_hash, lossy_meff, read, reference_rows,
-                     rows_needed, tasks, theory_meff, write)
+from .common import (BOS, DATA_KEYS, EOS, check_recursion, config, file_hash, growing_meff, lossy_meff, read,
+                     reference_rows, rows_needed, tasks, theory_meff, variant, variant_strength, write)
 from .experiment import inputs, plan, report, submit
 from .model import GPT, fit, seed_all, token_losses
 from .run import run
@@ -19,6 +19,8 @@ from .run import run
 def tiny_config():
     c = config(Path(__file__).with_name('config_overnight.json'))
     c['variants'] = c['variants'] + [dict(name='kl2ctl', **{'lambda': 2}, anchor_factor=0, epoch_factor=1,
+                                          fresh=True, ce=True, control='distill'),
+                                     dict(name='klgrow', schedule='growing', anchor_factor=0, epoch_factor=1,
                                           fresh=True, ce=True, control='distill')]
     c.update(stories=4, fresh_fraction=.5, generations=2, length=4, layers=1, width=8, heads=2,
              vocab_size=260, eval_stories=2, microbatch=1, accumulation=2, checkpoint_steps=1,
@@ -65,7 +67,8 @@ class TinyStoryV2Tests(unittest.TestCase):
         c = tiny_config()
         self.assertEqual([t['id'] for t in tasks(c, 'recursion')],
                          ['initial_s3100', 'unregularized_s3100', 'fresh_reset_s3100', 'kl5_s3100', 'kl2_s3100',
-                          'kl5ctx2_s3100', 'kl5ep2_s3100', 'distill_s3100', 'distillctx2_s3100', 'kl2ctl_s3100'])
+                          'kl5ctx2_s3100', 'kl5ep2_s3100', 'distill_s3100', 'distillctx2_s3100', 'kl2ctl_s3100',
+                          'klgrow_s3100'])
         self.assertEqual([t['id'] for t in tasks(dict(c, baselines=[]), 'recursion')][:2],
                          ['initial_s3100', 'kl5_s3100'])
         with self.assertRaises(ValueError):
@@ -73,6 +76,12 @@ class TinyStoryV2Tests(unittest.TestCase):
                                                                                  control='kl5')]))
         check_recursion(dict(c, epochs=3))
         np.testing.assert_allclose(lossy_meff(.5, 5, [0.0] * 4), [theory_meff(.5, 5, n) for n in range(5)])
+        grow = variant(c, 'klgrow')
+        self.assertEqual([variant_strength(c, grow, n) for n in (1, 2, 4)], [1.5, 2.0, 3.0])
+        lambdas = [variant_strength(c, grow, n) for n in range(1, 5)]
+        np.testing.assert_allclose(lossy_meff(.5, lambdas, [0.0] * 4), [growing_meff(.5, n) for n in range(5)])
+        with self.assertRaises(ValueError):
+            check_recursion(dict(c, epochs=3, variants=[dict(grow, name='nolam', schedule='constant')]))
         self.assertLess(lossy_meff(.5, 5, [.2] * 4)[-1], lossy_meff(.5, 5, [.1] * 4)[-1])
         many = dict(c, seeds=[3100, 3101])
         self.assertNotIn('distill_s3101', [t['id'] for t in tasks(many, 'recursion')])
@@ -160,6 +169,9 @@ class TinyStoryV2Tests(unittest.TestCase):
             kl = read(out / 'kl5_s3100/g01/metrics.json')
             self.assertEqual((kl['reference_stories'], kl['recursive_stories'], kl['strength']), (2, 2, 5))
             self.assertIn('validation_kl_to_previous', kl['history'][-1])
+            grown = [read(out / f'klgrow_s3100/g0{n}/metrics.json')['strength'] for n in (1, 2)]
+            self.assertEqual(grown, [1.5, 2.0])
+            self.assertIn('KL growing', ' '.join(summary['methods']))
             reset = read(out / 'fresh_reset_s3100/g02/metrics.json')
             self.assertEqual((reset['reference_stories'], reset['recursive_stories']), (4, 0))
             self.assertEqual(len(kl['history']), resolved['epochs'])

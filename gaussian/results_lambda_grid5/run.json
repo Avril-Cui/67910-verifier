@@ -1,0 +1,27 @@
+{
+  "signature": {
+    "config": {
+      "batch": 200,
+      "fresh": 40,
+      "rounds": 100,
+      "d": 5,
+      "test_size": 2048,
+      "reference_size": 256,
+      "ridge": 0.0001
+    },
+    "trajectories": 200,
+    "validation_trajectories": 30,
+    "validation_seed": 102025,
+    "test_seed": 112025,
+    "code_hash": "db3405a41503516082fd740454702e6f58f0020165e3ab5e999d630d207d7b1f",
+    "lambdas": [
+      1.0,
+      5.0,
+      10.0,
+      20.0,
+      30.0
+    ]
+  },
+  "strength": 20.0,
+  "case": "gaussian"
+}

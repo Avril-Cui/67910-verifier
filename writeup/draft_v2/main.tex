@@ -1,0 +1,320 @@
+% ============================================================================
+%  Two-column paper template (ICML-style layout, tighter margins)
+%  Compile:  latexmk -pdf main.tex
+%       or:  pdflatex main && bibtex main && pdflatex main && pdflatex main
+%  Overleaf: upload the zip; the compiler is pdfLaTeX (the default).
+% ============================================================================
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage{paper}            % layout, fonts, headings, captions, natbib, hyperref
+% \usepackage[nonumbers]{paper}  % same, without page numbers
+
+% Optional packages
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{amssymb}
+
+% Your macros
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\wstar}{w^\star}
+\newcommand{\what}{\hat{w}}
+\newcommand{\rev}[1]{{\color{red}#1}}   % revision marker: remove the color later
+
+% ---------------------------------------------------------------------------
+\papertitle{\texorpdfstring{\rev{KL Anchoring for Recursive Training on Synthetic Data under a Fixed Budget}}{KL Anchoring for Recursive Training on Synthetic Data under a Fixed Budget}}
+\runningtitle{\rev{KL Anchoring for Recursive Training on Synthetic Data}}
+
+\begin{paperauthorlist}
+  \paperauthor{Avril Cui}{mit}
+  \paperauthor{Joy Zhuo}{mit}
+\end{paperauthorlist}
+\paperaffiliation{mit}{Massachusetts Institute of Technology, Cambridge, MA, USA.}
+\papercorrespondence{Avril Cui}{avrilcui@mit.edu}
+\papercorrespondence{Joy Zhuo}{joyzhuo@mit.edu}
+\papernotice{\emph{6.7910 Final Project}, Fall 2026.}
+
+\begin{document}
+\makepapertitle
+
+% ---------------------------------------------------------------------------
+% \begin{abstract}
+% Replace this paragraph with the abstract. State the problem (recursive training on
+% model-generated data), the question (can verification keep the loop stable, and when
+% does it help or hurt), the approach (linear-Gaussian recursion under replacement,
+% accumulation and replenishment; KL-guided selection, KL-regularized training and
+% complementary verifiers), and the main findings in one or two sentences each.
+% \end{abstract}
+
+% ---------------------------------------------------------------------------
+\section{Introduction}
+\label{sec:introduction}
+\paragraph{Why models train on their own outputs.} Generative models now produce text, images, and code at scale, much of it posted online, and their outputs are penetrating the training corpora for next-generation models: LAION-5B contains images from earlier generative models \citep{alemohammad2024mad}, and much web text in lower-resource languages is machine translated \citep{thompson2024shocking}. Public human-generated text is being exhausted in the near future \citep{villalobos2024position}. Synthetic samples generated from a fitted model provide no additional independent evidence about the underlying distribution beyond the information available to that model. Nevertheless, they can transmit information from historical real observations to subsequent generations when those observations are no longer retained or cannot be used. Therefore, synthetic data is often added to training corpora for models on purpose \citep{jordon2022synthetic,liu2024bestpractices}, for reasons like: (i)~it is cheaper and faster than human data, which matters most for supervised fine-tuning, where models increasingly write the demonstrations used to train their successors \citep{wang2023selfinstruct}; (ii)~training budgets are fixed due to limited compute and memory capacities, so filling part of each update with the current model's samples, alongside scarce fresh real data, can raise the \emph{effective sample size}, the number of real samples needed to match the learner's performance \citep{alemohammad2024mad}; and (iii)~it can protect privacy \citep{jordon2022synthetic}. In either case, we are now in the reality in which $\mathrm{GPT}_{n}$ is trained in part on the output of $\mathrm{GPT}_{1},\dots,\mathrm{GPT}_{n-1}$.
+
+\paragraph{Model collapse as a broken scaling law.} However, repeated training on synthetic data can propagate estimation errors, distort the learned distribution, and suppress rare events -- a phenomenon known as \emph{model collapse} \citep{shumailov2024collapse,alemohammad2024mad}. Following \citet{dohmatob2024tale}, we examine this phenomenon through its effects on statistical learning curves and scaling laws: synthetic recursive training can weaken the improvements ordinarily obtained from additional data, producing slower error reduction or persistent error floors. Let $P_\star$ denote the true distribution and define the expected risk of the generation-\(n\) model as $\mathcal R_n = \mathbb E\!\left[ D_{\mathrm{KL}}\!\left(P_\star\,\|\,\widehat P_n\right) \right]$. Let $\mathcal R_{\mathrm{real}}(m)$ be the corresponding risk of a specified reference estimator trained on $m$ independent real observations. In regimes where this reference obeys a power law, $\mathcal R_{\mathrm{real}}(m)\asymp C m^{-\beta}$, where the exponent $\beta>0$ represents its statistical learning rate.
+
+To quantify how effectively recursive learning uses real observations, define its effective sample size by $m_{\mathrm{eff}}(n) = \mathcal R_{\mathrm{real}}^{-1}(\mathcal R_n) \asymp \left(C/\mathcal R_n\right)^{1/\beta}$. If $M_n$ is the cumulative number of real observations supplied by generation $n$, then $\eta_n=m_\mathrm{eff}(n)/{M_n}$ measures efficiency relative to learning from all of them directly. In a setting with continuing fresh-data arrivals, the question is whether successive models improve at a rate commensurate with the real information they receive. Recursive learners can fall short of this benchmark in three nested ways.
+% As $M_n\to\infty$, a vanishing $\eta_n$ indicates a growing statistical disadvantage relative to learning from all available real observations.
+
+\begin{definition}[Degradation, saturation and scaling collapse]
+\label{def:collapse}
+Suppose $M_n\to\infty$. A recursive learning procedure
+(i)~\emph{degrades} if $\lim \inf_{n}\mathcal R_n>\mathcal R_0$, ending worse than its
+initial real-data fit;
+(ii)~\emph{saturates} if $\sup_n m_{\mathrm{eff}}(n)<\infty$, so its risk approaches a
+positive floor; 
+(iii)~exhibits \emph{scaling collapse} if $\eta_n\to 0$, equivalently
+$\mathcal R_n/\mathcal R_{\mathrm{real}}(M_n)\to\infty$ under the power-law benchmark.
+\end{definition}
+
+Each condition implies the next. Degradation is the failure studied under data replacement \citep{shumailov2024collapse}. Saturation is not caused by synthetic data alone: a memory-less learner refit on $N$ fresh samples saturates at $m_{\mathrm{eff}}=N$. The question is whether a fixed-budget learner can do better.
+
+\paragraph{Our setting and question.} Accumulating past data \citep{gerstgrasser2024inevitable,kazdan2025collapse}, adding fresh real data \citep{alemohammad2024mad,khelifa2026quantifying}, and verifying, filtering or editing synthetic samples \citep{feng2025beyond,yi2026escaping,fu2025selfverification,cai2026stabilizing,zhu2025synthesize} all mitigate collapse, but most keep an archive of past data, \rev{whose storage and training cost grow every generation, or rely on an imperfect, possibly biased verifier} to decide which samples to trust. We study the harder case: each generation trains on a fixed budget of $N$ examples, mostly sampled from the previous model (i.e., synthetic data) plus a few fresh real ones, with no stored history and no knowledge of which examples are synthetic. We ask: \emph{under a fixed training budget with continuing real data arrivals, how does synthetic data propagate estimation error across generations, what sets how fast and where the error settles, what characterizes the long-term distributional error, and can a learner keep improving across generations?}
+
+
+
+% ---------------------------------------------------------------------------
+
+\section{Problem Setup and Baseline}
+\label{sec:setup}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{baseline_fixed_budget.png}
+  \caption{Recursive baseline under a fixed budget ($N=200$: 40 fresh real and 160
+  synthetic observations per generation) against the fresh-only reference (200 new
+  real observations per generation). Top: true-to-model KL. Bottom: model variance
+  relative to the truth (label variance, covariance trace, density variance). Means
+  over 200 trajectories, $\pm1$ SE.}
+  \label{fig:baseline}
+\end{figure*}
+
+\paragraph{Generation process.}
+Let $P_\star$ be a fixed target distribution and $\mathcal A$ a learning procedure. Generation~0 fits $N$ real observations, $\widehat P_0=\mathcal A(D_0)$ with $D_0\sim P_\star^{\otimes N}$. Each later generation receives $r$ fresh real observations and fills the rest of its fixed budget with samples from the previous model,
+\begin{equation}
+  D_n^{\mathrm{real}}\sim P_\star^{\otimes r},\qquad
+  D_n^{\mathrm{syn}}\sim \widehat P_{n-1}^{\otimes(N-r)},
+  \label{eq:generation}
+\end{equation}
+and fits $\widehat P_n=\mathcal A(D_n^{\mathrm{real}}\cup D_n^{\mathrm{syn}})$. Every fit uses exactly $N$ observations, and $M_n=N+nr$ real observations have arrived by generation $n$. We use $N=200$ and $r=40$, so 80\% of each batch is synthetic.
+
+\paragraph{Learner information and memory.}
+The learner sees only the current batch, without provenance labels or the mixture ratio, and discards it after fitting; it keeps only the fitted model, which generates the next synthetic batch. $P_\star$ and provenance are used only by the simulator and the evaluator. For the \emph{recursive baseline}, $\mathcal A$ is plain maximum likelihood, with no filtering or regularization. \rev{Each generation's model is a fresh fit to its own batch: every fit in this paper is either closed-form or the unique optimum of a strictly convex objective, so the result does not depend on how the solver is initialized.}
+
+\paragraph{Model families.} We study conditional prediction and density estimation in three tractable settings: (1) \emph{Logistic regression:} $X\sim\mathcal N(0,I_5)$ and $Y\mid X\sim\mathrm{Bernoulli}(\sigma(1.5X_1+b_\star))$, with $b_\star=0$ (balanced) or $b_\star\approx-2.953$ (10\% positives). Synthetic examples pair fresh inputs with labels drawn from $\widehat P_{n-1}(\cdot\mid X)$, so recursion acts only on labels; fits use a $10^{-4}$ ridge with logistic cross-entropy. (2) \emph{Gaussian density:} the target is a 5-dimensional $\mathcal N(\mu_\star,\Sigma_\star)$, $\mu_\star=(-1,-0.5,0,0.5,1)$, with a rotated covariance of eigenvalues $(0.5,0.875,1.25,1.625,2)$; mean and full covariance are fit. (3) \emph{KDE:} the 1-dimensional bimodal target $0.65\,\mathcal N(-2,0.7^2)+0.35\,\mathcal N(2,1)$, with a Gaussian kernel of bandwidth $h=0.4$ (chosen \rev{from $\{0.15,0.25,0.4\}$ by fresh-only validation loss}), stored on a 512-bin grid.
+
+\paragraph{Reference and evaluation.}
+We compare recursive fitting against a \emph{fresh-only} reference, where a learner is trained on $N$ new real observations each generation without memory, so its risk is $\mathcal R_{\mathrm{real}}(N)$ throughout. Since it uses $N$ fresh observations rather than $r$, it is a benchmark rather than a lower bound.
+
+For evaluation, the risk is true-to-model KL divergence, $\mathcal R_n=\E[D_\text{KL}(P_\star\,\|\,\widehat P_n)]$. This is also the excess log loss over the truth: conditional KL averaged over 2{,}048 held-out inputs for logistic regression, closed form for the Gaussian, and grid KL for KDE.
+
+To track spread, we divide the model's variance by the true value, which are label variance $\E_X[\hat p_n(X)(1-\hat p_n(X))]$, covariance trace, and density variance, for the three settings respectively.
+
+\paragraph{Baseline results.}
+\cref{fig:baseline} reports 100 recursive generations over 200 independent trajectories. The recursive baseline \emph{degrades} (\cref{def:collapse}) in all three families. Within about ten generations its KL rises from the initial fit to a plateau 3--5 times the fresh-only level. At generation 100 the recursive and fresh-only KLs are $0.051$ vs $0.016$ for balanced logistic regression ($0.053$ vs $0.019$ with 10\% positives), $0.145$ vs $0.053$ for the Gaussian, and $0.119$ vs $0.026$ for KDE. For the parametric models this is an effective sample size of about 70, well below the initial 200, although 40 real observations arrive every generation.
+
+Spread distorts differently in each family. Logistic models become overconfident: label variance falls to about $0.91$ of the truth, below the fresh-only $0.97$, consistent with recursion compounding the overconfidence of finite-sample fits. Gaussian total variance stays within 2\% of the truth while KL nearly triples, so spread alone does not establish fidelity. KDE variance inflates to about $1.18$: each refit adds the kernel variance $h^2$, and only the real fraction $f=r/N$ resets it, giving a stationary ratio $1+h^2/(f\sigma_\star^2)\approx1.19$ for target variance $\sigma_\star^2\approx4.31$. Fresh data thus keep the error bounded but do not prevent degradation.
+
+These results show persistent distributional error under recursive fitting with fresh-data replenishment. They motivate investigating whether a modified learning procedure can reduce inherited error while retaining useful information from preceding generations.
+% ---------------------------------------------------------------------------
+
+\section{Method: KL-Anchored Recursion}
+\label{sec:method}
+
+\paragraph{Why KL.}
+Repeated refitting is usually described by two symptoms, together characterizing \emph{model collapse}: the mean drifts and the variance shrinks, erasing the tails \citep{shumailov2024collapse}. The KL divergence
+from the truth captures both, which is why we chose to investigate a KL-anchored recursion.
+
+\paragraph{Method.}
+Generation $n$ minimizes
+\begin{equation}
+\mathcal L_n(\theta)=\widehat{\mathcal L}(\theta;D_n)
++\lambda_n\,\E_{c\sim\nu}\bigl[D_\text{KL}\bigl(p_{\theta_{n-1}}(\cdot\mid c)\,\|\,p_\theta(\cdot\mid c)\bigr)\bigr],
+\label{eq:method}
+\end{equation}
+where $\widehat{\mathcal L}$ is the negative log-likelihood of the current batch, $\theta_{n-1}$ is the previous model, frozen during optimization, and $\nu$ is a distribution of conditioning inputs (dropped for unconditional models). The penalty keeps the new model's predictions close to the previous model's, so information is carried across generations by the parameters\rev{; no data are stored and provenance is not used.}
+
+\rev{In all three families the penalized fit is solved exactly. For logistic regression, $c=x$ and $\nu$ is uniform over 256 fixed unlabeled inputs drawn from the input distribution; the objective is strictly convex. For the Gaussian, the KL is in closed form and the minimizer matches the moments of the mixture of the batch and the previous model: with $a=1/(1+\lambda)$, batch mean $\bar x$ and batch covariance $C$,
+\begin{equation*}
+\begin{aligned}
+\mu_n&=a\bar x+(1-a)\mu_{n-1},\\
+\Sigma_n&=aC+(1-a)\Sigma_{n-1}+a(1-a)(\bar x-\mu_{n-1})(\bar x-\mu_{n-1})^{\!\top}.
+\end{aligned}
+\end{equation*}
+For KDE we use the kernel-smoothed loss, whose minimizer is $p_n=a\,\hat q_n+(1-a)\,p_{n-1}$ with $\hat q_n$ the KDE of $D_n$.}
+
+\paragraph{Analysis setting.} 
+We analyze our proposed method in the \rev{Gaussian mean-estimation} setting. To isolate the mechanism, let $P_\star=\mathcal N(\mu_\star,\Sigma)$ with known $\Sigma$, estimate only the mean, and write $f=r/N$. Every learner starts from the mean of $N$ real samples, so $\mathcal R_0=d/(2N)$. Under \eqref{eq:method}, generation $n$ sets $\hat\mu_n=a_n\bar Z_n+(1-a_n)\hat\mu_{n-1}$ with $a_n=1/(1+\lambda_n)$ and $\bar Z_n$ the batch mean. Given the previous model, $\bar Z_n=f\mu_\star+(1-f)\hat\mu_{n-1}+\xi_n$ with $\xi_n\sim\mathcal N(0,\Sigma/N)$, so the error $e_n=\hat\mu_n-\mu_\star$ and risk $\mathcal R_n=\tfrac12\E\|e_n\|^2_{\Sigma^{-1}}$ satisfy
+\begin{align}
+e_n&=(1-fa_n)\,e_{n-1}+a_n\xi_n,\label{eq:error}\\
+\mathcal R_n&=(1-fa_n)^2\,\mathcal R_{n-1}+\frac{d\,a_n^2}{2N}.\label{eq:risk}
+\end{align}
+The factor $1-fa_n$ is the share of the previous error carried forward. It governs error propagation and how fast the risk settles, and the noise term sets where it settles.
+
+\paragraph{Beyond the Gaussian.}
+The recursion is exact for the Gaussian mean but holds to first order for any well-specified regular model whose fits reach their maximum-likelihood optimum. Near the truth, $D_\text{KL}(p_{\theta'}\|p_\theta)\approx\frac12\|\theta-\theta'\|_I^2$ with $I$ the Fisher information, the mixed-batch fit is approximately $f\theta_\star+(1-f)\theta_{n-1}$ plus noise of covariance $I^{-1}/N$, and \eqref{eq:method} averages it with $\theta_{n-1}$ in the same metric. Hence \eqref{eq:error}--\eqref{eq:risk} and the results below hold asymptotically, with $d$ replaced by the number of parameters $k$ and $\Sigma^{-1}$ by $I$. Because the penalty measures change in predictions rather than parameters, this holds in any parameterization; a squared penalty on the weights would anchor directions unevenly unless $I$ is isotropic.
+
+\begin{proposition}[Constant anchoring]
+\label{prop:constant}
+For constant $\lambda\ge0$, let $\rho_\lambda=1-f/(1+\lambda)$. Then
+\[
+\mathcal R_n^{(\lambda)}=\rho_\lambda^{2n}\frac{d}{2N}
++\bigl(1-\rho_\lambda^{2n}\bigr)\frac{d}{2Nf\,[2(1+\lambda)-f]}.
+\]
+Moreover $\mathcal R_n^{(\lambda)}\le\mathcal R_n^{(0)}$ for all $n$, strictly for
+$n\ge1$ when $\lambda>0$, and
+$\mathcal R_\infty^{(\lambda)}/\mathcal R_\infty^{(0)}=(2-f)/(2(1+\lambda)-f)$.
+\end{proposition}
+
+\begin{proof}[Proof sketch]
+Solve \eqref{eq:risk}. Since $f(2-f)\le1$, the baseline rises from $\mathcal R_0$
+toward its limit. If $\mathcal R_\infty^{(\lambda)}\ge\mathcal R_0$, the anchored risk
+also rises, but toward a lower limit and more slowly ($\rho_\lambda>\rho_0$);
+otherwise it never exceeds $\mathcal R_0\le\mathcal R_n^{(0)}$.
+\end{proof}
+
+\paragraph{Connection to scaling.}
+Here $\mathcal R_{\mathrm{real}}(m)=d/(2m)$ exactly, so $\beta=1$, $m_\text{eff}(n)=d/(2\mathcal R_n)$ and $M_n=N(1+fn)$. By \cref{prop:constant}, the limiting effective sample size is $Nf[2(1+\lambda)-f]$. For $N=200$ and $f=0.2$, this is 72 without anchoring and 872 for $\lambda=10$, a 12.1-fold gain; at generation 100 the formula gives 803. Our experiments, which also estimate the covariance or fit logistic models, measure about 70 and 790--870. Both values stay bounded while $M_n$ grows, so constant anchoring \emph{saturates}: it raises the floor but still exhibits scaling collapse (\cref{def:collapse}). By the argument above, this conclusion holds to first order for any regular model. An anchor that grows with $n$ does not.
+
+\begin{proposition}[Growing anchoring]
+\label{prop:schedule}
+The schedule $a_n=f/(1+nf^2)$, i.e.\ $\lambda_n=(1+nf^2)/f-1$, gives
+$\mathcal R_n=d/(2N(1+nf^2))$, and no schedule $(a_n)$ achieves lower risk at any $n$.
+Hence $m_\text{eff}(n)=N(1+nf^2)$ and $\eta_n=(1+nf^2)/(1+nf)\to f$.
+\end{proposition}
+
+\begin{proof}[Proof sketch]
+Minimizing \eqref{eq:risk} over $a_n$ gives
+$a_n=f\mathcal R_{n-1}/(d/(2N)+f^2\mathcal R_{n-1})$. The resulting minimum increases
+with $\mathcal R_{n-1}$, so choosing each $a_n$ greedily is optimal; induction gives
+the formula.
+\end{proof}
+
+The schedule puts more weight on the accumulated estimate as it becomes more reliable, and recovers the real-data exponent $\beta=1$ up to a factor $1/f$. The synthetic rows add sampling noise but no information, and a learner that cannot tell them apart cannot remove it. The exact schedule is specific to this model and needs $f$, which our learner does not know. What generalizes is its growth rate: to first order in any regular model, any $\lambda_n\approx cn$ with $0<c<2f$ gives $\eta_n\to c(2f-c)/f>0$, by a standard stochastic-approximation argument. The prescription for large models is therefore an anchor strength that grows with the number of generations, in proportion to the information the previous model has accumulated.
+
+\rev{\paragraph{Connection to stochastic approximation.}
+\Cref{eq:error} is the error recursion of stochastic gradient descent on a quadratic with curvature $f$ and step size $a_n$, $e_{t+1}=(1-\eta\mu)e_t+\eta\xi_t$ with $\eta=a_n$ and $\mu=f$. The anchored update \eqref{eq:method} is a proximal step with the KL divergence as its Bregman divergence, so the inverse anchor strength $a_n=1/(1+\lambda_n)$ plays the role of a learning rate and the fresh fraction $f$ the role of curvature: synthetic rows contribute gradient noise but no pull toward $P_\star$. Both propositions are then familiar step-size results. The floor in \cref{prop:constant}, $\mathcal R_\infty=d\,a/(2Nf(2-fa))$, is the stationary variance of constant-step SGD \citep{moulines2011nonasymptotic}, and the schedule in \cref{prop:schedule}, $a_n\approx1/(fn)$, is the Robbins--Monro decay \citep{robbins1951stochastic}. Iterate averaging \citep{polyak1992acceleration} is the classical alternative to a decaying step. Penalties toward a previous model also appear in continual learning: Learning without Forgetting distills from the previous network \citep{li2018lwf}, and elastic weight consolidation uses a Fisher-weighted quadratic penalty \citep{kirkpatrick2017ewc}, the second-order approximation of our KL. One difference from standard stochastic approximation is that the noise depends on the iterate, since the synthetic rows are sampled from the current model; this is why the effective curvature is $f$ rather than~1.}
+
+\paragraph{Limits of the analysis.}
+At a fixed generation, a larger $\lambda$ is not always better: as $\lambda\to\infty$ the model stops updating and its risk stays at $\mathcal R_0$. The dominance in \cref{prop:constant} also relies on an unbiased initialization; strong anchoring delays correcting a biased start. The analysis assumes known covariance, whereas our experiments estimate it. Finally, anchoring cannot remove a bias that the fitting procedure reintroduces every generation. For KDE in the population limit, $p_n=(1-a)p_{n-1}+aK_h*(fp_\star+(1-f)p_{n-1})$, whose fixed point $p_\infty=K_h*(fp_\star+(1-f)p_\infty)$ does not depend on $\lambda$. Its variance is $\sigma_\star^2+h^2/f$, the inflation in \cref{fig:baseline}, so anchoring changes how fast KDE approaches its smoothing bias but not the bias itself. It can still reduce finite-sample variance.
+
+\rev{\paragraph{Inexact anchoring.}
+The analysis also assumes the penalized fit is solved exactly, so the new model inherits the previous one without loss. If the previous model can only be matched approximately, for example by a network re-trained from random initialization that sees the previous model's predictions on finitely many contexts, each generation adds a transfer error of risk $\tau^2$:
+\begin{equation}
+\mathcal R_n=(1-fa)^2\bigl(\mathcal R_{n-1}+\tau^2\bigr)+\frac{d\,a^2}{2N}.
+\label{eq:inexact}
+\end{equation}
+Its floor, $\mathcal R_\infty=\bigl[d\,a^2/(2N)+(1-fa)^2\tau^2\bigr]/\bigl[1-(1-fa)^2\bigr]$, diverges as $\lambda\to\infty$, so with $\tau^2>0$ the best constant anchor is finite and shrinks as $\tau^2$ grows. This mirrors inexact proximal-point methods, which converge only when the per-step errors are summable \citep{rockafellar1976monotone}. In the three families above the penalized fit is exact, so $\tau^2=0$.}
+
+\section{Results}
+\label{sec:results}
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{proposed_method_fixed_budget.png}
+  \caption{KL anchoring with constant strength (purple) against the unregularized
+  recursive baseline and the fresh-only reference, under the same fixed budget as
+  \cref{fig:baseline}. Top: true-to-model KL. Bottom: model variance relative to the
+  truth. Means over 200 test trajectories, $\pm1$ SE.}
+  \label{fig:results}
+\end{figure*}
+
+\begin{table}[t]
+  \caption{Predicted versus measured trajectories. Top: risk relative to the initial
+  fit, $\mathcal R_n/\mathcal R_0$, with theory from \cref{prop:constant} (known
+  covariance, mean only). Bottom: KDE variance ratio, with theory from the population
+  recursion and the measured initial value.}
+  \label{tab:theory}
+  \centering
+  \small
+  \begin{tabular}{llccc}
+    \toprule
+    & & $n=10$ & $n=50$ & $n=100$\\
+    \midrule
+    \multirow{3}{*}{$\lambda=0$}  & theory   & 2.76 & 2.78 & 2.78\\
+                                  & Gaussian & 2.77 & 2.70 & 2.72\\
+                                  & logistic & 2.72 & 2.94 & 3.06\\
+    \midrule
+    \multirow{3}{*}{$\lambda=10$} & theory   & 0.76 & 0.35 & 0.25\\
+                                  & Gaussian & 0.75 & 0.33 & 0.23\\
+                                  & logistic & 0.74 & 0.33 & 0.23\\
+    \midrule
+    \multicolumn{5}{l}{\emph{KDE variance ratio}}\\
+    \multirow{2}{*}{$\lambda=0$}  & theory   & 1.169 & 1.186 & 1.186\\
+                                  & measured & 1.158 & 1.165 & 1.194\\
+    \multirow{2}{*}{$\lambda=30$} & theory   & 1.044 & 1.077 & 1.107\\
+                                  & measured & 1.045 & 1.077 & 1.109\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Protocol.}
+All learners share the same random draws, so comparisons are paired. The anchor strength is constant and chosen from $\{1,10,30\}$ by final loss on 30 validation trajectories whose seeds are disjoint from the 200 test trajectories. Validation selects $\lambda=10$ for logistic regression and the Gaussian and $\lambda=30$ for KDE, whose bandwidth is first chosen on fresh-only validation. \rev{For KDE both choices lie at the top of their grids. Because the KDE fixed point does not depend on $\lambda$ (\cref{sec:method}), a larger $\lambda$ would only slow the approach to the same smoothing bias.}
+
+\paragraph{Parametric models.}
+KL anchoring reverses the degradation of \cref{sec:setup}: risk falls steadily instead of rising (\cref{fig:results}). At generation 100 its KL is $0.0038\pm0.0002$ for balanced logistic regression ($0.0038$ with 10\% positives), against $0.051$ unregularized and $0.016$ fresh-only, and $0.0122\pm0.0003$ for the Gaussian, against $0.145$ and $0.053$. That is 12--13 times lower than unregularized fitting and about 4 times lower than fresh-only, although fresh-only receives five times more real data each generation: the anchored learner accumulates information across generations, which a memoryless learner cannot. Spread recovers too. Label variance rises to $0.99$ of the truth, above the fresh-only $0.97$, and the covariance trace stays at $1.00$, consistent with a larger effective sample size reducing the overconfidence of finite-sample fits.
+
+\paragraph{Agreement with theory.}
+\Cref{prop:constant} assumes a known covariance and a Gaussian mean, yet it predicts
+both experiments to within about 10\% at every checkpoint (\cref{tab:theory}): the
+Gaussian also estimates its covariance, and logistic regression is covered by the
+first-order argument of \cref{sec:method}. This holds for the unregularized plateau
+and for the anchored trajectory. The anchored risk is nearly flat by generation
+100, as its predicted saturation at 872 effective samples implies: constant
+anchoring raises the floor about twelvefold but does not escape scaling collapse.
+
+\paragraph{KDE.}
+Anchoring helps KDE but does not fix it. Its KL at generation 100 is $0.058$, half
+the unregularized $0.119$ but above the fresh-only $0.026$, and still rising. The
+variance shows why. It follows the population recursion
+$v_n=v_\infty-(1-af)^n(v_\infty-v_0)$ to within $0.002$ at every checkpoint, toward
+the same fixed point $v_\infty=1+h^2/(f\sigma_\star^2)\approx1.19$ as the unregularized
+run. Anchoring with $\lambda=30$ lengthens the approach from a half-life of about 3
+generations to about 107, which is why validation at generation 100 prefers a large
+$\lambda$, but it cannot remove the smoothing bias.
+
+Together, the results confirm both sides of \cref{sec:method}. KL anchoring
+suppresses the sampling noise that synthetic data carries across generations, but
+not a bias that the fitting step reintroduces; and with constant strength it
+saturates, which motivates testing the growing schedule of \cref{prop:schedule}.
+
+
+
+% ---------------------------------------------------------------------------
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+% ---------------------------------------------------------------------------
+\appendix
+\section{Proofs}
+\label{app:proofs}
+\rev{Write $\sigma^2=d/(2N)=\mathcal R_0$ and $\rho=1-fa$, so \eqref{eq:risk} reads $\mathcal R_n=\rho^2\mathcal R_{n-1}+a^2\sigma^2$.
+
+\paragraph{Proof of \cref{prop:constant}.}
+For constant $a=1/(1+\lambda)$ the recursion is affine with fixed point $\mathcal R_\infty=a^2\sigma^2/(1-\rho^2)$. Since $1-\rho^2=fa(2-fa)$,
+\[
+\mathcal R_\infty=\frac{a\,\sigma^2}{f(2-fa)}=\frac{d}{2Nf\,[2(1+\lambda)-f]},
+\]
+and $\mathcal R_n-\mathcal R_\infty=\rho^{2}(\mathcal R_{n-1}-\mathcal R_\infty)$ gives $\mathcal R_n=\rho^{2n}\mathcal R_0+(1-\rho^{2n})\mathcal R_\infty$. For dominance, note $\mathcal R^{(0)}_\infty=\sigma^2/(f(2-f))\ge\sigma^2$ because $f(2-f)\le1$, so $\mathcal R^{(0)}_n$ increases from $\mathcal R_0$ and $\mathcal R^{(0)}_n\ge\mathcal R_0$ for all $n$. If $\mathcal R^{(\lambda)}_\infty\le\mathcal R_0$, then $\mathcal R^{(\lambda)}_n$ is a convex combination of $\mathcal R_0$ and $\mathcal R^{(\lambda)}_\infty$ and never exceeds $\mathcal R_0\le\mathcal R^{(0)}_n$. Otherwise
+\[
+\begin{aligned}
+\mathcal R^{(\lambda)}_n-\mathcal R_0&=(1-\rho_\lambda^{2n})(\mathcal R^{(\lambda)}_\infty-\mathcal R_0)\\
+&\le(1-\rho_0^{2n})(\mathcal R^{(0)}_\infty-\mathcal R_0)=\mathcal R^{(0)}_n-\mathcal R_0,
+\end{aligned}
+\]
+because $\rho_\lambda\ge\rho_0=1-f\ge0$ and $\mathcal R^{(\lambda)}_\infty\le\mathcal R^{(0)}_\infty$. Both inequalities are strict for $\lambda>0$, $n\ge1$ and $f<1$. The ratio of limits follows from the closed form.
+
+\paragraph{Proof of \cref{prop:schedule}.}
+For a given $\mathcal R_{n-1}$, the right side of \eqref{eq:risk} is a convex quadratic in $a_n$, minimized at $a_n=f\mathcal R_{n-1}/(\sigma^2+f^2\mathcal R_{n-1})$ with minimum
+\[
+h(\mathcal R_{n-1})=\frac{\sigma^2\mathcal R_{n-1}}{\sigma^2+f^2\mathcal R_{n-1}}.
+\]
+Because $h$ is increasing, any schedule satisfies $\mathcal R_n\ge h(\mathcal R_{n-1})\ge h(\mathcal R^\star_{n-1})=\mathcal R^\star_n$ by induction, where $\mathcal R^\star$ is the greedy sequence; so the greedy schedule is optimal at every $n$. The greedy sequence satisfies $1/\mathcal R^\star_n=1/\mathcal R^\star_{n-1}+f^2/\sigma^2$, hence $\mathcal R^\star_n=\sigma^2/(1+nf^2)$ and $a_n=f/(1+nf^2)$.
+
+\paragraph{Linear growth.}
+For $\lambda_n=cn$, $a_n\approx1/(cn)$. Substituting $\mathcal R_n\approx K/n$ into \eqref{eq:risk} and matching terms of order $n^{-2}$ gives $K(2f/c-1)=\sigma^2/c^2$, which has a positive solution only for $0<c<2f$: $K=\sigma^2/(c(2f-c))$. Then $m_{\mathrm{eff}}(n)=N\sigma^2/\mathcal R_n\approx Nc(2f-c)\,n$ and $\eta_n=m_{\mathrm{eff}}(n)/(N(1+fn))\to c(2f-c)/f$, which is maximized at $c=f$ with value $f$, matching \cref{prop:schedule}.}
+
+\section{Additional Experiments}
+\label{app:experiments}
+More results.
+
+\end{document}

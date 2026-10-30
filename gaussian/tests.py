@@ -48,7 +48,7 @@ class FixedBudgetTests(unittest.TestCase):
 
     def test_all_real_gaussian_reduces_to_fresh_only(self):
         a = simulate_gaussian(self.config(fresh=30), 0.0, 3, 0, 2)
-        for m in a:
+        for m in (k for k in a if k != 'method2_growing'):  # the growing anchor never has lambda=0
             np.testing.assert_allclose(a[m]['mean'], a['fresh_only']['mean'], atol=1e-14)
             np.testing.assert_allclose(a[m]['covariance'], a['fresh_only']['covariance'], atol=1e-14)
 

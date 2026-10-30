@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs on Engaging (called by from_mac.sh through ssh; also usable directly after logging in):
-#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status [predict|long]
+#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status [predict|long|growing]
 set -eo pipefail
 cd ~/67910-verifier
 module load miniforge
@@ -8,7 +8,8 @@ source activate recursive-lm
 case "${2:-predict}" in
   predict) CONFIG=language_model/tinystory_v2/config.json; RUN=ts2-predict-N10000-f50 ;;
   long)    CONFIG=language_model/tinystory_v2/config_long.json; RUN=ts2-long-kl5ctx2ep2-g12 ;;
-  *) echo "run must be predict or long" >&2; exit 2 ;;
+  growing) CONFIG=language_model/tinystory_v2/config_growing.json; RUN=ts2-growing-ctx2ep2-g12 ;;
+  *) echo "run must be predict, long or growing" >&2; exit 2 ;;
 esac
 export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
 export SWEEP_OUT="$HOME/orcd/pool/recursive-lm/ts2-sweep"
@@ -55,6 +56,7 @@ PY
     ;;
   status)
     squeue -u "$USER"
+    cd "$OUT/code"  # each run reports with its own frozen copy of the code
     python -m language_model.tinystory_v2.experiment status --out "$OUT"
     python -m language_model.tinystory_v2.experiment plot --out "$OUT" \
       || echo "(plot needs generation 0 to finish first)"
@@ -70,7 +72,7 @@ for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
 PY
     ;;
   *)
-    echo "usage: remote.sh launch|status [predict|long]" >&2
+    echo "usage: remote.sh launch|status [predict|long|growing]" >&2
     exit 2
     ;;
 esac

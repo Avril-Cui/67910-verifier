@@ -1,8 +1,8 @@
 #!/bin/bash
 # Run on your Mac from anywhere:
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch [predict|long]  # sync code, plan + submit
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" status [predict|long]  # progress + redraw figures
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" fetch  [predict|long]  # figures + summary -> reports/
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch [predict|long|growing]  # sync code, plan + submit
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" status [predict|long|growing]  # progress + redraw figures
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" fetch  [predict|long|growing]  # figures + summary -> reports/
 # The second argument picks the run (default: predict).
 # One SSH connection is opened first, so you type your password and approve Duo once;
 # the following rsync/ssh/scp steps reuse it for 15 minutes.
@@ -13,7 +13,8 @@ HOST="avrilcui@orcd-login.mit.edu"
 case "$WHICH" in
   predict) RUN="ts2-predict-N10000-f50" ;;
   long)    RUN="ts2-long-kl5ctx2ep2-g12" ;;
-  *) echo "run must be predict or long" >&2; exit 2 ;;
+  growing) RUN="ts2-growing-ctx2ep2-g12" ;;
+  *) echo "run must be predict, long or growing" >&2; exit 2 ;;
 esac
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 mkdir -p "$HOME/.ssh"
@@ -46,7 +47,7 @@ case "$ACTION" in
     done
     ;;
   *)
-    echo "usage: bash from_mac.sh launch|status|fetch [predict|long]" >&2
+    echo "usage: bash from_mac.sh launch|status|fetch [predict|long|growing]" >&2
     exit 2
     ;;
 esac

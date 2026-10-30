@@ -3,7 +3,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .common import fresh_count, lossy_meff, read, theory_meff, variant, write
+from .common import fresh_count, growing_meff, lossy_meff, read, theory_meff, variant, write
 
 COLORS = {'unregularized': '#D66545', 'kl': '#6654A3', 'fresh_reset': '#168A80',
           'cumulative': '#407BA7', 'initial': '#7D8793'}
@@ -111,6 +111,8 @@ def describe(c, task):
         extras.append(f'+{v["anchor_factor"]:g}N KL contexts')
     if v['epoch_factor'] != 1:
         extras.append(f'{v["epoch_factor"]:g}x epochs')
+    if v.get('schedule') == 'growing':
+        return r'KL growing $\lambda_n=(1+nf^2)/f-1$' + (f' ({", ".join(extras)})' if extras else ''), 'growing'
     if not v['fresh'] or not v['ce']:
         name = 'Distill only (no fresh data, KL only)' if not v['fresh'] and not v['ce'] else f'KL variant {v["name"]}'
         return name + (f' ({", ".join(extras)})' if extras else ''), None
@@ -185,20 +187,22 @@ def report_recursion(root, c, plan):
                          standard_error=None if se is None else se.tolist(),
                          measured_meff_over_N=[None if np.isnan(v) else float(v) for v in measured])
             if lam is not None:
-                theory = np.array([theory_meff(f, lam, n) for n in x])
+                theory = np.array([growing_meff(f, n) if lam == 'growing' else theory_meff(f, lam, n) for n in x])
                 predicted = curve.ce(theory * N)
                 if lam not in theory_drawn:
                     theory_drawn.add(lam)
                     tcolor = COLORS['unregularized'] if lam == 0 else '#444444'
+                    tname = 'growing' if lam == 'growing' else rf'$\lambda={lam:g}$'
                     axes[0].plot(x, predicted, color=tcolor, linestyle=':', linewidth=1.3)
                     axes[1].plot(x, theory, color=tcolor, linestyle=':', linewidth=1.3)
-                    axes[1].annotate(rf'theory $\lambda={lam:g}$', (x[-1], theory[-1]), fontsize=7,
+                    axes[1].annotate(f'theory {tname}', (x[-1], theory[-1]), fontsize=7,
                                      textcoords='offset points', xytext=(3, 0), color=tcolor)
                 entry.update(theory_meff_over_N=theory.tolist(),
                              predicted_test_nll=[None if np.isnan(v) else float(v) for v in predicted])
                 control = variant(c, task['variant']).get('control') if task['method'] == 'kl' else None
                 if control in copy_loss:
-                    lossy = np.asarray(lossy_meff(f, lam, copy_loss[control]))
+                    schedule = [(1 + n * f * f) / f - 1 for n in range(1, len(copy_loss[control]) + 1)] if lam == 'growing' else lam
+                    lossy = np.asarray(lossy_meff(f, schedule, copy_loss[control]))
                     steps = np.arange(len(lossy))
                     axes[0].plot(steps, curve.ce(lossy * N), color=color, linestyle='-.', linewidth=1.2)
                     axes[1].plot(steps, lossy, color=color, linestyle='-.', linewidth=1.2)

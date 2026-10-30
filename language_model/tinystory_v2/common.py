@@ -61,8 +61,9 @@ def config(path):
     return c
 
 
-VARIANT_KEYS = {'name', 'lambda', 'anchor_factor', 'epoch_factor', 'fresh', 'ce', 'seeds', 'control'}
-OPTIONAL_KEYS = {'seeds', 'control'}
+VARIANT_KEYS = {'name', 'lambda', 'anchor_factor', 'epoch_factor', 'fresh', 'ce', 'seeds', 'control', 'schedule'}
+OPTIONAL_KEYS = {'seeds', 'control', 'schedule', 'lambda'}
+SCHEDULES = ('constant', 'growing')
 BASELINES = ('unregularized', 'fresh_reset')
 
 
@@ -78,9 +79,14 @@ def check_recursion(c):
     for v in c['variants']:
         if set(v) - VARIANT_KEYS or not VARIANT_KEYS - OPTIONAL_KEYS <= set(v):
             raise ValueError(f'variant {v["name"]}: use the keys {sorted(VARIANT_KEYS)} (seeds, control optional).')
+        if v.get('schedule', 'constant') not in SCHEDULES:
+            raise ValueError(f'variant {v["name"]}: schedule must be one of {SCHEDULES}.')
+        if v.get('schedule', 'constant') == 'constant' and 'lambda' not in v:
+            raise ValueError(f'variant {v["name"]}: a constant schedule needs lambda.')
         if 'control' in v and (v['control'] not in names or variant(c, v['control'])['fresh']):
             raise ValueError(f'variant {v["name"]}: control must name a distillation (fresh=false) variant.')
-        if not (np.isfinite(v['lambda']) and v['lambda'] > 0 and v['anchor_factor'] >= 0 and v['epoch_factor'] > 0):
+        if not (np.isfinite(v.get('lambda', 1.0)) and v.get('lambda', 1.0) > 0 and v['anchor_factor'] >= 0
+                and v['epoch_factor'] > 0):
             raise ValueError(f'variant {v["name"]}: lambda > 0, anchor_factor >= 0, epoch_factor > 0.')
         if not set(v.get('seeds', c['seeds'])) <= set(c['seeds']):
             raise ValueError(f'variant {v["name"]}: seeds must be a subset of seeds.')
@@ -90,6 +96,21 @@ def check_recursion(c):
 
 def variant(c, name):
     return next(v for v in c['variants'] if v['name'] == name)
+
+
+def variant_strength(c, v, generation):
+    """Anchor strength at a generation: constant lambda, or the Prop. 4.2 schedule
+    lambda_n = (1 + n f^2)/f - 1 with f the fresh fraction (an oracle choice: the learner's
+    objective still never sees provenance, but the schedule uses the known mixture fraction)."""
+    if v.get('schedule', 'constant') == 'growing':
+        f = c['fresh_fraction']
+        return (1 + generation * f * f) / f - 1
+    return v['lambda']
+
+
+def growing_meff(f, n):
+    """Prop. 4.2 with an exact anchor: m_eff / N = 1 + n f^2."""
+    return 1 + n * f * f
 
 
 def variant_epochs(c, v):
@@ -154,8 +175,10 @@ def lossy_meff(f, lam, copy_loss):
     KL only), i.e. what re-learning the previous model from scratch loses. tau2 = 0 gives Prop. 3.1.
     Returns m_eff / N for generations 0..len(copy_loss).
     """
-    a, value, out = 1 / (1 + lam), 1.0, [1.0]
-    for tau2 in copy_loss:
+    value, out = 1.0, [1.0]
+    for n, tau2 in enumerate(copy_loss, start=1):
+        strength = lam[n - 1] if isinstance(lam, (list, tuple)) else lam  # per-generation schedule allowed
+        a = 1 / (1 + strength)
         value = (1 - f * a) ** 2 * (value + tau2) + a * a
         out.append(1 / value)
     return out

@@ -9,7 +9,7 @@ import numpy as np
 import torch
 
 from .common import (check_data, check_recursion, config, digest, file_hash, read, reference_rows, rows_needed,
-                     source_hash, tasks, variant, variant_epochs, write)
+                     source_hash, tasks, variant, variant_epochs, variant_strength, write)
 from .model import atomic_save, evaluate, fit, load_model, sample, seed_all, story_statistics
 
 
@@ -97,7 +97,7 @@ def run_recursion(c, data, root, folder, task, device, stop, evaluation):
                 extra = (np.asarray(extra[0]), np.asarray(extra[1]))
         permutation = np.random.default_rng(seed).permutation(len(batch))
         batch, sizes, fresh = batch[permutation], sizes[permutation], fresh[permutation]
-        strength = v['lambda'] if v is not None and generation else 0.0
+        strength = variant_strength(c, v, generation) if v is not None and generation else 0.0
         ce_weight = 1.0 if v is None or v['ce'] or not generation else 0.0
         epochs = variant_epochs(c, v) if v is not None and generation else c['epochs']
         anchor = teacher if v is not None else None

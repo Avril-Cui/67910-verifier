@@ -1,0 +1,178 @@
+% paper.sty -- two-column conference layout modelled on the ICML 2025 style,
+% with tighter margins. Self-contained: needs only standard TeX Live packages.
+%
+% Options:
+%   preprint (default)  page numbers and running header
+%   nonumbers           no page numbers
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{paper}[2026/10/26 Two-column paper layout]
+
+\newif\if@pagenumbers \@pagenumberstrue
+\DeclareOption{preprint}{}
+\DeclareOption{nonumbers}{\@pagenumbersfalse}
+\ProcessOptions\relax
+
+% ---------- Page geometry (ICML: 6.75in x 9in text; here 7.3in x 9.75in) ----------
+\RequirePackage[letterpaper,
+  left=0.6in, right=0.6in, top=0.7in, bottom=0.65in,
+  headheight=12pt, headsep=10pt, footskip=20pt,
+  columnsep=0.25in]{geometry}
+
+% ---------- Fonts ----------
+\RequirePackage[T1]{fontenc}
+\RequirePackage{times}             % Times text, Computer Modern math (as in ICML)
+\RequirePackage[protrusion=true,expansion=true]{microtype}
+
+% ---------- Paragraphs: no indent, small gap (ICML convention) ----------
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt plus 1pt minus 1pt}
+\AtBeginDocument{\raggedbottom}   % no stretched gaps between paragraphs
+
+% ---------- Math, tables, figures ----------
+\RequirePackage{amsmath,amssymb,amsthm,mathtools}
+\RequirePackage{booktabs,multirow,array,tabularx}
+\RequirePackage{graphicx}
+\RequirePackage{xcolor}
+\RequirePackage{enumitem}
+\setlist{itemsep=1pt,topsep=2pt,parsep=0pt,partopsep=0pt,leftmargin=1.2em}
+
+% ---------- Section headings: "1. Introduction", "3.1. Setup" ----------
+\RequirePackage{titlesec}
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\itshape}{\thesubsubsection.}{0.5em}{}
+\titleformat{\paragraph}[runin]{\normalsize\bfseries}{}{0pt}{}
+\titlespacing*{\section}{0pt}{10pt plus 2pt minus 2pt}{5pt plus 1pt}
+\titlespacing*{\subsection}{0pt}{8pt plus 2pt minus 2pt}{4pt plus 1pt}
+\titlespacing*{\subsubsection}{0pt}{6pt plus 2pt minus 1pt}{3pt}
+\titlespacing*{\paragraph}{0pt}{4pt plus 1pt}{0.6em}
+
+% ---------- Captions: "Figure 1." in italics, text small ----------
+\RequirePackage[font=small,labelfont=it,labelsep=period,
+  justification=justified,singlelinecheck=true,skip=4pt]{caption}
+\captionsetup[table]{position=top,skip=3pt}
+\setlength{\textfloatsep}{10pt plus 2pt minus 3pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{10pt plus 2pt minus 3pt}
+\setlength{\dblfloatsep}{8pt plus 2pt minus 2pt}
+
+% ---------- Citations and links (author-year, dark blue) ----------
+\RequirePackage[round,authoryear]{natbib}
+\setlength{\bibsep}{2pt plus 1pt}
+\definecolor{paperblue}{rgb}{0,0.08,0.45}
+\RequirePackage[hyphens]{url}
+\RequirePackage[colorlinks=true,linkcolor=paperblue,citecolor=paperblue,
+  urlcolor=paperblue,bookmarks=true]{hyperref}
+\RequirePackage[capitalise,nameinlink]{cleveref}
+\crefname{section}{Section}{Sections}
+\crefname{appendix}{Appendix}{Appendices}
+
+% ---------- Theorems ----------
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{assumption}[theorem]{Assumption}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% ---------- Running header: short title + rule ----------
+\RequirePackage{fancyhdr}
+\newcommand{\@runningtitle}{}
+\newcommand{\runningtitle}[1]{\renewcommand{\@runningtitle}{#1}}
+\fancypagestyle{paperbody}{%
+  \fancyhf{}%
+  \fancyhead[C]{\small\bfseries\@runningtitle}%
+  \if@pagenumbers\fancyfoot[C]{\thepage}\fi
+  \renewcommand{\headrulewidth}{1pt}%
+  \renewcommand{\footrulewidth}{0pt}}
+\fancypagestyle{paperfirst}{%
+  \fancyhf{}%
+  \if@pagenumbers\fancyfoot[C]{\thepage}\fi
+  \renewcommand{\headrulewidth}{0pt}%
+  \renewcommand{\footrulewidth}{0pt}}
+\pagestyle{paperbody}
+
+% ---------- Title block ----------
+% Usage (see main.tex):
+%   \papertitle{...}
+%   \begin{paperauthorlist}
+%     \paperauthor{Name}{aff1,aff2}  ...
+%   \end{paperauthorlist}
+%   \paperaffiliation{aff1}{Dept, University}
+%   \papercorrespondence{Name}{email}
+%   \makepapertitle
+\newcommand{\@papertitle}{}
+\newcommand{\papertitle}[1]{\renewcommand{\@papertitle}{#1}%
+  \hypersetup{pdftitle={#1}}}
+
+% affiliations are numbered in order of first use
+\newcounter{paperaff}
+\newcommand{\@registeraff}[1]{%
+  \@ifundefined{paperaffnum@#1}{%
+    \stepcounter{paperaff}%
+    \expandafter\xdef\csname paperaffnum@#1\endcsname{\arabic{paperaff}}}{}}
+\newcommand{\@affnum}[1]{\csname paperaffnum@#1\endcsname}
+\newcommand{\@authorlist}{}
+\newif\if@firstauthor
+\newenvironment{paperauthorlist}{\global\@firstauthortrue\gdef\@authorlist{}}{}
+\newcommand{\paperauthor}[2]{%
+  \if@firstauthor\global\@firstauthorfalse\else
+    \g@addto@macro\@authorlist{\hspace{0.9em}\ignorespaces}\fi
+  \@for\@a:=#2\do{\@registeraff{\@a}}%
+  \def\@affs{}\def\@sep{}%
+  \@for\@a:=#2\do{\edef\@affs{\@affs\@sep\@affnum{\@a}}\def\@sep{,}}%
+  \edef\@tmp{\noexpand\mbox{#1\noexpand\textsuperscript{\noexpand\normalfont\@affs}}}%
+  \expandafter\g@addto@macro\expandafter\@authorlist\expandafter{\@tmp}}
+\newcommand{\@afflist}{}
+\newcommand{\paperaffiliation}[2]{%
+  \@registeraff{#1}%
+  \edef\@tmp{\noexpand\textsuperscript{\@affnum{#1}}}%
+  \expandafter\g@addto@macro\expandafter\@afflist\expandafter{\@tmp#2\space}}
+\def\@corresp{}
+\newcommand{\papercorrespondence}[2]{%
+  \ifx\@corresp\@empty\gdef\@corresp{Correspondence to: #1 \textless\href{mailto:#2}{#2}\textgreater}%
+  \else\g@addto@macro\@corresp{, #1 \textless\href{mailto:#2}{#2}\textgreater}\fi}
+\def\@papernotice{}
+\newcommand{\papernotice}[1]{\gdef\@papernotice{#1}}
+
+\newcommand{\makepapertitle}{%
+  \twocolumn[{%
+    \vspace*{0.05in}%
+    \hrule height 1.2pt
+    \vspace{0.14in}%
+    \centering{\LARGE\bfseries\@papertitle\par}%
+    \vspace{0.14in}%
+    \hrule height 0.8pt
+    \vspace{0.13in}%
+    {\normalsize\bfseries\@authorlist\par}%
+    \vspace{0.16in}}]%
+  \thispagestyle{paperfirst}%
+  % affiliations as an unnumbered footnote in the first column
+  \begingroup\begin{NoHyper}%
+    \renewcommand{\thefootnote}{}%
+    \renewcommand{\@makefntext}[1]{\noindent##1}%
+    \footnotetext{\@afflist
+      \ifx\@corresp\@empty\else\@corresp.\fi
+      \ifx\@papernotice\@empty\else\par\vspace{3pt}\@papernotice\fi}%
+  \end{NoHyper}\endgroup
+  \setcounter{footnote}{0}}
+
+% ---------- Abstract: centred heading, indented block (in the first column) ----------
+\renewenvironment{abstract}{%
+  \begin{center}\vspace{-2pt}{\large\bfseries Abstract}\end{center}%
+  \vspace{-6pt}%
+  \list{}{\leftmargin=0.22in\rightmargin=0.22in\listparindent=0pt
+          \itemindent=0pt\parsep=4pt}\item\relax}%
+ {\endlist\vspace{2pt}}
+
+% ---------- Appendix ----------
+\let\@oldappendix\appendix
+\renewcommand{\appendix}{\@oldappendix
+  \titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}}
+
+\endinput

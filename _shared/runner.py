@@ -15,7 +15,7 @@ from .io import flatten
 
 REPO = Path(__file__).resolve().parents[1]
 VALIDATION, TEST = 102025, 112025
-LAMBDAS = (1., 10., 30.)
+LAMBDAS = (1., 5., 10., 20., 30.)
 
 
 def fingerprint(family):
