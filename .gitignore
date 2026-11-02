@@ -14,3 +14,13 @@ logs/
 .venv-diffusion/
 diffusion/data/
 diffusion/results/
+
+# LaTeX build byproducts
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
