@@ -114,9 +114,9 @@ From your **Mac terminal**:
 
 ```bash
 cd "/Users/xiaokeai/Desktop/Class Work/6.7910/Final Project/67910-verifier"
-mkdir -p reports writeup/language_model_overnight12
+mkdir -p reports
 scp avrilcui@orcd-login.mit.edu:orcd/pool/recursive-lm/overnight-cv5-final12/final/comparison.png reports/language_model_overnight12.png
-scp avrilcui@orcd-login.mit.edu:orcd/pool/recursive-lm/overnight-cv5-final12/final/summary.json writeup/language_model_overnight12/summary.json
+scp avrilcui@orcd-login.mit.edu:orcd/pool/recursive-lm/overnight-cv5-final12/final/summary.json reports/language_model_overnight12_summary.json
 open reports/language_model_overnight12.png
 ```
 

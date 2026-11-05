@@ -15,7 +15,7 @@
 
 \newcommand{\E}{\mathbb{E}}
 \newcommand{\meff}{m_{\mathrm{eff}}}
-\newcommand{\rev}[1]{#1}   % revision marker (now black); wrap new edits as \rev{...} and set {\color{red}#1} to highlight
+\newcommand{\rev}[1]{#1}   % revision marker (now black); set {\color{red}#1} to highlight
 \definecolor{degradationcolor}{HTML}{B4471D}
 \definecolor{saturationcolor}{HTML}{007579}
 \definecolor{scalingcollapsecolor}{HTML}{75419A}
@@ -50,7 +50,7 @@ Following \citet{dohmatob2024tale}, we measure collapse through learning curves.
 \end{equation}
 where $\widehat{\mathcal L}$ is the learner's training loss on the current batch, $\theta_{n-1}$ is the frozen previous model, and $\nu$ is a distribution of contexts (dropped for unconditional models). The KL term keeps predictions close to the previous model, preserving past information without storing data or identifying synthetic samples.
 
-\paragraph{Error recursion.} We analyze our proposed method in the Gaussian mean-estimation setting. For a Gaussian mean with known covariance in $d$ dimensions, the anchored update is $\hat\mu_n=a_n\bar Z_n+(1-a_n)\hat\mu_{n-1}$ with $a_n=1/(1+\lambda_n)$. The batch mean is $\bar Z_n=f\mu_\star+(1-f)\hat\mu_{n-1}+\xi_n$ with noise of covariance $\Sigma/N$, so the error $e_n=\hat\mu_n-\mu_\star$ and risk obey
+\paragraph{Error recursion.} We analyze our proposed method in the Gaussian mean-estimate setting. For a Gaussian mean with known covariance in $d$ dimensions, the anchored update is $\hat\mu_n=a_n\bar Z_n+(1-a_n)\hat\mu_{n-1}$ with $a_n=1/(1+\lambda_n)$. The batch mean is $\bar Z_n=f\mu_\star+(1-f)\hat\mu_{n-1}+\xi_n$ with noise of covariance $\Sigma/N$, so the error $e_n=\hat\mu_n-\mu_\star$ and risk obey
 
 \begin{equation}
 \begin{aligned}
@@ -59,57 +59,53 @@ e_n&=(1-fa_n)e_{n-1}+a_n\xi_n,\\
 \end{aligned}
 \label{eq:risk}
 \end{equation}
-The risk combines inherited error and sampling noise, analogous to SGD with step $a_n$ and curvature $f$. To first order it holds for any regular model, with $d$ the number of parameters.
+The risk combines inherited error and sampling noise, analogous to SGD with step $a_n$ and curvature $f$. It holds to first order for any regular model, with $d$ as number of parameters.
 
 \begin{samepage}
-\textbf{Proposition 1} (constant anchor). For constant $\lambda\ge0$, $\mathcal R_n$ moves monotonically from $\mathcal R_0=d/(2N)$ to $\mathcal R_\infty=d/(2Nf[2(1+\lambda)-f])$, and $\mathcal R_n^{(\lambda)}\le\mathcal R_n^{(0)}$ for all $n$. Thus $\meff\to Nf[2(1+\lambda)-f]$. For $N=200$ and $f=0.2$, the limit rises from $72$ samples without anchoring to $872$ with $\lambda=10$ but still saturates.
+\textbf{Proposition 1} (constant anchor). For constant $\lambda\ge0$, $\mathcal R_n$ moves monotonically from $\mathcal R_0=d/(2N)$ to $\mathcal R_\infty=d/(2Nf[2(1+\lambda)-f])$, and $\mathcal R_n^{(\lambda)}\le\mathcal R_n^{(0)}$ for all $n$. Thus $\meff\to Nf[2(1+\lambda)-f]$. For $N=200$ and $f=0.2$, the limit rises from $72$ samples without anchoring to $872$ with $\lambda=10$, but still saturates.
 \par
 \end{samepage}
 
-\textbf{Proposition 2} (growing anchor). Under \eqref{eq:risk} with $\mathcal R_0=d/(2N)$, the schedule $\lambda_n=(1+nf^2)/f-1$ minimizes risk at every $n$ and gives $\meff(n)=N(1+nf^2)$, so $\meff/M_n\to f$ and there is no scaling collapse. Counting the synthetic rows' implicit weight $1-f$ alongside the anchor, the total trust in the previous model is $w_n=(1-f+\lambda_n)/f=\meff(n-1)/(Nf^2)$: the evidence the previous model holds divided by the $Nf^2$ effective samples each batch adds.
+\textbf{Proposition 2} (growing anchor). Under \eqref{eq:risk} with $\mathcal R_0=d/(2N)$, the schedule $\lambda_n=(1+nf^2)/f-1$ minimizes risk at every $n$ and gives $\meff(n)=N(1+nf^2)$, so $\meff/M_n\to f$, and there is no scaling collapse.
 
-\paragraph{Error from copying the previous model.} A network trained from random initialization may not reproduce the previous model exactly. We model the added error as a \emph{copy loss} $\tau_n^2$:
+\paragraph{Inexact anchoring: error from copying the previous model.} A network trained from random initialization on finitely many contexts cannot reproduce the previous model exactly. We modeled this as a \emph{copy loss} $\tau_n^2$ added each generation:
 \begin{equation}
 \mathcal R_n=(1-fa_n)^2(\mathcal R_{n-1}+\tau_n^2)+\tfrac{d\,a_n^2}{2N}.
 \label{eq:inexact}
 \end{equation}
 A \emph{copy-only control} receives no fresh data and minimizes only the KL term. With an exact copy, it stays at $\mathcal R_0$. The increase in its risk at each generation therefore measures $\tau_n^2$.
 
-\textbf{Proposition 3} (ceiling). With $\sigma^2=d/(2N)$ and $\tau_n^2\ge\tau^2>0$, every schedule has $\limsup_n\meff(n)/N\le\sigma^2/\mathcal R^\star\approx f\sigma/\tau$, so it saturates, where $\mathcal R^\star=\frac12(-\tau^2+\sqrt{\tau^4+4\sigma^2\tau^2/f^2})$. If $\tau_n^2=O(n^{-2})$, the schedule of Prop.~2 keeps $\mathcal R_n=O(1/n)$. Proofs for all three propositions are in Appendix~\ref{app:proofs}.
+\textbf{Proposition 3} (ceiling). With $\sigma^2=d/(2N)$ and $\tau_n^2\ge\tau^2>0$, every schedule has $\lim \sup_n\meff(n)/N\le\sigma^2/\mathcal R^\star\approx f\sigma/\tau$, so it saturates, where $\mathcal R^\star=\frac12(-\tau^2+\sqrt{\tau^4+4\sigma^2\tau^2/f^2})$. If $\tau_n^2=O(n^{-2})$, the schedule of Prop.~2 keeps $\mathcal R_n=O(1/n)$, and $m_\text{eff}(n)/M_n$ is bounded away from zero. Proofs for all three propositions are in Appendix~\ref{app:proofs}.
 
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.9\textwidth]{fig_tractable.pdf}
+  \includegraphics[width=0.93\textwidth]{fig_tractable.pdf}
   \caption{Tractable models, $N=200$ per generation with 40 fresh ($f=0.2$), 100 generations, 200 trajectories ($\pm1$ SE). Without anchoring, KL rises in all three models. A constant anchor lowers KL for logistic regression and the Gaussian. A growing anchor improves further on the Gaussian (middle panel). For KDE, anchoring slows the rise in error but leaves the smoothing bias.}
   \label{fig:tractable}
 \end{figure*}
 
-
-
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.9\textwidth]{fig_lm.pdf}
+  \includegraphics[width=0.93\textwidth]{fig_lm.pdf}
   \caption{TinyStories, $N=10{,}000$ stories per generation, $f=0.5$, trained from random initialization. (a)~Effective sample size. The $\lambda=5$ learner with both fixes runs for 12 generations (2 seeds). The exact-anchor prediction reaches $3.6N$ at $n=12$, above the plotted range. (b)~Copy loss from copy-only controls. (c)~Measured $\meff$ for seven learners versus predictions from \eqref{eq:inexact}, using the matching control's copy loss and no fitted parameters, and from Prop.~1.}
   \label{fig:lm}
 \end{figure*}
 
 
 \section{Initial results}
-\paragraph{Anchoring reduces error} (\cref{fig:tractable}). We test logistic regression, a 5-D Gaussian and a 1-D KDE, choosing $\lambda\in\{1,5,10,20,30\}$ on held-out trajectories. The fresh-only baseline refits on 200 new real samples each generation. Without anchoring, KL rises to 3--5 times this baseline. Constant anchoring reverses this trend for logistic regression and the Gaussian. At generation 100, their KL values are $0.0038$ and $0.0124$, respectively, about one-quarter of the fresh-only values and 12--13 times lower than without anchoring. Prop.~1 predicts their risk relative to the initial fit, $\mathcal R_n/\mathcal R_0$, within about 10\% at each checkpoint, including the logistic plateau. For the Gaussian, a growing anchor gives lower KL than the constant anchor at every tested generation. At generation 100, it reaches KL $0.0097$ and about $1{,}100$ effective samples, close to the $1{,}000$ predicted by Prop.~2 and still increasing. For KDE, each refit adds kernel variance $h^2$; anchoring slows but does not remove this smoothing bias.
+\paragraph{Anchoring reduces error} (\cref{fig:tractable}). We test logistic regression, a 5-D Gaussian and a 1-D KDE, choosing $\lambda\in\{1,5,10,20,30\}$ on held-out trajectories. The fresh-only baseline refits on 200 new real samples each generation. Without anchoring, KL rises to 3--5 times this baseline. Constant anchoring reverses this trend for logistic regression and the Gaussian. At generation 100, their KL values are $0.0038$ and $0.0124$, respectively, about one-quarter of the fresh-only values and 12--13 times lower than without anchoring. Prop.~1 predicts their risk relative to the initial fit, $\mathcal R_n/\mathcal R_0$, within about 10\% at each checkpoint, including the logistic plateau. For the Gaussian, a growing anchor gives lower KL than the constant anchor at every tested generation. At generation 100, it reaches KL $0.0097$ and about $1{,}100$ effective samples, close to the $1{,}000$ predicted by Prop.~2 and still increasing. For KDE, each refit adds kernel variance $h^2$, so anchoring slows but does not remove this smoothing bias.
 
+\paragraph{Copy loss limits learning on TinyStories} (\cref{fig:lm}). We train an 8.6M-parameter GPT on TinyStories \citep{eldan2023tinystories} and use a real-data learning curve to convert test cross-entropy to $\meff$. Without anchoring, effective sample size falls to $0.68N$, close to the $0.75N$ predicted by Prop.~1 with $\lambda=0$. Our original anchored learner ($\lambda=5$) stays near its initial performance, far below the predicted $2.15N$ at $n=6$. The copy-only control explains why: re-learning the previous model from scratch loses $\tau_n^2\approx0.2$ per generation (in units of $N/\meff$), roughly offsetting the benefit of the fresh data. With this measured copy loss, \eqref{eq:inexact} predicts $\meff/N$ within 0.04 at every generation.
 
-\paragraph{Copy loss limits learning on TinyStories} (\cref{fig:lm}). We train an 8.6M-parameter GPT on TinyStories \citep{eldan2023tinystories} and use a real-data learning curve to convert test cross-entropy to $\meff$. Without anchoring, effective sample size falls to $0.68N$, close to the $0.75N$ predicted by Prop.~1 with $\lambda=0$. The original anchored learner ($\lambda=5$) stays near its initial performance, far below the predicted $2.15N$ at $n=6$. The copy-only control explains why: re-learning the previous model from scratch loses $\tau_n^2\approx0.2$ per generation (in units of $N/\meff$), roughly offsetting the benefit of the fresh data. With this measured copy loss, \eqref{eq:inexact} predicts $\meff/N$ within 0.04 at every generation.
-
-\paragraph{Better copying improves performance.} We improve copying by adding $2N$ KL contexts sampled from the previous model and doubling the training epochs. Together they halve $\tau_n^2$ to about $0.088$. At generation 4, the anchored model reaches test cross-entropy 2.075 (perplexity 7.96 vs.\ 9.13 at generation~0). That is $1.42N$ effective samples, with no stored data or provenance. For $\lambda=5$, \eqref{eq:inexact} predicts $\meff/N$ within 0.08 across all training settings. Prop.~1 over-predicts every setting (\cref{fig:lm}c).
+\paragraph{Better copying improves performance.} We improve copying by adding $2N$ KL contexts sampled from the previous model and doubling the training epochs. Together they halve $\tau_n^2$ to about $0.088$. At generation 4, the anchored model reaches test cross-entropy 2.075 (perplexity 7.96 vs.\ 9.13 at generation~0 and 10.95 for unregularized recursion). That is $1.42N$ effective samples, with no stored data or provenance. For $\lambda=5$, \eqref{eq:inexact} predicts $\meff/N$ within 0.08 across all training settings. Prop.~1 over-predicts every setting (\cref{fig:lm}c).
 
 \paragraph{Improvement levels off.} With both changes, effective sample size peaks at $1.42N$ at generation 4, then slowly falls to $1.34N$ by generation 12 (test cross-entropy $2.097\pm.004$). This is below the predicted ceiling of $N\sigma^2/\mathcal R^\star\approx1.8N$, for a constant normalized copy loss of $0.088$. The generated stories also grow longer (214 to 263 tokens) and more repetitive (distinct 4-grams fall from 0.744 to 0.677). Like KDE smoothing bias, this repeated error persists under anchoring.
 
-
-\paragraph{A growing anchor helps, but also saturates.} Both anchors beat both baselines at every generation (\cref{fig:lm_baselines}). The growing schedule of Prop.~2, $\lambda_n=1+n/2$, leads the constant anchor at every generation: it peaks at $1.52N$ at generation 4 and ends at $1.39N$ at generation 12, against $1.42N$ and $1.34N$. It stays below the Prop.~3 ceiling and peaks earlier and lower than \eqref{eq:inexact} predicts ($1.64N$ near generation 6). Both anchors fall increasingly short of \eqref{eq:inexact} in later generations, consistent with the drift error above (\cref{fig:growing_measured}).
-
+\paragraph{A growing anchor helps, but also saturates.} Both anchors beat both baselines at every generation (\cref{fig:lm_baselines}). The growing schedule of Prop.~2, $\lambda_n=1+n/2$, leads the constant anchor at every generation: it peaks at $1.52N$ at generation 4 and ends at $1.39N$ at generation 12, against $1.42N$ and $1.34N$. It stays below the Prop.~3 ceiling and peaks slightly earlier and lower than \eqref{eq:inexact} predicts. Both anchors fall short of \eqref{eq:inexact} in later generations, consistent with the drift error above (\cref{fig:growing_measured}).
 
 \paragraph{Next steps.} We will test warm-starting each generation from the previous weights, which should make copying nearly lossless; with a growing anchor, Prop.~3 then predicts no scaling collapse if copy loss decays as $O(n^{-2})$. We will also model how copy loss depends on $\lambda$ and test $\lambda_n\approx cn$, which does not need $f$.
+
 
 \raggedcolsend
 \raggedend

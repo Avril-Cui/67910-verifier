@@ -4,7 +4,7 @@ This folder preserves the previous WikiText experiment. The completed run used
 five-update CV over six lambda candidates, selected lambda 15, and evaluated
 **12 updates with five paired seeds**. Its final figure is
 `reports/language_model_12gen_final.png`; its summaries are in
-`writeup/language_model_overnight12/`. The active experiment is now
+`reports/language_model_overnight12_summary.json`. The active experiment is now
 [TinyStories from scratch](../tinystory/README.md).
 
 The recipes below document earlier WikiText pilot/CV configurations. They are

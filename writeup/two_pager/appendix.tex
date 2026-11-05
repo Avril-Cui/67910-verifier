@@ -98,13 +98,13 @@ Summing over generations from $\mathcal R_0=\sigma^2$ gives
 \]
 Since $b_{k-1}\le k$, each summand is $O(1)$. The sum is $O(n)$ and $b_n^2$ grows as $n^2$, proving $\mathcal R_n=O(1/n)$. Thus $\meff(n)/M_n$ stays bounded away from zero. This illustrates error control in inexact proximal methods \citep{rockafellar1976monotone}.\hfill$\square$
 
-\section{Growing anchor on TinyStories}
+\section{Growing-anchor on TinyStories}
 \label{app:experiments}
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=\columnwidth]{fig_lm_baselines.pdf}
-  \caption{TinyStories over generations 0--6. Constant $\lambda=5$ and growing anchors both use $2N$ extra KL contexts and twice the epochs (2 seeds per anchor, 3 per baseline). Left: test cross-entropy. Right: effective sample size from the real-data learning curve. Gray dotted lines mark generation 0. Bands show $\pm1$ SE.}
+  \caption{TinyStories over generations 0--6. Constant $\lambda=5$ and growing anchors both use $2N$ extra KL contexts and twice the epochs (2 seeds per anchor, 3 per baseline). Left: test cross-entropy. Right: effective sample size from the real-data learning curve. Gray dashed lines mark generation 0. Bands show $\pm1$ SE.}
   \label{fig:lm_baselines}
 \end{figure}
 
@@ -122,9 +122,11 @@ Thus $\lambda_n$ increases from 1.5 to 7 in steps of 0.5. Later generations put 
 
 \paragraph{Baselines and evaluation.} We compare the growing schedule with the constant $\lambda=5$ anchor. Figure~\ref{fig:lm_baselines} compares both anchoring schedules with unregularized training and a fresh-only learner that starts over with $N$ new real stories each generation. We evaluate test cross-entropy and convert it to effective sample size using the same real-data learning curve. This tests whether increasing the anchor can extend the gains beyond the constant-anchor plateau.
 
-\paragraph{Predicted behavior.} With exact copying, Prop.~2 gives $\meff(n)=N(1+n/4)$, reaching $4N$ at generation 12. To account for imperfect copying, we express risk relative to its initial value and iterate \eqref{eq:inexact} from normalized risk 1, with the normalized copy loss measured by the matching copy-only control, $\tau_n^2=-0.06,\,0.078,\,0.083,\,0.088$ at generations 1--4, held at $0.088$ afterwards, as in \cref{fig:lm}c. This predicts a peak near $1.64N$ around generations 6--7, followed by a decline to about $1.51N$ at generation 12. As the anchor grows, fresh data have less influence on each update. If copying keeps adding the same error, the fresh data eventually cannot offset it.
+\paragraph{Predicted behavior.} With exact copying, Prop.~2 gives $\meff(n)=N(1+n/4)$, reaching $4N$ at generation 12. To account for imperfect copying, we express risk relative to its initial value and iterate \eqref{eq:inexact} from normalized risk 1, \rev{with the normalized copy loss measured by the matching copy-only control, $\tau_n^2=-0.06,\,0.078,\,0.083,\,0.088$ at generations 1--4, held at $0.088$ afterwards, as in \cref{fig:lm}c. This predicts a peak near $1.64N$ around generations 6--7, followed by a decline to about $1.51N$ at generation 12.} As the anchor grows, fresh data have less influence on each update. If copying keeps adding the same error, the fresh data eventually cannot offset it.
 
 \paragraph{Measured behavior.} \Cref{fig:growing_measured} compares both anchors with these predictions over all 12 generations. The growing anchor stays within $0.04N$ of its prediction through generation 2 and leads the constant anchor at every generation, but it peaks at generation 4 ($1.52N$, test cross-entropy $2.050\pm.007$) and declines to $1.39N$ by generation 12. The constant anchor stays within $0.08N$ of its prediction through generation 7 and then falls behind it, ending at $1.34N$ against a predicted $1.51N$. Both shortfalls grow with the generation index, which points to an error that the copy-only control does not capture. One candidate is the drift toward longer, more repetitive stories noted in the main text: the anchored learner also fits its own samples with the cross-entropy term, which reinforces their quirks, whereas the copy-only control only matches the previous model's predictions. A second is that the control was measured only through generation 4, so the copy loss may grow later rather than stay at $0.088$. Neither anchor approaches the $1.82N$ ceiling of Prop.~3.
+
+\paragraph{What would avoid scaling collapse.} By Prop.~3, a fixed-budget learner avoids scaling collapse only if the copy loss shrinks over generations, as $\tau_n^2=O(n^{-2})$. There are two routes that we plan to experiment with. First, a \emph{warm start}, initializing each generation from the previous model's weights, makes the copy nearly lossless. The anchor then only limits how far the model moves toward the new batch, which is the setting of Prop.~2, so a warm start with a growing anchor is the configuration the theory predicts to avoid scaling collapse. Second, with random initialization, the compute spent on copying (extra KL contexts and epochs) can grow with $n$ so that $\tau_n$ shrinks. Either way, a learner that stores no data keeps improving only if something else grows: the fidelity of the copy, and the compute that buys it.
 
 \begin{figure}[H]
   \centering
@@ -133,15 +135,3 @@ Thus $\lambda_n$ increases from 1.5 to 7 in steps of 0.5. Later generations put 
   \label{fig:growing_measured}
 \end{figure}
 
-\paragraph{What would avoid scaling collapse.} By Prop.~3, a fixed-budget learner avoids scaling collapse only if the copy loss shrinks over generations, and $\tau_n^2=O(n^{-2})$ is enough. There are two routes. First, a \emph{warm start}, initializing each generation from the previous model's weights, makes the copy nearly lossless. The anchor then only limits how far the model moves toward the new batch, which is the setting of Prop.~2, so a warm start with a growing anchor is the configuration the theory predicts to avoid scaling collapse. We keep random initialization, the standard protocol in recursive-training studies, and leave this as a test of the theory. Second, with random initialization, the compute spent on copying (extra KL contexts and epochs) can grow with $n$ so that $\tau_n$ shrinks. Either way, a learner that stores no data keeps improving only if something else grows: the fidelity of the copy, and the compute that buys it.
-
-\section{Spread of the tractable models}
-\label{app:variance}
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=0.9\textwidth]{fig_tractable_variance.pdf}
-  \caption{Modelled spread relative to the truth for the runs of \cref{fig:tractable}: conditional label variance $\E_X[\hat p_n(X)(1-\hat p_n(X))]$ for logistic regression, covariance trace for the Gaussian, and density variance for KDE, each divided by its true value. Means over 200 trajectories, $\pm1$ SE.}
-  \label{fig:tractable_variance}
-\end{figure*}
-
-KL measures both the location and the spread of the fitted model. \Cref{fig:tractable_variance} tracks spread on its own. Without anchoring, logistic models become overconfident: label variance falls to about $0.91$ of the truth, below the fresh-only $0.97$, as recursion compounds the overconfidence of finite-sample fits. With a constant anchor it rises to $0.99$, consistent with a larger effective sample size. The Gaussian covariance trace stays within about 2\% of the truth for every learner, even though the unregularized KL nearly triples, so spread alone does not show fidelity. KDE behaves differently. Each refit adds the kernel variance $h^2$ and only the fresh fraction resets it, so the variance ratio approaches $1+h^2/(f\sigma_\star^2)\approx1.19$ (target variance $\sigma_\star^2\approx4.31$, $h=0.4$, $f=0.2$) with or without anchoring. Anchoring with $\lambda=30$ only slows the approach: the ratio is $1.11$ at generation 100, against $1.19$ without anchoring.

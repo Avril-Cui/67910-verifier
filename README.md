@@ -27,6 +27,8 @@ kde/                 One-dimensional grid Gaussian KDE
   tests.py           Mathematical and protocol tests
   results/           Saved trajectories, metadata, CSVs and figures
 reports/             Markdown results, including SUMMARY.md
+writeup/             two_pager/ (interim report), full/ (full report), final/ (ICML 2026 template, empty)
+figures/             Scripts that generate every figure in writeup/, plus alternative-style figures in alt/
 method3/             Reserved; previous implementation preserved in archived/
 _shared/             Configuration, serialization, runners and report helpers
 archived/            Retired methods, old settings and original source snapshots
@@ -91,4 +93,4 @@ Preparation and training run on Engaging with resumable GPU jobs.
 The previous [OPT-125M on WikiText-103](language_model/wiki_text/README.md)
 implementation is preserved under `language_model/wiki_text/`. Its completed
 12-update results are in `reports/language_model_12gen_final.png` and
-`writeup/language_model_overnight12/`.
+`reports/language_model_overnight12_summary.json`.
