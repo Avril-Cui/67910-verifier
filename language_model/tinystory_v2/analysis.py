@@ -106,7 +106,7 @@ def describe(c, task):
     if task['method'] == 'fresh_reset':
         return 'Fresh-only reset', None
     v = variant(c, task['variant'])
-    extras = []
+    extras = ['warm start'] if v.get('init', 'scratch') == 'warm' else []
     if v['anchor_factor']:
         extras.append(f'+{v["anchor_factor"]:g}N KL contexts')
     if v['epoch_factor'] != 1:

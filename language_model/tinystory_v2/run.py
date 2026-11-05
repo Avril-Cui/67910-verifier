@@ -100,10 +100,11 @@ def run_recursion(c, data, root, folder, task, device, stop, evaluation):
         strength = variant_strength(c, v, generation) if v is not None and generation else 0.0
         ce_weight = 1.0 if v is None or v['ce'] or not generation else 0.0
         epochs = variant_epochs(c, v) if v is not None and generation else c['epochs']
-        anchor = teacher if v is not None else None
+        anchor = teacher if v is not None and strength > 0 else None
+        warm = bool(generation) and v is not None and v.get('init', 'scratch') == 'warm'
         seed_all(seed)
-        model = load_model(c, device)  # every generation starts from random parameters
-        print(f'  random initialization; stories={len(batch):,} ({int(fresh.sum()):,} reference); '
+        model = load_model(c, device, previous if warm else None)  # random parameters unless warm-started
+        print(f'  {"warm start from previous model" if warm else "random initialization"}; stories={len(batch):,} ({int(fresh.sum()):,} reference); '
               f'anchor contexts={0 if extra is None else len(extra[0]):,}; lambda={strength:g}; '
               f'CE weight={ce_weight:g}; epochs={epochs}', flush=True)
 
@@ -127,7 +128,8 @@ def run_recursion(c, data, root, folder, task, device, stop, evaluation):
         exposure = dict(training_stories=len(batch), reference_stories=int(fresh.sum()),
                         recursive_stories=int((~fresh).sum()), training_tokens=int(sizes.sum(dtype=np.int64)),
                         reference_tokens=int(sizes[fresh].sum(dtype=np.int64)), strength=strength,
-                        ce_weight=ce_weight, epochs=epochs, anchor_stories=0 if extra is None else len(extra[0]))
+                        ce_weight=ce_weight, epochs=epochs, anchor_stories=0 if extra is None else len(extra[0]),
+                        initialization='previous' if warm else 'random')
         finish(model, dict(generation=generation, **exposure, diagnostics=diagnostics, history=history),
                current, evaluation, c, device)
         del model, teacher, anchor, extra, batch, sizes

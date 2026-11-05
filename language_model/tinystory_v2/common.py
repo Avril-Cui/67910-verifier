@@ -61,9 +61,11 @@ def config(path):
     return c
 
 
-VARIANT_KEYS = {'name', 'lambda', 'anchor_factor', 'epoch_factor', 'fresh', 'ce', 'seeds', 'control', 'schedule'}
-OPTIONAL_KEYS = {'seeds', 'control', 'schedule', 'lambda'}
+VARIANT_KEYS = {'name', 'lambda', 'anchor_factor', 'epoch_factor', 'fresh', 'ce', 'seeds', 'control', 'schedule',
+                'init'}
+OPTIONAL_KEYS = {'seeds', 'control', 'schedule', 'lambda', 'init'}
 SCHEDULES = ('constant', 'growing')
+INITS = ('scratch', 'warm')  # random parameters each generation, or start from the previous model's weights
 BASELINES = ('unregularized', 'fresh_reset')
 
 
@@ -85,11 +87,16 @@ def check_recursion(c):
             raise ValueError(f'variant {v["name"]}: schedule must be one of {SCHEDULES}.')
         if v.get('schedule', 'constant') == 'constant' and 'lambda' not in v:
             raise ValueError(f'variant {v["name"]}: a constant schedule needs lambda.')
+        if v.get('init', 'scratch') not in INITS:
+            raise ValueError(f'variant {v["name"]}: init must be one of {INITS}.')
         if 'control' in v and (v['control'] not in names or variant(c, v['control'])['fresh']):
             raise ValueError(f'variant {v["name"]}: control must name a distillation (fresh=false) variant.')
-        if not (np.isfinite(v.get('lambda', 1.0)) and v.get('lambda', 1.0) > 0 and v['anchor_factor'] >= 0
+        # lambda = 0 (no anchor) is allowed when the variant trains on fresh data: plain CE on the mixed batch.
+        floor = 0 if v['fresh'] else 1e-300
+        if not (np.isfinite(v.get('lambda', 1.0)) and v.get('lambda', 1.0) >= floor and v['anchor_factor'] >= 0
                 and v['epoch_factor'] > 0):
-            raise ValueError(f'variant {v["name"]}: lambda > 0, anchor_factor >= 0, epoch_factor > 0.')
+            raise ValueError(f'variant {v["name"]}: lambda > 0 (>= 0 with fresh data), anchor_factor >= 0, '
+                             f'epoch_factor > 0.')
         if not set(v.get('seeds', c['seeds'])) <= set(c['seeds']):
             raise ValueError(f'variant {v["name"]}: seeds must be a subset of seeds.')
     if not set(c.get('baselines', BASELINES)) <= set(BASELINES):

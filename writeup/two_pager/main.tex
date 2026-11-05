@@ -66,7 +66,7 @@ The risk combines inherited error and sampling noise, analogous to SGD with step
 \par
 \end{samepage}
 
-\textbf{Proposition 2} (growing anchor). Under \eqref{eq:risk} with $\mathcal R_0=d/(2N)$, the schedule $\lambda_n=(1+nf^2)/f-1$ minimizes risk at every $n$ and gives $\meff(n)=N(1+nf^2)$, so $\meff/M_n\to f$ and there is no scaling collapse.
+\textbf{Proposition 2} (growing anchor). Under \eqref{eq:risk} with $\mathcal R_0=d/(2N)$, the schedule $\lambda_n=(1+nf^2)/f-1$ minimizes risk at every $n$ and gives $\meff(n)=N(1+nf^2)$, so $\meff/M_n\to f$ and there is no scaling collapse. Counting the synthetic rows' implicit weight $1-f$ alongside the anchor, the total trust in the previous model is $w_n=(1-f+\lambda_n)/f=\meff(n-1)/(Nf^2)$: the evidence the previous model holds divided by the $Nf^2$ effective samples each batch adds.
 
 \paragraph{Error from copying the previous model.} A network trained from random initialization may not reproduce the previous model exactly. We model the added error as a \emph{copy loss} $\tau_n^2$:
 \begin{equation}

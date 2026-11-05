@@ -110,6 +110,21 @@ predicts the KL learners without fitting anything:
 
 A variant's `"control"` key names its distillation control. `plot` then draws a dash-dot line in the same colour: Prop. 3.1 plus that control's measured copy loss. That line uses no KL-learner data, so agreement with the solid line is an out-of-sample test. The printed table adds the column `+copy`.
 
+## Warm start (`config_warmstart.json`)
+
+This is the language-model version of `gaussian/results_eta/gauss_eta.png`. The objective is the canonical one (CE on all N rows + λ KL to the previous model). The one change is the optional variant key `"init": "warm"`: from generation 1 on, the learner starts from the previous model's weights (fresh AdamW + warmup) instead of random parameters. Without the key, `init` defaults to `scratch`, which reproduces every earlier run. λ = 0 is also allowed now for variants that train on fresh data, which gives a warm no-anchor arm.
+
+N = 10,000, f = 0.2, 6 generations, 2× E\* epochs, seeds 3100–3101:
+
+| Arm | Setting | Exact-copy theory η₆ = m_eff/M₆ |
+|---|---|---|
+| `w_grow` | warm, λₙ = (1+nf²)/f − 1 | 0.56 |
+| `w_const` | warm, λ = 10 | 0.54 |
+| `w_none` | warm, λ = 0 | 0.17 |
+| `fresh_reset` | N new real stories each generation, from scratch | 0.45 |
+
+Locally, without Slurm: `bash language_model/tinystory_v2/local_warmstart.sh 3`. It reuses the finished sweep `ts2-sweep-f20`, runs the recursion with `experiment local --parallel 3`, and draws `eta_warm.png` with `python -m language_model.tinystory_v2.eta_plot`. Rerun it to resume.
+
 ## Running on Engaging
 
 See the commands in the chat reply, or the summary below.

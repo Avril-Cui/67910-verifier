@@ -21,7 +21,11 @@ def tiny_config():
     c['variants'] = c['variants'] + [dict(name='kl2ctl', **{'lambda': 2}, anchor_factor=0, epoch_factor=1,
                                           fresh=True, ce=True, control='distill'),
                                      dict(name='klgrow', schedule='growing', anchor_factor=0, epoch_factor=1,
-                                          fresh=True, ce=True, control='distill')]
+                                          fresh=True, ce=True, control='distill'),
+                                     dict(name='wgrow', schedule='growing', anchor_factor=0, epoch_factor=1,
+                                          fresh=True, ce=True, init='warm'),
+                                     dict(name='wnone', **{'lambda': 0}, anchor_factor=0, epoch_factor=1,
+                                          fresh=True, ce=True, init='warm')]
     c.update(stories=4, fresh_fraction=.5, generations=2, length=4, layers=1, width=8, heads=2,
              vocab_size=260, eval_stories=2, microbatch=1, accumulation=2, checkpoint_steps=1,
              generation_batch=2, eval_batch=2, warmup_steps=2, sweep_sizes=[2, 3, 4, 6, 8, 12],
@@ -68,7 +72,7 @@ class TinyStoryV2Tests(unittest.TestCase):
         self.assertEqual([t['id'] for t in tasks(c, 'recursion')],
                          ['initial_s3100', 'unregularized_s3100', 'fresh_reset_s3100', 'kl5_s3100', 'kl2_s3100',
                           'kl5ctx2_s3100', 'kl5ep2_s3100', 'distill_s3100', 'distillctx2_s3100', 'kl2ctl_s3100',
-                          'klgrow_s3100'])
+                          'klgrow_s3100', 'wgrow_s3100', 'wnone_s3100'])
         self.assertEqual([t['id'] for t in tasks(dict(c, baselines=[]), 'recursion')][:2],
                          ['initial_s3100', 'kl5_s3100'])
         with self.assertRaises(ValueError):
@@ -157,8 +161,21 @@ class TinyStoryV2Tests(unittest.TestCase):
                 resolved, value = inputs(out)
                 best = read(sweep / 'sweep_m4_s3100/fit/metrics.json')['best_epoch']
                 self.assertEqual(resolved['epochs'], best)
-                for task in value['tasks']:
-                    self.assertTrue(run(resolved, 'recursion', data, out, task, 9999, allow_cpu=True))
+                from . import run as run_module
+                original, starts = run_module.fit, []
+
+                def recording(model, *args, **kwargs):
+                    starts.append({k: v.clone() for k, v in model.state_dict().items()})
+                    return original(model, *args, **kwargs)
+
+                with patch('language_model.tinystory_v2.run.fit', recording):
+                    for task in value['tasks']:
+                        before = len(starts)
+                        self.assertTrue(run(resolved, 'recursion', data, out, task, 9999, allow_cpu=True))
+                        if task['id'] == 'wgrow_s3100':  # generation 1 starts from the initial model's weights
+                            previous = torch.load(out / 'initial_s3100/g00/model.pt', weights_only=True)
+                            for k, v in previous.items():
+                                torch.testing.assert_close(starts[before][k], v, rtol=0, atol=0)
                 report(out)
             summary = read(out / 'summary.json')
             self.assertIn('KL $\\lambda=5$ [kl5]', summary['methods'])
@@ -183,6 +200,21 @@ class TinyStoryV2Tests(unittest.TestCase):
             self.assertEqual((distill['reference_stories'], distill['recursive_stories'], distill['ce_weight'],
                               distill['anchor_stories']), (0, 4, 0.0, 8))
             self.assertTrue((out / 'comparison.png').is_file() and (out / 'training_curves.png').is_file())
+            warm = read(out / 'wgrow_s3100/g02/metrics.json')
+            self.assertEqual((warm['initialization'], warm['strength'], warm['training_stories']), ('previous', 2.0, 4))
+            self.assertEqual(kl['initialization'], 'random')
+            none = read(out / 'wnone_s3100/g01/metrics.json')
+            self.assertEqual((none['initialization'], none['strength'], none['recursive_stories']), ('previous', 0, 2))
+            self.assertIn('KL growing $\\lambda_n=(1+nf^2)/f-1$ (warm start) [wgrow]', summary['methods'])
+
+    def test_warm_start_variant_checks(self):
+        c = dict(tiny_config(), epochs=3)
+        check_recursion(c)
+        base = dict(name='bad', anchor_factor=0, epoch_factor=1, fresh=True, ce=True)
+        for bad in (dict(base, init='cold', **{'lambda': 1}),
+                    dict(base, fresh=False, ce=False, **{'lambda': 0})):
+            with self.assertRaises(ValueError):
+                check_recursion(dict(c, variants=[bad]))
 
     def test_submission_dependencies(self):
         c = tiny_config()

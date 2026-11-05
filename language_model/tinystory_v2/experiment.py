@@ -3,6 +3,8 @@ import fcntl
 import os
 import shutil
 import subprocess
+import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -11,7 +13,7 @@ from .common import STAGES, check_data, check_recursion, config, digest, read, r
 
 # Keys that may differ between the sweep and a recursion run without invalidating the learning curve.
 RECURSION_ONLY = ('stories', 'fresh_fraction', 'generations', 'epochs', 'lambdas', 'variants', 'seeds',
-                  'generation_batch', 'baselines')
+                  'generation_batch', 'baselines', 'plasticity')  # plasticity: recorded by older sweeps only
 
 
 def resolve_epochs(c, sweep):
@@ -135,6 +137,50 @@ def submit(root, parallel):
         report(root)
 
 
+def local(root, parallel):
+    """Run pending tasks on this machine (no Slurm), `parallel` processes sharing the visible GPU(s).
+
+    Generation 0 runs first; each task is a `run` subprocess from the frozen code in OUT/code, retried
+    after exit 75 (checkpoint saved). The figures are drawn at the end."""
+    c, value = inputs(root)
+    (root / 'logs').mkdir(exist_ok=True)
+    env = dict(os.environ, TOKENIZERS_PARALLELISM='false', OMP_NUM_THREADS='4')
+    missing = pending(value, root)
+    first = [i for i in missing if value['tasks'][i]['method'] == 'initial']
+    later = [i for i in missing if value['tasks'][i]['method'] != 'initial']
+
+    def launch(index):
+        log = (root / 'logs' / f'local-{index:03d}-{value["tasks"][index]["id"]}.out').open('a')
+        return subprocess.Popen([sys.executable, '-u', '-m', 'language_model.tinystory_v2.run', '--out', str(root),
+                                 '--index', str(index), '--max-seconds', str(10 ** 9)],
+                                cwd=root / 'code', env=env, stdout=log, stderr=subprocess.STDOUT)
+
+    for wave in (first, later):
+        queue, running, failed = list(wave), {}, []
+        while queue or running:
+            while queue and len(running) < parallel:
+                index = queue.pop(0)
+                running[index] = launch(index)
+                print(f'{time.strftime("%H:%M:%S")} started {index}: {value["tasks"][index]["id"]}', flush=True)
+            time.sleep(10)
+            for index, process in list(running.items()):
+                code = process.poll()
+                if code is None:
+                    continue
+                del running[index]
+                task = value['tasks'][index]['id']
+                if code == 75:
+                    queue.insert(0, index)
+                elif code:
+                    failed.append(index)
+                    print(f'{time.strftime("%H:%M:%S")} FAILED {index}: {task} (exit {code})', flush=True)
+                else:
+                    print(f'{time.strftime("%H:%M:%S")} finished {index}: {task}', flush=True)
+        if failed:
+            raise SystemExit(f'Tasks failed: {failed}; see {root / "logs"}')
+    report(root)
+
+
 def status(root):
     c, value = inputs(root)
     missing = pending(value, root)
@@ -163,7 +209,7 @@ def report(root):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('command', choices=('plan', 'submit', 'status', 'plot'))
+    parser.add_argument('command', choices=('plan', 'submit', 'local', 'status', 'plot'))
     parser.add_argument('--stage', choices=STAGES)
     parser.add_argument('--config', default='language_model/tinystory_v2/config.json')
     parser.add_argument('--data', type=Path)
@@ -173,7 +219,11 @@ def main():
     args = parser.parse_args()
     root = args.out.expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True)
-    if args.command in ('plan', 'submit'):
+    if args.command == 'local':
+        with (root / '.local.lock').open('w') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            local(root, args.parallel)
+    elif args.command in ('plan', 'submit'):
         with (root / '.plan.lock').open('w') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             if args.command == 'plan':

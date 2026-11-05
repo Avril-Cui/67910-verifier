@@ -124,10 +124,31 @@ with $\mathcal R_{n-1}$, so choosing each $a_n$ greedily is optimal; induction g
 the formula.
 \end{proof}
 
-The schedule puts more weight on the accumulated estimate as it becomes more
-reliable, and recovers the real-data exponent $\beta=1$ up to a factor $1/f$. The
-synthetic rows add sampling noise but no information, and a learner that cannot
-tell them apart cannot remove it. The exact schedule is specific to this
+\paragraph{The schedule as trust.}
+The anchor is not the only pull toward the previous model. In expectation the
+synthetic rows are a copy of $p_{n-1}$, so even at $\lambda=0$ the batch likelihood
+gives the predecessor weight $1-f$, against $f$ for the fresh rows. Relative to the
+fresh weight, the total trust in the previous model is
+\begin{equation}
+w_n=\frac{(1-f)+\lambda_n}{f}=\frac{1-fa_n}{fa_n},
+\label{eq:trust}
+\end{equation}
+the ratio of the share $1-fa_n$ carried forward in \eqref{eq:error} to the share
+$fa_n$ placed on fresh data. The part $(1-f)/f$ is fixed by the data mix; only
+$\lambda_n/f$ is chosen. In these units the schedule of \cref{prop:schedule} is
+$w_n=n+(1-f^2)/f^2$. Since each generation raises $\meff$ by exactly $Nf^2=rf$,
+\[
+w_n=\frac{\meff(n-1)}{rf}
+=\frac{\text{evidence held by the previous model}}{\text{evidence one batch adds}}.
+\]
+The optimal anchor trusts the previous model in proportion to how much more it knows
+than a single batch can teach, and since inherited evidence grows linearly in $n$,
+so does the trust. The denominator is $rf$ rather than $r$ because the $r$ real rows
+arrive diluted among synthetic rows. Those rows add sampling noise but no
+information, and a learner that cannot tell them apart cannot remove it: their
+trust pulls toward a noisy sample of $p_{n-1}$, the anchor's toward $p_{n-1}$ itself.
+This dilution is what limits $\eta_n$ to $f$, so the schedule recovers the real-data
+exponent $\beta=1$ only up to a factor $1/f$. The exact schedule is specific to this
 model and needs $f$, which our learner does not know. What generalizes is its growth
 rate: to first order in any regular model, any $\lambda_n\approx cn$ with $0<c<2f$
 gives $\eta_n\to c(2f-c)/f>0$, by a standard stochastic-approximation argument. The

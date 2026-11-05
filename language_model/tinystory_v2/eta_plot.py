@@ -1,0 +1,70 @@
+"""Warm-start eta_n = m_eff / M_n for the growing, constant, no-anchor and fresh-only arms
+(the language-model version of gaussian/results_eta/gauss_eta.png, drawn by gaussian/eta_plot.py).
+
+python -m language_model.tinystory_v2.eta_plot [--out RUN_DIR] [--sweep SWEEP_DIR]
+"""
+import argparse, json, os
+import numpy as np, matplotlib
+matplotlib.use('Agg'); import matplotlib.pyplot as plt
+from .common import growing_meff, theory_meff, variant
+
+B = '/lambda/nfs/joy/synthetic/runs'
+parser = argparse.ArgumentParser()
+parser.add_argument('--out', default=f'{B}/ts2-warm-mixed-N10000-f20-g6')
+parser.add_argument('--sweep', default=f'{B}/ts2-sweep-f20')
+args = parser.parse_args()
+c = json.load(open(f'{args.out}/config.json'))
+f, G, N, SEEDS = c['fresh_fraction'], c['generations'], c['stories'], c['seeds']
+curve = json.load(open(f'{args.sweep}/curve.json'))
+lx, y = np.log(curve['sizes']), np.array(curve['test_nll'])
+meff = lambda nll: np.exp(np.interp(-nll, -y, lx))  # sweep test NLL decreases in m
+n = np.arange(G + 1); M = N * (1 + f * n)
+
+
+def eta(task):
+    """Per-seed eta curves, generation 0 from the shared initial model; returns (mean, min, max, seeds)."""
+    runs = []
+    for s in SEEDS:
+        v = []
+        for g in n:
+            p = f'{args.out}/{task}_s{s}/g{g:02d}/metrics.json' if g else f'{args.out}/initial_s{s}/g00/metrics.json'
+            if not os.path.exists(p): break
+            v.append(meff(json.load(open(p))['test_nll']) / M[g])
+        if len(v) > 1: runs.append(v)
+    if not runs: return None
+    k = min(map(len, runs)); a = np.array([r[:k] for r in runs])
+    return a.mean(0), a.min(0), a.max(0), len(runs)
+
+
+lam = variant(c, 'w_const')['lambda']
+BLUE, ORANGE, AQUA, GRAY, INK, MUTED, GRID = '#2a78d6', '#eb6834', '#1baf7a', '#9a9890', '#1f1f1e', '#6b6a64', '#e6e5e0'
+arms = [('Growing anchor  λₙ = (1+nf²)/f − 1', 'w_grow', AQUA, [growing_meff(f, g) for g in n]),
+        (f'Constant anchor  λ = {lam:g}', 'w_const', BLUE, [theory_meff(f, lam, g) for g in n]),
+        ('No anchor  λ = 0', 'w_none', ORANGE, [theory_meff(f, 0, g) for g in n]),
+        (f'Fresh-only ({N:,} new real, no memory)', 'fresh_reset', GRAY, [1.] * (G + 1))]
+plt.rcParams.update({'font.size': 10, 'axes.edgecolor': MUTED, 'xtick.color': MUTED, 'ytick.color': MUTED, 'axes.labelcolor': INK})
+fig, ax = plt.subplots(figsize=(10, 5.2))
+ax.grid(axis='y', color=GRID, lw=.8); ax.set_axisbelow(True)
+for s in ('top', 'right'): ax.spines[s].set_visible(False)
+ax.axhline(1, color=MUTED, lw=1)
+seeds = set()
+for label, task, col, theory in arms:
+    th = np.array(theory) * N / M
+    ax.plot(n, th, ':', color=col, lw=1.6)
+    r = eta(task)
+    if r is None:
+        ax.plot([], [], '-', color=col, lw=2, label=f'{label}  (pending)'); continue
+    mean, lo, hi, k = r; x = n[:len(mean)]; seeds.add(k)
+    ax.fill_between(x, lo, hi, color=col, alpha=.18, lw=0)
+    ax.plot(x, mean, '-', color=col, lw=2, marker='o', ms=6, mec='white', mew=1.5, label=label)
+    if task in ('w_grow', 'w_const'):
+        ax.annotate(f'{mean[-1]:.2f}', (x[-1], mean[-1]), xytext=(6, 0), textcoords='offset points', va='center', fontsize=9, color=INK)
+    print(f'{task:12s} seeds={k} ' + ' '.join(f'n={g}: {mean[g]:.3f} (th {th[g]:.3f})' for g in x))
+ax.set_xlabel('generation n'); ax.set_ylabel('η_n = m_eff / M_n'); ax.set_xticks(n)
+ax.set_ylim(0, 1.08); ax.set_xlim(-.2, G + .5)
+ax.legend(frameon=False, fontsize=9, loc='upper right')
+band = 'seed range' if max(seeds, default=1) > 1 else f'seed {SEEDS[0]} only'
+fig.suptitle(f'TinyStories, warm start (N = {N:,}, f = {f})\nsolid = measured ({band}), dotted = exact-copy theory',
+             x=.01, ha='left', fontsize=11, color=INK)
+fig.tight_layout(rect=(0, 0, 1, .92))
+fig.savefig(f'{args.out}/eta_warm.png', dpi=130, facecolor='white'); print(f'{args.out}/eta_warm.png')
