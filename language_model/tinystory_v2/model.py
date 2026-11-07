@@ -123,12 +123,24 @@ def evaluate(model, rows, lengths, c, device, teacher=None):
     return (nll / tokens, kl / tokens) if teacher is not None else nll / tokens
 
 
+def learning_rate(optim, step, total_steps):
+    """Linear warmup to the peak, then constant, or cosine decay toward 0 (reached just after the last step)."""
+    warmup = optim['warmup_steps']
+    factor = min(1.0, (step + 1) / warmup)
+    if optim['lr_decay'] == 'cosine' and step >= warmup:
+        factor = 0.5 * (1 + math.cos(math.pi * (step - warmup) / max(1, total_steps - warmup)))
+    return optim['learning_rate'] * factor
+
+
 def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, stop,
-        epochs, monitor, early_stop=False, anchor=None, ce_weight=1.0):
+        epochs, monitor, early_stop=False, anchor=None, ce_weight=1.0, optim=None, optimizer_state=None,
+        optimizer_out=None):
     """Train for `epochs` passes (or stop early on the monitor's validation NLL).
 
-    Linear warmup then constant learning rate, so the number of steps is the only training-length
-    knob and a fit stopped at epoch E equals a fit trained for exactly E epochs.
+    Linear warmup, then a constant learning rate (the default, and the only choice with early stopping,
+    so a fit stopped at epoch E equals a fit trained for exactly E epochs) or cosine decay to 0.
+    `optim` (learning_rate, weight_decay, warmup_steps, lr_decay) overrides the shared
+    settings in `c`; the warm-start variants use it from generation 1 on.
     `monitor(model)` returns a dict with 'validation_nll'; it is only used for selection when
     early_stop is True (the sweep). Returns (complete, history).
 
@@ -136,11 +148,19 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
     where the KL is averaged over the train rows plus, optionally, extra `anchor` rows (contexts
     sampled from the teacher, used only in the KL term). Without anchor rows T_kl = T_train,
     which is the original objective (CE + lambda KL) / T.
+
+    Warm start: `optimizer_state` (used only when no checkpoint exists, i.e. at the start of the fit) loads
+    the AdamW state the previous fit ended with, keeping this fit's weight decay. `optimizer_out` saves the
+    final AdamW state.
     """
     model.train()
     if teacher is not None:
         teacher.eval().requires_grad_(False)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=c['learning_rate'], weight_decay=c['weight_decay'])
+    optim = dict(learning_rate=c['learning_rate'], weight_decay=c['weight_decay'], warmup_steps=c['warmup_steps'],
+                 lr_decay='constant') | (optim or {})
+    if early_stop and optim['lr_decay'] != 'constant':
+        raise ValueError('Early stopping needs a constant learning rate (a stopped fit must equal a shorter one).')
+    optimizer = torch.optim.AdamW(model.parameters(), lr=optim['learning_rate'], weight_decay=optim['weight_decay'])
     batch = c['microbatch'] * c['accumulation']
     steps_per_epoch = math.ceil(len(rows) / batch)
     total_steps = epochs * steps_per_epoch
@@ -158,6 +178,10 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
             torch.cuda.set_rng_state_all([x.cpu() for x in saved['cuda_rng']])
         if saved.get('finished'):
             first = total_steps
+    elif optimizer_state is not None:  # warm start: continue from the previous fit's AdamW moments
+        optimizer.load_state_dict(optimizer_state)
+        for group in optimizer.param_groups:
+            group['weight_decay'] = optim['weight_decay']
     order, anchor_order, epoch, finished = None, None, None, False
     for step in range(first, total_steps):
         current = step // steps_per_epoch
@@ -171,9 +195,8 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
         anchor_selected = anchor_order[anchor_offset:anchor_offset + anchor_batch]
         denominator = int(np.sum(lengths[selected], dtype=np.int64))
         kl_denominator = denominator + int(np.sum(anchor_lengths[anchor_selected], dtype=np.int64))
-        factor = min(1.0, (step + 1) / c['warmup_steps'])
         for group in optimizer.param_groups:
-            group['lr'] = c['learning_rate'] * factor
+            group['lr'] = learning_rate(optim, step, total_steps)
         optimizer.zero_grad(set_to_none=True)
         ce_sum, kl_sum = 0.0, 0.0
         chunks = [(rows, lengths, selected[i:i + c['microbatch']], ce_weight)
@@ -218,6 +241,8 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
     if early_stop:
         model.load_state_dict(torch.load(best_path, map_location=device, weights_only=True))
         history = [dict(r, selected=r['epoch'] == best['epoch']) for r in history]
+    if optimizer_out is not None:
+        atomic_save(optimizer_out, optimizer.state_dict())
     return True, history
 
 

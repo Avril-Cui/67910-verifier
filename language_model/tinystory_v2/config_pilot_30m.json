@@ -1,0 +1,63 @@
+{
+  "dataset": "roneneldan/TinyStories",
+  "split_seed": 7910,
+  "tokenizer_stories": 4096,
+  "vocab_size": 8192,
+  "length": 512,
+  "layers": 8,
+  "width": 512,
+  "heads": 8,
+  "dropout": 0.1,
+  "seeds": [
+    3100
+  ],
+  "learning_rate": 0.0003,
+  "weight_decay": 0.1,
+  "warmup_steps": 100,
+  "microbatch": 16,
+  "accumulation": 2,
+  "generation_batch": 256,
+  "eval_batch": 32,
+  "eval_stories": 4096,
+  "checkpoint_steps": 200,
+  "sweep_sizes": [
+    2500,
+    5000,
+    10000,
+    20000,
+    40000
+  ],
+  "max_epochs": 60,
+  "patience": 4,
+  "stories": 10000,
+  "fresh_fraction": 0.5,
+  "generations": 5,
+  "epochs": null,
+  "baselines": [],
+  "variants": [
+    {
+      "name": "cpK1E1",
+      "anchor_factor": 0,
+      "epoch_factor": 1,
+      "fresh": false,
+      "ce": false,
+      "lambda": 1
+    },
+    {
+      "name": "cpK1E2",
+      "anchor_factor": 0,
+      "epoch_factor": 2,
+      "fresh": false,
+      "ce": false,
+      "lambda": 1
+    },
+    {
+      "name": "cpK4E2",
+      "anchor_factor": 3,
+      "epoch_factor": 2,
+      "fresh": false,
+      "ce": false,
+      "lambda": 1
+    }
+  ]
+}

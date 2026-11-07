@@ -10,10 +10,16 @@ case "${2:-predict}" in
   long)    CONFIG=language_model/tinystory_v2/config_long.json; RUN=ts2-long-kl5ctx2ep2-g12 ;;
   growing) CONFIG=language_model/tinystory_v2/config_growing.json; RUN=ts2-growing-ctx2ep2-g12 ;;
   baselines) CONFIG=language_model/tinystory_v2/config_baselines.json; RUN=ts2-baselines-g12 ;;
-  *) echo "run must be predict, long, growing or baselines" >&2; exit 2 ;;
+  # Copy-loss scaling pilot (README: tau^2 scaling pilot). tau30m needs tau30msweep to finish first.
+  taupilot) CONFIG=language_model/tinystory_v2/config_pilot_tau.json; RUN=ts2-taupilot-g5 ;;
+  taugate)  CONFIG=language_model/tinystory_v2/config_gate_tau.json; RUN=ts2-taugate-g12 ;;
+  tau30msweep) CONFIG=language_model/tinystory_v2/config_pilot_30m.json; RUN=ts2-sweep-30m; STAGE=sweep ;;
+  tau30m)   CONFIG=language_model/tinystory_v2/config_pilot_30m.json; RUN=ts2-tau30m-g5; SWEEP=ts2-sweep-30m ;;
+  *) echo "run must be predict, long, growing, baselines, taupilot, taugate, tau30msweep or tau30m" >&2; exit 2 ;;
 esac
+STAGE="${STAGE:-recursion}"
 export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
-export SWEEP_OUT="$HOME/orcd/pool/recursive-lm/ts2-sweep"
+export SWEEP_OUT="$HOME/orcd/pool/recursive-lm/${SWEEP:-ts2-sweep}"
 export OUT="$HOME/orcd/pool/recursive-lm/$RUN"
 export TOKENIZERS_PARALLELISM=false
 mkdir -p logs
@@ -22,8 +28,13 @@ case "${1:-}" in
     echo ">>> Unit tests"
     python -m unittest language_model.tinystory_v2.tests
     echo ">>> Plan ($CONFIG -> $OUT)"
-    python -m language_model.tinystory_v2.experiment plan --stage recursion \
-      --config "$CONFIG" --data "$TS_DATA" --sweep "$SWEEP_OUT" --out "$OUT"
+    if [ "$STAGE" = sweep ]; then
+      python -m language_model.tinystory_v2.experiment plan --stage sweep \
+        --config "$CONFIG" --data "$TS_DATA" --out "$OUT"
+    else
+      python -m language_model.tinystory_v2.experiment plan --stage recursion \
+        --config "$CONFIG" --data "$TS_DATA" --sweep "$SWEEP_OUT" --out "$OUT"
+    fi
     if [ "${2:-predict}" = long ]; then
       echo ">>> Reusing generations 0-4 of kl5ctx2ep2 from the predict run (identical settings)"
       python - "$HOME/orcd/pool/recursive-lm/ts2-predict-N10000-f50" "$OUT" <<'PY'
@@ -95,7 +106,7 @@ for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
 PY
     ;;
   *)
-    echo "usage: remote.sh launch|status [predict|long|growing|baselines]" >&2
+    echo "usage: remote.sh launch|status [predict|long|growing|baselines|taupilot|taugate|tau30msweep|tau30m]" >&2
     exit 2
     ;;
 esac

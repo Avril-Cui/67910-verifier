@@ -12,7 +12,7 @@ from .analysis import Curve
 from .common import (BOS, DATA_KEYS, EOS, check_recursion, config, file_hash, growing_meff, lossy_meff, read,
                      reference_rows, rows_needed, tasks, theory_meff, variant, variant_strength, write)
 from .experiment import inputs, plan, report, submit
-from .model import GPT, fit, seed_all, token_losses
+from .model import GPT, fit, learning_rate, seed_all, token_losses
 from .run import run
 
 
@@ -23,9 +23,13 @@ def tiny_config():
                                      dict(name='klgrow', schedule='growing', anchor_factor=0, epoch_factor=1,
                                           fresh=True, ce=True, control='distill'),
                                      dict(name='wgrow', schedule='growing', anchor_factor=0, epoch_factor=1,
-                                          fresh=True, ce=True, init='warm'),
+                                          fresh=True, ce=True, init='warm', learning_rate=1e-3, weight_decay=0,
+                                          warmup_steps=1, lr_decay='cosine'),
                                      dict(name='wnone', **{'lambda': 0}, anchor_factor=0, epoch_factor=1,
-                                          fresh=True, ce=True, init='warm')]
+                                          fresh=True, ce=True, init='warm'),
+                                     dict(name='wcarry', schedule='growing', anchor_factor=0, epoch_factor=1,
+                                          fresh=True, ce=True, init='warm', learning_rate=1e-3, weight_decay=0,
+                                          warmup_steps=1, lr_decay='cosine', carry_optimizer=True)]
     c.update(stories=4, fresh_fraction=.5, generations=2, length=4, layers=1, width=8, heads=2,
              vocab_size=260, eval_stories=2, microbatch=1, accumulation=2, checkpoint_steps=1,
              generation_batch=2, eval_batch=2, warmup_steps=2, sweep_sizes=[2, 3, 4, 6, 8, 12],
@@ -72,7 +76,7 @@ class TinyStoryV2Tests(unittest.TestCase):
         self.assertEqual([t['id'] for t in tasks(c, 'recursion')],
                          ['initial_s3100', 'unregularized_s3100', 'fresh_reset_s3100', 'kl5_s3100', 'kl2_s3100',
                           'kl5ctx2_s3100', 'kl5ep2_s3100', 'distill_s3100', 'distillctx2_s3100', 'kl2ctl_s3100',
-                          'klgrow_s3100', 'wgrow_s3100', 'wnone_s3100'])
+                          'klgrow_s3100', 'wgrow_s3100', 'wnone_s3100', 'wcarry_s3100'])
         self.assertEqual([t['id'] for t in tasks(dict(c, baselines=[]), 'recursion')][:2],
                          ['initial_s3100', 'kl5_s3100'])
         with self.assertRaises(ValueError):
@@ -134,6 +138,59 @@ class TinyStoryV2Tests(unittest.TestCase):
             best = min(history, key=lambda r: r['validation_nll'])
             self.assertTrue(best['selected'])
             self.assertAlmostEqual(monitor(stopped)['validation_nll'], best['validation_nll'], places=4)
+
+    def test_carried_optimizer_state_continues_moments(self):
+        c = tiny_config()
+        rows = np.array([[BOS, 4, 5, EOS, 0], [BOS, 7, EOS, 0, 0], [BOS, 6, 7, 8, EOS]], dtype=np.uint16)
+        sizes = np.array([3, 2, 4], dtype=np.uint16)
+        device = torch.device('cpu')
+        monitor = lambda m: dict(validation_nll=0.0)
+        optim = dict(learning_rate=1e-3, weight_decay=0.1, warmup_steps=1, lr_decay='cosine')
+        with tempfile.TemporaryDirectory() as directory, patch('builtins.print'):
+            root = Path(directory)
+            seed_all(19)
+            model = GPT(c)
+            ok, _ = fit(model, None, rows, sizes, 0, c, 11, root / 'a.pt', device, lambda: False, 1, monitor,
+                        optim=optim, optimizer_out=root / 'a_opt.pt')
+            self.assertTrue(ok)
+            state = torch.load(root / 'a_opt.pt', weights_only=False)
+            steps = float(next(iter(state['state'].values()))['step'])
+            self.assertGreater(steps, 0)
+            # carrying: the next fit starts from those moments (step count continues) with its own weight decay
+            seen = {}
+            original = torch.optim.AdamW.step
+
+            def spy(self, *args, **kwargs):
+                if not seen:
+                    first = next(iter(self.state.values()))
+                    seen.update(step=float(first['step']), decay=self.param_groups[0]['weight_decay'])
+                return original(self, *args, **kwargs)
+
+            with patch.object(torch.optim.AdamW, 'step', spy):
+                ok, _ = fit(model, None, rows, sizes, 0, c, 11, root / 'b.pt', device, lambda: False, 1, monitor,
+                            optim=dict(optim, weight_decay=0.0), optimizer_state=state)
+            self.assertTrue(ok)
+            self.assertEqual(seen, dict(step=steps, decay=0.0))
+
+    def test_recursion_without_sweep_needs_explicit_epochs(self):
+        from .experiment import resolve_epochs
+        c = tiny_config()
+        with self.assertRaises(ValueError):
+            resolve_epochs(dict(c, epochs=None), None)
+        with patch('builtins.print'):
+            resolved, sweep = resolve_epochs(dict(c, epochs=3), None)
+        self.assertEqual((resolved['epochs'], sweep), (3, None))
+
+    def test_learning_rate_schedules(self):
+        constant = dict(learning_rate=1e-3, weight_decay=0, warmup_steps=4, lr_decay='constant')
+        cosine = dict(constant, lr_decay='cosine')
+        self.assertAlmostEqual(learning_rate(constant, 0, 20), 2.5e-4)
+        self.assertAlmostEqual(learning_rate(constant, 19, 20), 1e-3)
+        for step in range(4):  # identical warmup
+            self.assertEqual(learning_rate(cosine, step, 20), learning_rate(constant, step, 20))
+        rates = [learning_rate(cosine, step, 20) for step in range(4, 20)]
+        self.assertAlmostEqual(rates[0], 1e-3)
+        self.assertTrue(all(a > b for a, b in zip(rates, rates[1:])) and 0 < rates[-1] < 2e-5)
 
     def test_curve_interpolates_and_inverts(self):
         curve = Curve([1000, 2000, 4000], [3.0, 2.8, 2.6])
@@ -202,17 +259,35 @@ class TinyStoryV2Tests(unittest.TestCase):
             self.assertTrue((out / 'comparison.png').is_file() and (out / 'training_curves.png').is_file())
             warm = read(out / 'wgrow_s3100/g02/metrics.json')
             self.assertEqual((warm['initialization'], warm['strength'], warm['training_stories']), ('previous', 2.0, 4))
+            self.assertEqual(warm['optimizer'], dict(learning_rate=1e-3, weight_decay=0, warmup_steps=1, lr_decay='cosine',
+                                                     carry_optimizer=False))
+            shared = dict(learning_rate=c['learning_rate'], weight_decay=c['weight_decay'],
+                          warmup_steps=c['warmup_steps'], lr_decay='constant', carry_optimizer=False)
+            carried = read(out / 'wcarry_s3100/g02/metrics.json')['optimizer']
+            self.assertTrue(carried['carry_optimizer'])
+            self.assertTrue((out / 'initial_s3100/g00/optimizer.pt').is_file())  # generation 0 always keeps it
+            self.assertTrue((out / 'wcarry_s3100/g02/optimizer.pt').is_file())
+            self.assertFalse((out / 'wgrow_s3100/g01/optimizer.pt').exists())  # not kept unless carrying
+            self.assertEqual(kl['optimizer'], shared)
+            self.assertEqual(read(out / 'initial_s3100/g00/metrics.json')['optimizer'], shared)
             self.assertEqual(kl['initialization'], 'random')
             none = read(out / 'wnone_s3100/g01/metrics.json')
             self.assertEqual((none['initialization'], none['strength'], none['recursive_stories']), ('previous', 0, 2))
-            self.assertIn('KL growing $\\lambda_n=(1+nf^2)/f-1$ (warm start) [wgrow]', summary['methods'])
+            self.assertIn('KL growing $\\lambda_n=(1+nf^2)/f-1$ (warm start, lr 0.001 cosine, wd 0) [wgrow]',
+                          summary['methods'])
 
     def test_warm_start_variant_checks(self):
         c = dict(tiny_config(), epochs=3)
         check_recursion(c)
         base = dict(name='bad', anchor_factor=0, epoch_factor=1, fresh=True, ce=True)
         for bad in (dict(base, init='cold', **{'lambda': 1}),
-                    dict(base, fresh=False, ce=False, **{'lambda': 0})):
+                    dict(base, fresh=False, ce=False, **{'lambda': 0}),
+                    dict(base, lr_decay='linear', **{'lambda': 1}),
+                    dict(base, learning_rate=0, **{'lambda': 1}),
+                    dict(base, weight_decay=-0.1, **{'lambda': 1}),
+                    dict(base, warmup_steps=0, **{'lambda': 1}),
+                    dict(base, carry_optimizer=True, **{'lambda': 1}),  # carrying needs a warm start
+                    dict(base, init='warm', carry_optimizer=1, **{'lambda': 1})):
             with self.assertRaises(ValueError):
                 check_recursion(dict(c, variants=[bad]))
 

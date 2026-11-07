@@ -15,7 +15,11 @@ case "$WHICH" in
   long)    RUN="ts2-long-kl5ctx2ep2-g12" ;;
   growing) RUN="ts2-growing-ctx2ep2-g12" ;;
   baselines) RUN="ts2-baselines-g12" ;;
-  *) echo "run must be predict, long, growing or baselines" >&2; exit 2 ;;
+  taupilot) RUN="ts2-taupilot-g5" ;;
+  taugate) RUN="ts2-taugate-g12" ;;
+  tau30msweep) RUN="ts2-sweep-30m" ;;
+  tau30m) RUN="ts2-tau30m-g5" ;;
+  *) echo "run must be predict, long, growing, baselines, taupilot, taugate, tau30msweep or tau30m" >&2; exit 2 ;;
 esac
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 mkdir -p "$HOME/.ssh"
@@ -48,7 +52,7 @@ case "$ACTION" in
     done
     ;;
   *)
-    echo "usage: bash from_mac.sh launch|status|fetch [predict|long|growing|baselines]" >&2
+    echo "usage: bash from_mac.sh launch|status|fetch [predict|long|growing|baselines|taupilot|taugate|tau30msweep|tau30m]" >&2
     exit 2
     ;;
 esac

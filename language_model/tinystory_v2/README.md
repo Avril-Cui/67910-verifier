@@ -110,20 +110,69 @@ predicts the KL learners without fitting anything:
 
 A variant's `"control"` key names its distillation control. `plot` then draws a dash-dot line in the same colour: Prop. 3.1 plus that control's measured copy loss. That line uses no KL-learner data, so agreement with the solid line is an out-of-sample test. The printed table adds the column `+copy`.
 
-## Warm start (`config_warmstart.json`)
+## Warm start (`config_warmstart.json`, `config_fig3_warm.json`)
 
-This is the language-model version of `gaussian/results_eta/gauss_eta.png`. The objective is the canonical one (CE on all N rows + λ KL to the previous model). The one change is the optional variant key `"init": "warm"`: from generation 1 on, the learner starts from the previous model's weights (fresh AdamW + warmup) instead of random parameters. Without the key, `init` defaults to `scratch`, which reproduces every earlier run. λ = 0 is also allowed now for variants that train on fresh data, which gives a warm no-anchor arm.
+This is the language-model version of `gaussian/results_eta/gauss_eta.png`. The objective is the canonical one (CE on all N rows + λ KL to the previous model). Generation n is a fine-tune of generation n−1 instead of a re-fit, set by these optional variant keys (all apply from generation 1 on, so generation 0 and the sweep keep the shared settings and the learning curve still converts CE to m_eff):
 
-N = 10,000, f = 0.2, 6 generations, 2× E\* epochs, seeds 3100–3101:
+* `"init": "warm"`: start from the previous generation's final weights instead of random parameters. The default `scratch` reproduces every earlier run. λ = 0 is allowed for variants that train on fresh data, which gives a warm no-anchor arm.
+* `learning_rate`, `weight_decay`, `warmup_steps`, `lr_decay` (`constant` | `cosine`): optimizer overrides.
+* `"carry_optimizer": true` (warm only): start from the AdamW state the previous generation ended with. Generation 0 always saves `optimizer.pt`, so any run can carry it.
 
-| Arm | Setting | Exact-copy theory η₆ = m_eff/M₆ |
+Each fit records the settings it used under `optimizer` in `metrics.json`.
+
+**Fig. 3 settings with warm start (`config_fig3_warm.json`, ORCD run `ts2-fig3-warm-f50`).** Same as the two-pager Fig. 3 (N = 10,000, f = 0.5, 6 generations, 21 epochs = E\*). The anchored arms use +2N KL contexts and 2× E\*, and the unregularized arm 1× E\*. The only change is the warm start: lr 1e-4 (50 warmup steps, cosine to 0), weight decay 0, AdamW state carried.
+
+| Arm | Seeds | Warm m_eff/N at n = 6 | Fig. 3 scratch |
+|---|---|---|---|
+| `wf_grow` (λₙ = (1+nf²)/f − 1) | 3100–3101 | 1.88 | 1.46 |
+| `wf_const5` (λ = 5) | 3100–3101 | 1.71 | 1.40 |
+| `wf_unreg` (λ = 0) | 3100–3102 | 1.63 | 0.66 |
+| `fresh_reset` | 3100–3102 | 1.01 | 1.01 |
+
+Warm start lifts every arm and keeps the order growing > constant > unregularized, but stays below exact-copy theory. With no anchor, the warm start itself acts as an implicit anchor (fitted λ_eff ≈ 0.9). η plot:
+
+```bash
+python -m language_model.tinystory_v2.eta_plot --out "$POOL/ts2-fig3-warm-f50" --sweep "$POOL/ts2-sweep-f20" \
+  --arms wf_grow wf_const5 wf_unreg
+```
+
+**`config_warmstart.json`** is the original f = 0.2 design (6 generations, 2× E\*, seeds 3100–3101, shared optimizer). Locally, without Slurm: `bash language_model/tinystory_v2/local_warmstart.sh 3`. It reuses the finished sweep `ts2-sweep-f20`, runs the recursion with `experiment local --parallel 3`, and draws `eta_warm.png` with `eta_plot`. Rerun it to resume.
+
+## τ² scaling pilot (`config_pilot_tau.json`, `config_gate_tau.json`, `config_pilot_30m.json`)
+
+Question: does copy loss follow a power law in KL contexts K, epochs E and model size P? And does the measured τ² predict anchored plateaus with no fitting? K counts *total* KL contexts in units of N: the N training rows plus `anchor_factor`·N extra, so K = 1 + `anchor_factor`. E is `epoch_factor` (× E\*). All cells are copy-only controls (`fresh: false, ce: false, lambda: 1`).
+
+**Already measured** (8M, seed 3100, overnight + predict runs): steady τ² (slope of N/m_eff over n ≥ 1) is 0.203 (K=1, E=1), 0.152 (K=3, E=1), 0.121 (K=1, E=2) and 0.083 (K=3, E=2). The fit is τ² ∝ K^−0.30·E^−0.81 with R² 0.995, against 0.79 for a compute-only fit (K·E). That is 3 parameters on 4 cells, so it is a hint only.
+
+| Run (`remote.sh` name) | Config | What it adds |
 |---|---|---|
-| `w_grow` | warm, λₙ = (1+nf²)/f − 1 | 0.56 |
-| `w_const` | warm, λ = 10 | 0.54 |
-| `w_none` | warm, λ = 0 | 0.17 |
-| `fresh_reset` | N new real stories each generation, from scratch | 0.45 |
+| `taupilot` | `config_pilot_tau.json` | 8M, 5 generations: `cpK2E2`, `cpK4E2`, `cpK8E2`, `cpK1E4`, `cpK4E1`, and `cpK2E4` (**held out** of the fit) |
+| `taugate` | `config_gate_tau.json` | 8M: `cpK3E2` to 12 generations, plus teacher-state probes `probeL6`, `probeL12`, `probeG12` |
+| `tau30msweep`, then `tau30m` | `config_pilot_30m.json` | 30M (8 layers × 512): its own learning curve, then `cpK1E1`, `cpK1E2`, `cpK4E2`. Run only if the 8M law holds |
 
-Locally, without Slurm: `bash language_model/tinystory_v2/local_warmstart.sh 3`. It reuses the finished sweep `ts2-sweep-f20`, runs the recursion with `experiment local --parallel 3`, and draws `eta_warm.png` with `python -m language_model.tinystory_v2.eta_plot`. Rerun it to resume.
+**Teacher-state probe.** A variant with `"teacher": "/abs/path/model.pt"` copies that checkpoint once (generation 1 only). It records `teacher_test_nll`, so τ² = V(student) − V(teacher). The probes copy the 12-generation λ=5 and growing chains' own checkpoints. Their teachers improve over generations, while a control's teacher degrades. If probe τ² differs from control τ², the copy-only control is the wrong instrument for long chains.
+
+**Why the gate.** With the 4-generation τ² held constant, the plateau over generations 8–12 is over-predicted by +0.16N (λ=5) and +0.20N (growing). The error grows steadily from generation 5 onward.
+
+**Compute accounting.** Every metrics.json now records `parameters`, `student_tokens` (= epochs × (train + anchor) tokens), `teacher_tokens`, `sampled_stories`/`sampled_tokens`, `sample_seconds` and `train_seconds`. Check the rate after the first generation before launching more.
+
+**Analysis**, after `fetch` (or directly on Engaging with the run directories):
+
+```bash
+python -m language_model.tinystory_v2.scaling \
+  --runs "$POOL/ts2-taupilot-g5" "$POOL/ts2-taugate-g12" \
+  --summaries reports/tinystory_overnight_summary.json reports/tinystory_predict_summary.json \
+  --chains reports/tinystory_long_summary.json reports/tinystory_growing_summary.json \
+  --holdout cpK2E4 --out "$POOL/ts2-tau-scaling"
+```
+
+It prints the per-cell τ² table, the log-linear law, residuals against per-cell noise, the held-out prediction, a floor check along K, and the gate predictions. It writes `scaling.json`, `scaling.png` and `gate.png`.
+
+**Success criteria** (fixed before running):
+* **Monotone:** τ² falls with K at each E, and with E at each K.
+* **Law:** R² ≥ 0.9 on the fitted cells, with residuals within about 2× per-cell noise. The held-out `cpK2E4` is predicted within 25%. If τ² flattens from K=4 to K=8, report "power law with floor".
+* **Gate:** with the 12-generation control's τ²ₙ, or the probe τ², the λ=5 chain's mean m_eff/N over generations 8–12 is predicted within 0.08N.
+* **Outcomes:** all pass → gated grid (30M + 100M, anchored chains on a subset of cells, fit on 8M+30M and predict 100M). Law passes but gate fails → τ² depends on teacher state; redesign before scaling. Law fails → stop.
 
 ## Running on Engaging
 

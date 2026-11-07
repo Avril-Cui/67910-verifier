@@ -3,6 +3,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .common import copy_loss as measure_copy_loss
 from .common import fresh_count, growing_meff, lossy_meff, read, theory_meff, variant, write
 
 COLORS = {'unregularized': '#D66545', 'kl': '#6654A3', 'fresh_reset': '#168A80',
@@ -111,6 +112,12 @@ def describe(c, task):
         extras.append(f'+{v["anchor_factor"]:g}N KL contexts')
     if v['epoch_factor'] != 1:
         extras.append(f'{v["epoch_factor"]:g}x epochs')
+    if 'learning_rate' in v or v.get('lr_decay', 'constant') != 'constant':
+        extras.append(f'lr {v.get("learning_rate", c["learning_rate"]):g} {v.get("lr_decay", "constant")}')
+    if 'weight_decay' in v:
+        extras.append(f'wd {v["weight_decay"]:g}')
+    if v.get('carry_optimizer'):
+        extras.append('AdamW state carried')
     if v.get('schedule') == 'growing':
         return r'KL growing $\lambda_n=(1+nf^2)/f-1$' + (f' ({", ".join(extras)})' if extras else ''), 'growing'
     if not v['fresh'] or not v['ce']:
@@ -132,6 +139,8 @@ def report_recursion(root, c, plan):
     for task in plan['tasks']:
         if task['method'] == 'initial':
             continue
+        if task['method'] == 'kl' and variant(c, task['variant']).get('teacher'):
+            continue  # teacher-state probes copy an external checkpoint, not generation 0: see scaling.py
         initial = records[f'initial_s{task["seed"]}']
         if not initial:
             continue
@@ -140,6 +149,9 @@ def report_recursion(root, c, plan):
         key = task.get('variant', task['method'])
         groups.setdefault(key, (lam, task, [], name if task['method'] != 'kl' else f'{name} [{key}]'))[2].append(values)
     if not groups:
+        if any(t['method'] == 'kl' and variant(c, t['variant']).get('teacher') for t in plan['tasks']):
+            print('Only teacher-state probes here; analyse them with python -m language_model.tinystory_v2.scaling.')
+            return
         raise SystemExit('Generation 0 has not finished yet.')
     x = np.arange(n_max + 1)
     # Copying loss tau2_n from each distillation control: per-generation rise of N / m_eff (own gen 0 = 1).
@@ -151,7 +163,7 @@ def report_recursion(root, c, plan):
             finite = np.flatnonzero(np.isnan(meff))
             meff = meff[:finite[0] if len(finite) else len(meff)]  # stop where the control leaves the sweep range
             if len(meff) > 1:
-                copy_loss[task['variant']] = np.diff(meff[0] / meff).tolist()
+                copy_loss[task['variant']] = measure_copy_loss(meff)['per_generation']
             else:
                 print(f'Note: control {task["variant"]} is outside the sweep range; no copy-loss prediction.')
     gen0 = float(np.mean([records[f'initial_s{s}'][0]['test_nll'] for s in c['seeds'] if records[f'initial_s{s}']]))

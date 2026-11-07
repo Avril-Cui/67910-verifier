@@ -19,7 +19,10 @@ RECURSION_ONLY = ('stories', 'fresh_fraction', 'generations', 'epochs', 'lambdas
 def resolve_epochs(c, sweep):
     """Recursion fits train for the epoch count that was best for N real stories in the sweep."""
     if sweep is None:
-        raise ValueError('The recursion stage needs --sweep pointing at a finished sweep output directory.')
+        if c.get('epochs') is None:
+            raise ValueError('The recursion stage needs --sweep (or an explicit "epochs" in the config).')
+        print(f'No sweep: using config epochs={c["epochs"]}; reports give test NLL only (no m_eff curve).')
+        return c, None
     sweep = Path(sweep).expanduser().resolve()
     frozen = read(sweep / 'config.json')
     shared = {k: v for k, v in c.items() if k not in RECURSION_ONLY}
@@ -203,8 +206,23 @@ def report(root):
     c, value = inputs(root)
     if value['stage'] == 'sweep':
         report_sweep(root)
+    elif value.get('sweep') is None:
+        report_nll(root, c, value)
     else:
         report_recursion(root, c, value)
+
+
+def report_nll(root, c, value):
+    """Without a sweep: test NLL per task and generation (mean over seeds) -> nll_table.json."""
+    table = {}
+    for task in value['tasks']:
+        key = task.get('variant', task['method'])
+        for path in sorted((root / task['id']).glob('g[0-9][0-9]/metrics.json')):
+            table.setdefault(key, {}).setdefault(int(path.parent.name[1:]), []).append(read(path)['test_nll'])
+    summary = {k: {g: float(np.mean(v)) for g, v in sorted(rows.items())} for k, rows in table.items()}
+    write(root / 'nll_table.json', summary)
+    for k, rows in summary.items():
+        print(f'{k:14s} ' + '  '.join(f'g{g}:{v:.4f}' for g, v in rows.items()))
 
 
 def main():

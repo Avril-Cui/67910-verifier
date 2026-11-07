@@ -61,11 +61,16 @@ def config(path):
     return c
 
 
+# Per-variant optimizer overrides, applied from generation 1 on (generation 0 and the sweep keep the shared
+# settings, so the learning curve still converts cross-entropy to m_eff).
+# carry_optimizer: start from the AdamW state the previous generation ended with (warm start only).
+OPTIMIZER_KEYS = ('learning_rate', 'weight_decay', 'warmup_steps', 'lr_decay', 'carry_optimizer')
 VARIANT_KEYS = {'name', 'lambda', 'anchor_factor', 'epoch_factor', 'fresh', 'ce', 'seeds', 'control', 'schedule',
-                'init'}
-OPTIONAL_KEYS = {'seeds', 'control', 'schedule', 'lambda', 'init'}
+                'init', 'teacher', *OPTIMIZER_KEYS}
+OPTIONAL_KEYS = {'seeds', 'control', 'schedule', 'lambda', 'init', 'teacher', *OPTIMIZER_KEYS}
 SCHEDULES = ('constant', 'growing')
 INITS = ('scratch', 'warm')  # random parameters each generation, or start from the previous model's weights
+LR_DECAYS = ('constant', 'cosine')  # after warmup: hold the peak, or cosine-decay to 0 by the last step
 BASELINES = ('unregularized', 'fresh_reset')
 
 
@@ -89,6 +94,22 @@ def check_recursion(c):
             raise ValueError(f'variant {v["name"]}: a constant schedule needs lambda.')
         if v.get('init', 'scratch') not in INITS:
             raise ValueError(f'variant {v["name"]}: init must be one of {INITS}.')
+        if v.get('lr_decay', 'constant') not in LR_DECAYS:
+            raise ValueError(f'variant {v["name"]}: lr_decay must be one of {LR_DECAYS}.')
+        if not (np.isfinite(v.get('learning_rate', 1.0)) and v.get('learning_rate', 1.0) > 0
+                and np.isfinite(v.get('weight_decay', 0.0)) and v.get('weight_decay', 0.0) >= 0
+                and isinstance(v.get('warmup_steps', 1), int) and v.get('warmup_steps', 1) >= 1):
+            raise ValueError(f'variant {v["name"]}: learning_rate > 0, weight_decay >= 0, integer warmup_steps >= 1.')
+        if not isinstance(v.get('carry_optimizer', False), bool) or (
+                v.get('carry_optimizer') and v.get('init', 'scratch') != 'warm'):
+            raise ValueError(f'variant {v["name"]}: carry_optimizer is a boolean and needs init "warm".')
+        if 'teacher' in v:
+            # Teacher-state probe: one copy-only generation from an external checkpoint.
+            if v['fresh'] or v['ce'] or v.get('init', 'scratch') != 'scratch' or 'control' in v:
+                raise ValueError(f'variant {v["name"]}: a teacher probe must be copy-only (fresh=false, ce=false, '
+                                 f'scratch init, no control).')
+            if not isinstance(v['teacher'], str) or not Path(v['teacher']).is_absolute() or not Path(v['teacher']).is_file():
+                raise ValueError(f'variant {v["name"]}: teacher must be an absolute path to an existing model.pt.')
         if 'control' in v and (v['control'] not in names or variant(c, v['control'])['fresh']):
             raise ValueError(f'variant {v["name"]}: control must name a distillation (fresh=false) variant.')
         # lambda = 0 (no anchor) is allowed when the variant trains on fresh data: plain CE on the mixed batch.
@@ -120,6 +141,20 @@ def variant_strength(c, v, generation):
 def growing_meff(f, n):
     """Prop. 4.2 with an exact anchor: m_eff / N = 1 + n f^2."""
     return 1 + n * f * f
+
+
+def optimizer_settings(c, v=None):
+    """Optimizer for a fit: the shared settings, with a variant's overrides (used from generation 1 on)."""
+    v = v or {}
+    return dict(learning_rate=v.get('learning_rate', c['learning_rate']),
+                weight_decay=v.get('weight_decay', c['weight_decay']),
+                warmup_steps=v.get('warmup_steps', c['warmup_steps']), lr_decay=v.get('lr_decay', 'constant'),
+                carry_optimizer=v.get('carry_optimizer', False))
+
+
+def variant_generations(c, v):
+    """Last generation a variant trains: a teacher probe runs generation 1 only."""
+    return 1 if v is not None and v.get('teacher') else c['generations']
 
 
 def variant_epochs(c, v):
@@ -190,6 +225,38 @@ def lossy_meff(f, lam, copy_loss):
         a = 1 / (1 + strength)
         value = (1 - f * a) ** 2 * (value + tau2) + a * a
         out.append(1 / value)
+    return out
+
+
+def plateau_meff(f, lam, tau2):
+    """Fixed point of the lossy recursion with constant lambda and constant copy loss tau2, as m_eff / N.
+
+    V* = (rho^2 tau2 + a^2) / (1 - rho^2) with a = 1/(1+lam), rho = 1 - f a. tau2 = 0 gives the Prop. 3.1 floor.
+    """
+    a = 1 / (1 + lam)
+    rho2 = (1 - f * a) ** 2
+    return (1 - rho2) / (rho2 * tau2 + a * a)
+
+
+def copy_loss(meff):
+    """Copy loss from a copy-only control's m_eff / N sequence (generation 0 first).
+
+    Returns dict(per_generation=tau2_n for n >= 1, where V_n = meff[0]/meff[n] and tau2_n = V_n - V_{n-1};
+    first=tau2_1; steady=OLS slope of V_n on n over n >= 1 (needs >= 3 points), steady_se its standard error).
+    Generation 1 copies the real-data fit and often differs (self-distillation can even gain), so the steady
+    value excludes it.
+    """
+    meff = np.asarray(meff, dtype=float)
+    value = meff[0] / meff
+    per = np.diff(value)
+    out = dict(per_generation=per.tolist(), first=float(per[0]) if len(per) else None, steady=None, steady_se=None)
+    n = np.arange(1, len(value))
+    if len(n) >= 2:
+        slope, intercept = np.polyfit(n, value[1:], 1)
+        out['steady'] = float(slope)
+        if len(n) >= 3:
+            residual = value[1:] - (slope * n + intercept)
+            out['steady_se'] = float(np.sqrt(residual @ residual / (len(n) - 2) / np.sum((n - n.mean()) ** 2)))
     return out
 
 
