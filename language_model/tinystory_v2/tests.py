@@ -9,8 +9,9 @@ import torch
 from torch.nn import functional as F
 
 from .analysis import Curve
-from .common import (BOS, DATA_KEYS, EOS, check_recursion, config, file_hash, growing_meff, lossy_meff, read,
-                     reference_rows, rows_needed, tasks, theory_meff, variant, variant_strength, write)
+from .common import (BOS, DATA_KEYS, EOS, check_recursion, config, file_hash, growing_meff, lossy_meff,
+                     optimizer_settings, read, reference_rows, rows_needed, tasks, theory_meff, variant,
+                     variant_strength, write)
 from .experiment import inputs, plan, report, submit
 from .model import GPT, fit, learning_rate, seed_all, token_losses
 from .run import run
@@ -275,6 +276,24 @@ class TinyStoryV2Tests(unittest.TestCase):
             self.assertEqual((none['initialization'], none['strength'], none['recursive_stories']), ('previous', 0, 2))
             self.assertIn('KL growing $\\lambda_n=(1+nf^2)/f-1$ (warm start, lr 0.001 cosine, wd 0) [wgrow]',
                           summary['methods'])
+
+    def test_generation_learning_rate_decay(self):
+        """lr_generation_decay c: peak lr of generation n is lr / (1 + c (n - 1)); absent key keeps old settings."""
+        c = tiny_config()
+        v = dict(name='d', init='warm', learning_rate=1e-4, lr_generation_decay=0.2)
+        rates = [optimizer_settings(c, v, n)['learning_rate'] for n in (1, 2, 6, 11)]
+        np.testing.assert_allclose(rates, [1e-4, 1e-4 / 1.2, 1e-4 / 2, 1e-4 / 3])
+        self.assertEqual(optimizer_settings(c, dict(name='e'), 5), optimizer_settings(c, dict(name='e')))
+        self.assertNotIn('lr_generation_decay', optimizer_settings(c, dict(name='e'), 5))
+        bad = dict(c, variants=[dict(c['variants'][0], lr_generation_decay=-1)])
+        with self.assertRaises(ValueError):
+            check_recursion(bad)
+        lr = dict(config(Path(__file__).with_name('config_warm_lrdecay.json')), epochs=21)
+        check_recursion(lr)
+        self.assertEqual(variant(lr, 'wd_grow')['control'], 'wdcp')
+        self.assertEqual({k: x for k, x in variant(lr, 'wdcp').items() if k not in ('name', 'lambda', 'fresh', 'ce')},
+                         {k: x for k, x in variant(lr, 'wd_grow').items()
+                          if k not in ('name', 'schedule', 'fresh', 'ce', 'control')})
 
     def test_warm_followup_configs(self):
         """The overnight warm-start follow-ups: 12-generation warm arms with a warm copy-only control, and the

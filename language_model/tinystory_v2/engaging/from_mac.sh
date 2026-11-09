@@ -22,7 +22,8 @@ case "$WHICH" in
   fig3warm) RUN="ts2-fig3-warm-f50" ;;
   warm12) RUN="ts2-warm12-f50" ;;
   warmfactor) RUN="ts2-warmfactor-f50" ;;
-  *) echo "run must be predict, long, growing, baselines, taupilot, taugate, tau30msweep, tau30m, fig3warm, warm12 or warmfactor" >&2; exit 2 ;;
+  warmlr) RUN="ts2-warmlr-f50" ;;
+  *) echo "run must be predict, long, growing, baselines, taupilot, taugate, tau30msweep, tau30m, fig3warm, warm12, warmfactor or warmlr" >&2; exit 2 ;;
 esac
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 mkdir -p "$HOME/.ssh"
@@ -55,7 +56,7 @@ case "$ACTION" in
     done
     ;;
   *)
-    echo "usage: bash from_mac.sh launch|status|fetch [predict|long|growing|baselines|taupilot|taugate|tau30msweep|tau30m|fig3warm|warm12|warmfactor] [noreuse]" >&2
+    echo "usage: bash from_mac.sh launch|status|fetch [predict|long|growing|baselines|taupilot|taugate|tau30msweep|tau30m|fig3warm|warm12|warmfactor|warmlr] [noreuse]" >&2
     exit 2
     ;;
 esac

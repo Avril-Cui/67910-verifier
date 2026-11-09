@@ -176,6 +176,17 @@ bash language_model/tinystory_v2/engaging/from_mac.sh status warm12     # also r
 bash language_model/tinystory_v2/engaging/from_mac.sh fetch warm12      # comparison, training curves, summary, eta plot
 ```
 
+### Per-generation learning-rate decay (`config_warm_lrdecay.json`, `remote.sh` name `warmlr`)
+
+The 12-generation warm runs level off near 2N, and the warm copy-only control `wcp` shows a copy loss that grows
+(0.02 → 0.10 per generation) instead of shrinking. With warm start, how far a generation moves from its predecessor is
+set by the learning rate × steps, and every generation used the same peak rate, so each added about the same error.
+The variant key `lr_generation_decay` c lowers the peak rate across generations, lr_n = lr / (1 + c (n−1)), the
+optimizer analogue of the anchor weight a_n ∝ 1/n (Robbins–Monro). c = 0.2 = f²/(1+f²) makes lr_n / lr_1 equal
+a_n / a_1 of Prop. 2 at f = 0.5. Variants (seed 3100, 12 generations, otherwise the `warm12` settings):
+`wd_grow` (growing anchor) and its copy-only control `wdcp`. Prop. 3 predicts no saturation if wdcp's τ²ₙ now
+shrinks (O(n⁻²) suffices); `wd_grow` should then keep gaining instead of levelling off at ≈2N.
+
 ## τ² scaling pilot (`config_pilot_tau.json`, `config_gate_tau.json`, `config_pilot_30m.json`)
 
 Question: does copy loss follow a power law in KL contexts K, epochs E and model size P? And does the measured τ² predict anchored plateaus with no fitting? K counts *total* KL contexts in units of N: the N training rows plus `anchor_factor`·N extra, so K = 1 + `anchor_factor`. E is `epoch_factor` (× E\*). All cells are copy-only controls (`fresh: false, ce: false, lambda: 1`).

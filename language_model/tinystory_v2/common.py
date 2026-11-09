@@ -64,7 +64,9 @@ def config(path):
 # Per-variant optimizer overrides, applied from generation 1 on (generation 0 and the sweep keep the shared
 # settings, so the learning curve still converts cross-entropy to m_eff).
 # carry_optimizer: start from the AdamW state the previous generation ended with (warm start only).
-OPTIMIZER_KEYS = ('learning_rate', 'weight_decay', 'warmup_steps', 'lr_decay', 'carry_optimizer')
+# lr_generation_decay c: the peak learning rate of generation n >= 1 is learning_rate / (1 + c (n - 1)), so later
+# generations take smaller steps from their predecessor (the optimizer analogue of the anchor weight a_n ~ 1/n).
+OPTIMIZER_KEYS = ('learning_rate', 'weight_decay', 'warmup_steps', 'lr_decay', 'carry_optimizer', 'lr_generation_decay')
 VARIANT_KEYS = {'name', 'lambda', 'anchor_factor', 'epoch_factor', 'fresh', 'ce', 'seeds', 'control', 'schedule',
                 'init', 'teacher', *OPTIMIZER_KEYS}
 OPTIONAL_KEYS = {'seeds', 'control', 'schedule', 'lambda', 'init', 'teacher', *OPTIMIZER_KEYS}
@@ -100,6 +102,9 @@ def check_recursion(c):
                 and np.isfinite(v.get('weight_decay', 0.0)) and v.get('weight_decay', 0.0) >= 0
                 and isinstance(v.get('warmup_steps', 1), int) and v.get('warmup_steps', 1) >= 1):
             raise ValueError(f'variant {v["name"]}: learning_rate > 0, weight_decay >= 0, integer warmup_steps >= 1.')
+        decay = v.get('lr_generation_decay', 0)
+        if isinstance(decay, bool) or not isinstance(decay, (int, float)) or not np.isfinite(decay) or decay < 0:
+            raise ValueError(f'variant {v["name"]}: lr_generation_decay must be a number >= 0.')
         if not isinstance(v.get('carry_optimizer', False), bool) or (
                 v.get('carry_optimizer') and v.get('init', 'scratch') != 'warm'):
             raise ValueError(f'variant {v["name"]}: carry_optimizer is a boolean and needs init "warm".')
@@ -143,13 +148,22 @@ def growing_meff(f, n):
     return 1 + n * f * f
 
 
-def optimizer_settings(c, v=None):
-    """Optimizer for a fit: the shared settings, with a variant's overrides (used from generation 1 on)."""
+def optimizer_settings(c, v=None, generation=1):
+    """Optimizer for a fit: the shared settings, with a variant's overrides (used from generation 1 on).
+
+    With `lr_generation_decay` c the peak learning rate falls across generations, learning_rate / (1 + c (n - 1));
+    generation 1 keeps the full rate. The key is recorded only when the variant sets it, so earlier runs' recorded
+    settings are unchanged."""
     v = v or {}
-    return dict(learning_rate=v.get('learning_rate', c['learning_rate']),
-                weight_decay=v.get('weight_decay', c['weight_decay']),
-                warmup_steps=v.get('warmup_steps', c['warmup_steps']), lr_decay=v.get('lr_decay', 'constant'),
-                carry_optimizer=v.get('carry_optimizer', False))
+    out = dict(learning_rate=v.get('learning_rate', c['learning_rate']),
+               weight_decay=v.get('weight_decay', c['weight_decay']),
+               warmup_steps=v.get('warmup_steps', c['warmup_steps']), lr_decay=v.get('lr_decay', 'constant'),
+               carry_optimizer=v.get('carry_optimizer', False))
+    if 'lr_generation_decay' in v:
+        decay = v['lr_generation_decay']
+        out.update(learning_rate=out['learning_rate'] / (1 + decay * (max(generation, 1) - 1)),
+                   lr_generation_decay=decay)
+    return out
 
 
 def variant_generations(c, v):

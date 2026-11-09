@@ -73,14 +73,13 @@ def main():
     last = a['generations']
     for name, (v, seeds) in variants.items():
         needs = ['metrics.json', 'model.pt'] + (['optimizer.pt'] if v.get('carry_optimizer') else [])
-        expected_optimizer = optimizer_settings(b, v)
         for seed in sorted(seeds):
             for g in range(1, last + 1):
                 source = src / f'{name}_s{seed}/g{g:02d}'
                 m = read(source / 'metrics.json') if (source / 'metrics.json').exists() else {}
                 recorded = (m.get('strength'), m.get('epochs'), m.get('initialization'), m.get('optimizer'))
                 wanted = (variant_strength(b, v, g), variant_epochs(b, v),
-                          'previous' if v.get('init', 'scratch') == 'warm' else 'random', expected_optimizer)
+                          'previous' if v.get('init', 'scratch') == 'warm' else 'random', optimizer_settings(b, v, g))
                 if m and recorded != wanted:
                     sys.exit(f'{source}: recorded (strength, epochs, initialization, optimizer) = {recorded}, '
                              f'but this run would train {wanted}. Refusing to reuse.')

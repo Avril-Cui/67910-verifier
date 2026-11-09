@@ -112,7 +112,7 @@ def run_recursion(c, data, root, folder, task, device, stop, evaluation):
         epochs = variant_epochs(c, v) if v is not None and generation else c['epochs']
         anchor = teacher if v is not None and strength > 0 else None
         warm = bool(generation) and v is not None and v.get('init', 'scratch') == 'warm'
-        optim = optimizer_settings(c, v if generation else None)
+        optim = optimizer_settings(c, v if generation else None, generation)
         seed_all(seed)
         model = load_model(c, device, previous if warm else None)  # random parameters unless warm-started
         print(f'  {"warm start from previous model" if warm else "random initialization"}; stories={len(batch):,} ({int(fresh.sum()):,} reference); '

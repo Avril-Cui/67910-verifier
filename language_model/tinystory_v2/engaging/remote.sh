@@ -23,7 +23,9 @@ case "${2:-predict}" in
             REUSE_FROM=ts2-fig3-warm-f50; REUSE_VARIANTS='wf_grow wf_const5 wf_unreg' ;;
   warmfactor) CONFIG=language_model/tinystory_v2/config_warm_factor.json; RUN=ts2-warmfactor-f50
             REUSE_FROM=ts2-fig3-warm-f50; REUSE_VARIANTS='' ;;
-  *) echo "run must be predict, long, growing, baselines, taupilot, taugate, tau30msweep, tau30m, fig3warm, warm12 or warmfactor" >&2; exit 2 ;;
+  # Warm start with the peak learning rate decaying across generations (README: per-generation decay).
+  warmlr)   CONFIG=language_model/tinystory_v2/config_warm_lrdecay.json; RUN=ts2-warmlr-f50 ;;
+  *) echo "run must be predict, long, growing, baselines, taupilot, taugate, tau30msweep, tau30m, fig3warm, warm12, warmfactor or warmlr" >&2; exit 2 ;;
 esac
 STAGE="${STAGE:-recursion}"
 export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
@@ -93,9 +95,13 @@ for seed in b['seeds']:
 PY
     fi
     if [ -n "${REUSE_FROM:-}" ] && [ "${3:-}" != noreuse ]; then
-      echo ">>> Reusing finished generations of $REUSE_FROM (identical settings and training code)"
-      python language_model/tinystory_v2/engaging/reuse_warm.py "$HOME/orcd/pool/recursive-lm/$REUSE_FROM" "$OUT" \
-        --variants $REUSE_VARIANTS
+      if [ -f "$HOME/orcd/pool/recursive-lm/$REUSE_FROM/config.json" ]; then
+        echo ">>> Reusing finished generations of $REUSE_FROM (identical settings and training code)"
+        python language_model/tinystory_v2/engaging/reuse_warm.py "$HOME/orcd/pool/recursive-lm/$REUSE_FROM" "$OUT" \
+          --variants $REUSE_VARIANTS
+      else
+        echo ">>> No $REUSE_FROM run in your pool: every generation will be trained here (no reuse)."
+      fi
     fi
     echo ">>> Submit"
     python -m language_model.tinystory_v2.experiment submit --out "$OUT" --parallel "${PARALLEL:-2}"
@@ -123,7 +129,7 @@ for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
 PY
     ;;
   *)
-    echo "usage: remote.sh launch|status [predict|long|growing|baselines|taupilot|taugate|tau30msweep|tau30m|fig3warm|warm12|warmfactor] [noreuse]" >&2
+    echo "usage: remote.sh launch|status [predict|long|growing|baselines|taupilot|taugate|tau30msweep|tau30m|fig3warm|warm12|warmfactor|warmlr] [noreuse]" >&2
     exit 2
     ;;
 esac

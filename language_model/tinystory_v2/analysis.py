@@ -114,6 +114,8 @@ def describe(c, task):
         extras.append(f'{v["epoch_factor"]:g}x epochs')
     if 'learning_rate' in v or v.get('lr_decay', 'constant') != 'constant':
         extras.append(f'lr {v.get("learning_rate", c["learning_rate"]):g} {v.get("lr_decay", "constant")}')
+    if v.get('lr_generation_decay'):
+        extras.append(f'peak lr / (1 + {v["lr_generation_decay"]:g}(n-1))')
     if 'weight_decay' in v:
         extras.append(f'wd {v["weight_decay"]:g}')
     if v.get('carry_optimizer'):
