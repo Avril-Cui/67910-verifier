@@ -23,7 +23,9 @@ case "$WHICH" in
   warm12) RUN="ts2-warm12-f50" ;;
   warmfactor) RUN="ts2-warmfactor-f50" ;;
   warmlr) RUN="ts2-warmlr-f50" ;;
-  *) echo "run must be predict, long, growing, baselines, taupilot, taugate, tau30msweep, tau30m, fig3warm, warm12, warmfactor or warmlr" >&2; exit 2 ;;
+  warmnodrop) RUN="ts2-warmnodrop-f50" ;;
+  warmkl) RUN="ts2-warmkl-f50" ;;
+  *) echo "run must be predict, long, growing, baselines, taupilot, taugate, tau30msweep, tau30m, fig3warm, warm12, warmfactor, warmlr, warmnodrop or warmkl" >&2; exit 2 ;;
 esac
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 mkdir -p "$HOME/.ssh"
@@ -51,12 +53,17 @@ case "$ACTION" in
     connect
     mkdir -p "$REPO/reports"
     for file in comparison.png training_curves.png summary.json eta_warm.png; do  # eta_warm.png: fig3warm, warm12
-      scp "${OPTS[@]}" "$HOST:orcd/pool/recursive-lm/$RUN/$file" "$REPO/reports/tinystory_${WHICH}_$file" \
-        && echo "saved reports/tinystory_${WHICH}_$file"
+      # Prefer the redraw made with the current code (status writes it to current_report/), else the run's own.
+      if scp "${OPTS[@]}" -q "$HOST:orcd/pool/recursive-lm/$RUN/current_report/$file" \
+          "$REPO/reports/tinystory_${WHICH}_$file" 2>/dev/null; then
+        echo "saved reports/tinystory_${WHICH}_$file (current code)"
+      elif scp "${OPTS[@]}" -q "$HOST:orcd/pool/recursive-lm/$RUN/$file" "$REPO/reports/tinystory_${WHICH}_$file"; then
+        echo "saved reports/tinystory_${WHICH}_$file"
+      fi
     done
     ;;
   *)
-    echo "usage: bash from_mac.sh launch|status|fetch [predict|long|growing|baselines|taupilot|taugate|tau30msweep|tau30m|fig3warm|warm12|warmfactor|warmlr] [noreuse]" >&2
+    echo "usage: bash from_mac.sh launch|status|fetch [predict|long|growing|baselines|taupilot|taugate|tau30msweep|tau30m|fig3warm|warm12|warmfactor|warmlr|warmnodrop|warmkl] [noreuse]" >&2
     exit 2
     ;;
 esac

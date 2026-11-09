@@ -99,6 +99,15 @@
   "methods": {
     "KL $\\lambda=0$ (warm start) [wo_unreg]": {
       "seeds": 2,
+      "seeds_per_generation": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
       "test_nll": [
         2.208074494858519,
         2.328780261126181,
@@ -147,6 +156,15 @@
     },
     "KL $\\lambda=0$ (lr 0.0001 cosine, wd 0) [so_unreg]": {
       "seeds": 2,
+      "seeds_per_generation": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
       "test_nll": [
         2.208074494858519,
         2.7355394280518057,
@@ -195,6 +213,15 @@
     },
     "KL growing $\\lambda_n=(1+nf^2)/f-1$ (warm start, +2N KL contexts, 2x epochs) [wo_grow]": {
       "seeds": 1,
+      "seeds_per_generation": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
       "test_nll": [
         2.2099729361823863,
         2.1367213831413796,
@@ -235,6 +262,15 @@
     },
     "KL growing $\\lambda_n=(1+nf^2)/f-1$ (+2N KL contexts, 2x epochs, lr 0.0001 cosine, wd 0) [so_grow]": {
       "seeds": 1,
+      "seeds_per_generation": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
       "test_nll": [
         2.2099729361823863,
         2.2212328446493808,

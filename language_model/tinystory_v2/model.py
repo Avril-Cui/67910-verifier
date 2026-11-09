@@ -149,6 +149,9 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
     sampled from the teacher, used only in the KL term). Without anchor rows T_kl = T_train,
     which is the original objective (CE + lambda KL) / T.
 
+    With optim['kl_without_dropout'] the CE term is computed with the student's dropout and the KL term with dropout
+    off (eval mode), each with its own backward pass.
+
     Warm start: `optimizer_state` (used only when no checkpoint exists, i.e. at the start of the fit) loads
     the AdamW state the previous fit ended with, keeping this fit's weight decay. `optimizer_out` saves the
     final AdamW state.
@@ -183,6 +186,7 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
         for group in optimizer.param_groups:
             group['weight_decay'] = optim['weight_decay']
     order, anchor_order, epoch, finished = None, None, None, False
+    split = bool(optim.get('kl_without_dropout')) and teacher is not None and strength > 0
     for step in range(first, total_steps):
         current = step // steps_per_epoch
         if current != epoch:
@@ -208,11 +212,31 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
             with autocast(device):
                 with torch.no_grad():
                     q = teacher(ids[:, :-1]) if teacher is not None else None
-                ce, kl = token_losses(model(ids[:, :-1]), ids[:, 1:], mask, q)
-                loss = weight * ce / denominator + strength * kl / kl_denominator
-            if not torch.isfinite(loss):
-                raise RuntimeError('Nonfinite training loss.')
-            loss.backward()
+            if split and q is not None:
+                # CE with the student's dropout, KL with dropout off (eval mode); separate backward passes.
+                ce = kl = None
+                if weight:
+                    with autocast(device):
+                        ce, _ = token_losses(model(ids[:, :-1]), ids[:, 1:], mask)
+                        loss = weight * ce / denominator
+                    if not torch.isfinite(loss):
+                        raise RuntimeError('Nonfinite training loss.')
+                    loss.backward()
+                model.eval()
+                with autocast(device):
+                    _, kl = token_losses(model(ids[:, :-1]), ids[:, 1:], mask, q)
+                    loss = strength * kl / kl_denominator
+                model.train()
+                if not torch.isfinite(loss):
+                    raise RuntimeError('Nonfinite training loss.')
+                loss.backward()
+            else:
+                with autocast(device):
+                    ce, kl = token_losses(model(ids[:, :-1]), ids[:, 1:], mask, q)
+                    loss = weight * ce / denominator + strength * kl / kl_denominator
+                if not torch.isfinite(loss):
+                    raise RuntimeError('Nonfinite training loss.')
+                loss.backward()
             ce_sum += ce.item() if weight else 0.0
             kl_sum += kl.item()
         nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)

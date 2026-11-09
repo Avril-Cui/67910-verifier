@@ -187,6 +187,29 @@ a_n / a_1 of Prop. 2 at f = 0.5. Variants (seed 3100, 12 generations, otherwise 
 `wd_grow` (growing anchor) and its copy-only control `wdcp`. Prop. 3 predicts no saturation if wdcp's τ²ₙ now
 shrinks (O(n⁻²) suffices); `wd_grow` should then keep gaining instead of levelling off at ≈2N.
 
+### Student dropout off (`config_warm_nodrop.json`, `remote.sh` name `warmnodrop`)
+
+Why a warm copy is not a copy. The student trains with dropout 0.1 while the teacher (its own starting point) runs in
+eval mode, so at the start of a warm generation the copy objective KL(teacher ‖ student) is not at its minimum: the
+dropout-noised network is pulled away from its eval-mode self every generation, and `wcp`'s copy loss accumulates.
+The variant key `dropout` sets the student's dropout from generation 1 on. With dropout 0 the warm start is exactly the
+minimizer of the copy objective, but some motion remains: the KL gradient there is float rounding (~1e-7), which AdamW
+rescales to lr-sized steps, and the minibatch noise around the optimum keeps the weights moving at a rate set by the
+lr. So dropout 0 removes the systematic drift; the per-generation lr decay targets the noise. Variants (seed 3100,
+12 generations, otherwise the `warm12` settings, all with dropout 0): `wndcp`/`wnd_grow` (constant peak lr) and
+`wnlcp`/`wnl_grow` (lr_generation_decay 0.2). With `warm12` (dropout 0.1, constant) and `warmlr` (dropout 0.1, decay)
+this gives a 2×2 of dropout × lr schedule, each cell with its copy-only control.
+
+### Dropout on the data term only (`config_warm_kldrop.json`, `remote.sh` name `warmkl`)
+
+`warmnodrop` settled the cause and showed the cost. With dropout 0 the warm copy-only control `wndcp` is flat (test NLL
+2.2116 → 2.2102 over 8 generations, KL to previous 0.0002, copy loss ≈ 0), so the drift of `wcp` was the dropout
+mismatch. But `wnd_grow` overfits without dropout (train NLL on reference rows 1.33 vs test 2.23 at generation 1;
+m_eff/N falls to 0.74): dropout was regularizing the data fit. The variant key `kl_without_dropout` keeps the student's
+dropout for the CE term and turns it off only for the KL term, so the anchor is an exact-copy objective (zero gradient at
+the copy) while the data fit stays regularized. Variants (seed 3100, 12 generations, otherwise the `warm12` settings):
+`wk_grow` (growing anchor) and its copy-only control `wkcp`. Extra cost: one more student pass on the train rows.
+
 ## τ² scaling pilot (`config_pilot_tau.json`, `config_gate_tau.json`, `config_pilot_30m.json`)
 
 Question: does copy loss follow a power law in KL contexts K, epochs E and model size P? And does the measured τ² predict anchored plateaus with no fitting? K counts *total* KL contexts in units of N: the N training rows plus `anchor_factor`·N extra, so K = 1 + `anchor_factor`. E is `epoch_factor` (× E\*). All cells are copy-only controls (`fresh: false, ce: false, lambda: 1`).

@@ -25,7 +25,11 @@ case "${2:-predict}" in
             REUSE_FROM=ts2-fig3-warm-f50; REUSE_VARIANTS='' ;;
   # Warm start with the peak learning rate decaying across generations (README: per-generation decay).
   warmlr)   CONFIG=language_model/tinystory_v2/config_warm_lrdecay.json; RUN=ts2-warmlr-f50 ;;
-  *) echo "run must be predict, long, growing, baselines, taupilot, taugate, tau30msweep, tau30m, fig3warm, warm12, warmfactor or warmlr" >&2; exit 2 ;;
+  # Warm start with the student's dropout off (constant and per-generation-decayed lr; README: dropout drift).
+  warmnodrop) CONFIG=language_model/tinystory_v2/config_warm_nodrop.json; RUN=ts2-warmnodrop-f50 ;;
+  # Warm start, dropout kept for the CE term and turned off for the KL term (README: dropout on the data term only).
+  warmkl)   CONFIG=language_model/tinystory_v2/config_warm_kldrop.json; RUN=ts2-warmkl-f50 ;;
+  *) echo "run must be predict, long, growing, baselines, taupilot, taugate, tau30msweep, tau30m, fig3warm, warm12, warmfactor, warmlr, warmnodrop or warmkl" >&2; exit 2 ;;
 esac
 STAGE="${STAGE:-recursion}"
 export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
@@ -113,6 +117,9 @@ PY
     python -m language_model.tinystory_v2.experiment status --out "$OUT"
     python -m language_model.tinystory_v2.experiment plot --out "$OUT" \
       || echo "(plot needs generation 0 to finish first)"
+    # Also redraw with the current code (plotting fixes made after this run was planned); separate folder.
+    (cd "$HOME/67910-verifier" && python -m language_model.tinystory_v2.analysis --out "$OUT" > /dev/null) \
+      && echo ">>> Redrawn with the current code: $OUT/current_report/" || echo "(current-code redraw skipped)"
     if [ "${2:-predict}" = fig3warm ] || [ "${2:-predict}" = warm12 ]; then
       python -m language_model.tinystory_v2.eta_plot --out "$OUT" --sweep "$SWEEP_OUT" \
         --arms wf_grow wf_const5 wf_unreg || echo "(eta plot needs finished generations)"
@@ -129,7 +136,7 @@ for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
 PY
     ;;
   *)
-    echo "usage: remote.sh launch|status [predict|long|growing|baselines|taupilot|taugate|tau30msweep|tau30m|fig3warm|warm12|warmfactor|warmlr] [noreuse]" >&2
+    echo "usage: remote.sh launch|status [predict|long|growing|baselines|taupilot|taugate|tau30msweep|tau30m|fig3warm|warm12|warmfactor|warmlr|warmnodrop|warmkl] [noreuse]" >&2
     exit 2
     ;;
 esac

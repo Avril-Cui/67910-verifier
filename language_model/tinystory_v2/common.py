@@ -66,7 +66,14 @@ def config(path):
 # carry_optimizer: start from the AdamW state the previous generation ended with (warm start only).
 # lr_generation_decay c: the peak learning rate of generation n >= 1 is learning_rate / (1 + c (n - 1)), so later
 # generations take smaller steps from their predecessor (the optimizer analogue of the anchor weight a_n ~ 1/n).
-OPTIMIZER_KEYS = ('learning_rate', 'weight_decay', 'warmup_steps', 'lr_decay', 'carry_optimizer', 'lr_generation_decay')
+# dropout p: the student's dropout from generation 1 on (generation 0 and the sweep keep the shared value). Dropout
+# makes the trained network differ from the eval-mode teacher, so even a warm start's copy objective moves the model
+# off its predecessor every generation; p = 0 removes that drift.
+# kl_without_dropout true: the student keeps its dropout for the CE (data) term but runs without it for the KL (anchor)
+# term, so the anchor compares like with like (both networks in eval mode) and an exact copy has zero KL gradient,
+# while the data fit stays regularized. Costs one extra student pass on the train rows when both terms are on.
+OPTIMIZER_KEYS = ('learning_rate', 'weight_decay', 'warmup_steps', 'lr_decay', 'carry_optimizer', 'lr_generation_decay',
+                  'dropout', 'kl_without_dropout')
 VARIANT_KEYS = {'name', 'lambda', 'anchor_factor', 'epoch_factor', 'fresh', 'ce', 'seeds', 'control', 'schedule',
                 'init', 'teacher', *OPTIMIZER_KEYS}
 OPTIONAL_KEYS = {'seeds', 'control', 'schedule', 'lambda', 'init', 'teacher', *OPTIMIZER_KEYS}
@@ -102,6 +109,11 @@ def check_recursion(c):
                 and np.isfinite(v.get('weight_decay', 0.0)) and v.get('weight_decay', 0.0) >= 0
                 and isinstance(v.get('warmup_steps', 1), int) and v.get('warmup_steps', 1) >= 1):
             raise ValueError(f'variant {v["name"]}: learning_rate > 0, weight_decay >= 0, integer warmup_steps >= 1.')
+        if 'dropout' in v and (isinstance(v['dropout'], bool) or not isinstance(v['dropout'], (int, float))
+                               or not 0 <= v['dropout'] < 1):
+            raise ValueError(f'variant {v["name"]}: dropout must be in [0, 1).')
+        if not isinstance(v.get('kl_without_dropout', False), bool):
+            raise ValueError(f'variant {v["name"]}: kl_without_dropout must be true or false.')
         decay = v.get('lr_generation_decay', 0)
         if isinstance(decay, bool) or not isinstance(decay, (int, float)) or not np.isfinite(decay) or decay < 0:
             raise ValueError(f'variant {v["name"]}: lr_generation_decay must be a number >= 0.')
@@ -163,6 +175,10 @@ def optimizer_settings(c, v=None, generation=1):
         decay = v['lr_generation_decay']
         out.update(learning_rate=out['learning_rate'] / (1 + decay * (max(generation, 1) - 1)),
                    lr_generation_decay=decay)
+    if 'dropout' in v:
+        out['dropout'] = v['dropout']
+    if v.get('kl_without_dropout'):
+        out['kl_without_dropout'] = True
     return out
 
 

@@ -235,6 +235,10 @@ class TinyStoryV2Tests(unittest.TestCase):
                             for k, v in previous.items():
                                 torch.testing.assert_close(starts[before][k], v, rtol=0, atol=0)
                 report(out)
+                with patch('sys.argv', ['analysis', '--out', str(out)]):  # redraw with current code, separate folder
+                    from .analysis import main as redraw
+                    redraw()
+                self.assertTrue((out / 'current_report/comparison.png').is_file())
             summary = read(out / 'summary.json')
             self.assertIn('KL $\\lambda=5$ [kl5]', summary['methods'])
             controlled = summary['methods']['KL $\\lambda=2$ [kl2ctl]']
@@ -276,6 +280,85 @@ class TinyStoryV2Tests(unittest.TestCase):
             self.assertEqual((none['initialization'], none['strength'], none['recursive_stories']), ('previous', 0, 2))
             self.assertIn('KL growing $\\lambda_n=(1+nf^2)/f-1$ (warm start, lr 0.001 cosine, wd 0) [wgrow]',
                           summary['methods'])
+
+    def test_warm_copy_without_dropout_stays_at_teacher(self):
+        """With dropout 0 a warm-started copy-only fit starts at the minimizer of KL(teacher || student) and stays
+        there; with dropout on, the trained network differs from the eval-mode teacher and drifts."""
+        c = tiny_config()
+        c['variants'] = [dict(name=f'cp{i}', **{'lambda': 1}, anchor_factor=0, epoch_factor=1, fresh=False, ce=False,
+                              init='warm', learning_rate=1e-3, weight_decay=0, warmup_steps=1, lr_decay='cosine',
+                              **({'dropout': 0.0} if i == 0 else {})) for i in (0, 1)]
+        c.update(epochs=3, baselines=[], generations=2, dropout=.1)
+        self.assertEqual(optimizer_settings(c, c['variants'][0])['dropout'], 0.0)
+        self.assertNotIn('dropout', optimizer_settings(c, c['variants'][1]))
+        with self.assertRaises(ValueError):
+            check_recursion(dict(c, variants=[dict(c['variants'][0], dropout=1.0)]))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data, out = root / 'data', root / 'out'
+            fixture(data, c)
+            with patch('language_model.tinystory_v2.run.signal.signal'), \
+                    patch('torch.cuda.is_available', return_value=False), patch('builtins.print'):
+                plan(c, 'recursion', data, out)
+                resolved, value = inputs(out)
+                for task in value['tasks']:
+                    self.assertTrue(run(resolved, 'recursion', data, out, task, 9999, allow_cpu=True))
+            kl = {name: [read(out / f'{name}_s3100/g{g:02d}/metrics.json')['history'][-1]['validation_kl_to_previous']
+                         for g in (1, 2)] for name in ('cp0', 'cp1')}
+            print('validation KL to previous, dropout 0 vs 0.1:', kl)
+            # Dropout 0 removes the systematic pull away from the eval-mode teacher, but not all motion: at the exact
+            # copy the KL gradient is float rounding (~1e-7), which AdamW rescales to lr-sized steps, and the
+            # minibatch noise around the optimum keeps moving the weights. So expect less drift, not zero.
+            self.assertLess(np.mean(kl['cp0']), np.mean(kl['cp1']))
+            self.assertEqual(read(out / 'cp0_s3100/g01/metrics.json')['optimizer']['dropout'], 0.0)
+        lr = dict(config(Path(__file__).with_name('config_warm_nodrop.json')), epochs=21)
+        check_recursion(lr)
+        self.assertTrue(all(v['dropout'] == 0.0 and v['init'] == 'warm' for v in lr['variants']))
+        self.assertEqual({v['name']: v.get('lr_generation_decay') for v in lr['variants']},
+                         dict(wndcp=None, wnd_grow=None, wnlcp=0.2, wnl_grow=0.2))
+        self.assertEqual(variant(lr, 'wnl_grow')['control'], 'wnlcp')
+
+    def test_kl_term_without_dropout(self):
+        """kl_without_dropout keeps the student's dropout for CE but computes the KL in eval mode: a warm copy-only
+        fit then barely moves (like dropout 0), and a fit with both terms still trains."""
+        c = tiny_config()
+        base = dict(anchor_factor=0, epoch_factor=1, init='warm', learning_rate=1e-3, weight_decay=0, warmup_steps=1,
+                    lr_decay='cosine')
+        c['variants'] = [dict(name='cpk', **{'lambda': 1}, fresh=False, ce=False, kl_without_dropout=True, **base),
+                         dict(name='cpd', **{'lambda': 1}, fresh=False, ce=False, **base),
+                         dict(name='grk', schedule='growing', fresh=True, ce=True, kl_without_dropout=True, **base)]
+        c.update(epochs=3, baselines=[], generations=2, dropout=.1)
+        self.assertTrue(optimizer_settings(c, c['variants'][0])['kl_without_dropout'])
+        self.assertNotIn('kl_without_dropout', optimizer_settings(c, c['variants'][1]))
+        with self.assertRaises(ValueError):
+            check_recursion(dict(c, variants=[dict(c['variants'][0], kl_without_dropout=1)]))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data, out = root / 'data', root / 'out'
+            fixture(data, c)
+            with patch('language_model.tinystory_v2.run.signal.signal'), \
+                    patch('torch.cuda.is_available', return_value=False), patch('builtins.print'):
+                plan(c, 'recursion', data, out)
+                resolved, value = inputs(out)
+                for task in value['tasks']:
+                    self.assertTrue(run(resolved, 'recursion', data, out, task, 9999, allow_cpu=True))
+            kl = {name: [read(out / f'{name}_s3100/g{g:02d}/metrics.json')['history'][-1]['validation_kl_to_previous']
+                         for g in (1, 2)] for name in ('cpk', 'cpd', 'grk')}
+            print('validation KL to previous, KL without dropout vs with:', kl)
+            self.assertLess(np.mean(kl['cpk']), .5 * np.mean(kl['cpd']))
+            history = read(out / 'grk_s3100/g02/metrics.json')['history']
+            self.assertTrue(all(np.isfinite(h['train_ce']) and h['train_ce'] > 0 for h in history))
+        k = dict(config(Path(__file__).with_name('config_warm_kldrop.json')), epochs=21)
+        check_recursion(k)
+        self.assertEqual(variant(k, 'wk_grow')['control'], 'wkcp')
+        self.assertTrue(all(v['kl_without_dropout'] and 'dropout' not in v for v in k['variants']))
+
+    def test_report_averages_over_seeds_that_finished(self):
+        """A seed that is still running must not hide the generations another seed has finished."""
+        from .analysis import stack_seeds
+        scores = stack_seeds([[2.2, 2.1, 2.0, 1.9], [2.2, 2.3]])
+        np.testing.assert_allclose(np.nanmean(scores, 0), [2.2, 2.2, 2.0, 1.9])
+        self.assertEqual((~np.isnan(scores)).sum(0).tolist(), [2, 2, 1, 1])
 
     def test_generation_learning_rate_decay(self):
         """lr_generation_decay c: peak lr of generation n is lr / (1 + c (n - 1)); absent key keeps old settings."""

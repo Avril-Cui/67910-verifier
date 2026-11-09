@@ -114,12 +114,15 @@ def run_recursion(c, data, root, folder, task, device, stop, evaluation):
         warm = bool(generation) and v is not None and v.get('init', 'scratch') == 'warm'
         optim = optimizer_settings(c, v if generation else None, generation)
         seed_all(seed)
-        model = load_model(c, device, previous if warm else None)  # random parameters unless warm-started
+        # Random parameters unless warm-started; a variant may set the student's dropout from generation 1 on.
+        model = load_model(dict(c, dropout=optim['dropout']) if 'dropout' in optim else c, device,
+                           previous if warm else None)
         print(f'  {"warm start from previous model" if warm else "random initialization"}; stories={len(batch):,} ({int(fresh.sum()):,} reference); '
               f'anchor contexts={0 if extra is None else len(extra[0]):,}; lambda={strength:g}; '
               f'CE weight={ce_weight:g}; epochs={epochs}; lr={optim["learning_rate"]:g} ({optim["lr_decay"]}); '
               f'weight decay={optim["weight_decay"]:g}; '
-              f'carry AdamW state={optim["carry_optimizer"]}', flush=True)
+              f'carry AdamW state={optim["carry_optimizer"]}; dropout={optim.get("dropout", c["dropout"]):g}'
+              f'{" (off in the KL term)" if optim.get("kl_without_dropout") else ""}', flush=True)
 
         def monitor(m):
             if teacher is None:
