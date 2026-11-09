@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 PARALLEL="${1:-3}"
-BASE=/lambda/nfs/joy/synthetic
+BASE="${BASE:-/lambda/nfs/joy/synthetic}"  # set BASE (or TS_DATA, SWEEP_OUT, CHECK_OUT) on other machines
 TS_DATA="${TS_DATA:-$BASE/tinystory-data-v1}"
 SWEEP_OUT="${SWEEP_OUT:-$BASE/runs/ts2-sweep-f20}"
 CHECK_OUT="${CHECK_OUT:-$BASE/runs/ts2-warm-mixed-N10000-f20-g6}"

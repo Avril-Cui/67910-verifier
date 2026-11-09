@@ -120,7 +120,7 @@ This is the language-model version of `gaussian/results_eta/gauss_eta.png`. The 
 
 Each fit records the settings it used under `optimizer` in `metrics.json`.
 
-**Fig. 3 settings with warm start (`config_fig3_warm.json`, ORCD run `ts2-fig3-warm-f50`).** Same as the two-pager Fig. 3 (N = 10,000, f = 0.5, 6 generations, 21 epochs = E\*). The anchored arms use +2N KL contexts and 2× E\*, and the unregularized arm 1× E\*. The only change is the warm start: lr 1e-4 (50 warmup steps, cosine to 0), weight decay 0, AdamW state carried.
+**Fig. 3 settings with warm start (`config_fig3_warm.json`, ORCD run `ts2-fig3-warm-f50`).** Same as the two-pager Fig. 3 (N = 10,000, f = 0.5, 6 generations, 21 epochs = E\*). The anchored arms use +2N KL contexts and 2× E\*, and the unregularized arm 1× E\*, as in Fig. 3. Two things change: the warm start (each generation starts from the previous weights and carries the AdamW state) and the optimizer (lr 1e-4 with 50 warmup steps and cosine decay to 0, weight decay 0, instead of lr 3e-4 constant and weight decay 0.1). The table does not separate the two.
 
 | Arm | Seeds | Warm m_eff/N at n = 6 | Fig. 3 scratch |
 |---|---|---|---|
@@ -129,14 +129,52 @@ Each fit records the settings it used under `optimizer` in `metrics.json`.
 | `wf_unreg` (λ = 0) | 3100–3102 | 1.63 | 0.66 |
 | `fresh_reset` | 3100–3102 | 1.01 | 1.01 |
 
-Warm start lifts every arm and keeps the order growing > constant > unregularized, but stays below exact-copy theory. With no anchor, the warm start itself acts as an implicit anchor (fitted λ_eff ≈ 0.9). η plot:
+Warm start lifts every arm and keeps the order growing > constant > unregularized, but stays below exact-copy theory. With no anchor, the warm start itself acts as an implicit anchor (fitted λ_eff ≈ 0.9), and the explicit constant anchor adds little on top (1.71N vs 1.63N, with twice the training). The growing arm's gain per generation shrinks (+0.30, 0.18, 0.14, 0.11, 0.08, 0.07 N) where exact-copy theory gives a constant +0.25N, so some loss is still added every generation; six generations cannot tell continued growth from a higher plateau. Paper figure: `python3 figures/warm_start.py` → `writeup/two_pager/fig_warm_eta.pdf`. Per-run η plot:
 
 ```bash
-python -m language_model.tinystory_v2.eta_plot --out "$POOL/ts2-fig3-warm-f50" --sweep "$POOL/ts2-sweep-f20" \
+python -m language_model.tinystory_v2.eta_plot --out "$POOL/ts2-fig3-warm-f50" --sweep "$POOL/ts2-sweep" \
   --arms wf_grow wf_const5 wf_unreg
 ```
 
+`config_fig3_warm.json` matches the original sweep `ts2-sweep` exactly (3 seeds, sizes up to 40k), which converted the
+two-pager numbers. `ts2-sweep-f20` (2 seeds, sizes up to 30k; used by `figures/warm_start.py`) gives the same m_eff/N to
+within 0.01 for every arm here, so either works; use one curve for all arms in a figure. Values outside the sweep's range are
+reported as undefined, not clamped.
+On Engaging: `from_mac.sh launch|status|fetch fig3warm` (status also redraws `eta_warm.png`).
+
+**Interpretation.** Compared with Fig. 3, these arms change more than the initialization: lr 1e-4 (vs 3e-4), weight decay 0
+(vs 0.1), cosine decay and carried AdamW state, and the no-anchor arm trains 1× E\* while the anchored arms train 2× E\* with
++2N KL contexts. The dotted lines assume each fit reaches the penalized optimum from scratch; a finite warm fine-tune stops
+short of it, which acts as an extra anchor, so they are a reference, not a prediction.
+
 **`config_warmstart.json`** is the original f = 0.2 design (6 generations, 2× E\*, seeds 3100–3101, shared optimizer). Locally, without Slurm: `bash language_model/tinystory_v2/local_warmstart.sh 3`. It reuses the finished sweep `ts2-sweep-f20`, runs the recursion with `experiment local --parallel 3`, and draws `eta_warm.png` with `eta_plot`. Rerun it to resume.
+
+## Warm-start follow-ups (`config_warm12.json`, `config_warm_factor.json`)
+
+Three questions the 6-generation warm run leaves open. Both runs use the Fig. 3 settings (N = 10,000, f = 0.5, E\* = 21,
+seeds 3100–3101) and reuse finished generations of `ts2-fig3-warm-f50` through `engaging/reuse_warm.py`, which refuses
+unless settings, training code and each copied generation's recorded strength, epochs, initialization and optimizer
+match what the new run would train.
+
+| Run (`remote.sh` name) | Variant | Question |
+|---|---|---|
+| `warm12` (12 gens, 3 GPUs) | `wf_grow`, `wf_const5`, `wf_unreg` | 1. Does η keep falling toward 0 for the growing anchor, or level off? Generations 0–6 are reused, 7–12 trained. |
+| | `wcp` (seed 3100) | 2. Warm copy-only control: no fresh data, KL only, warm start, same optimizer as the warm arms. Its per-generation rise of N/m_eff is the copy loss τ²ₙ left under warm start. Shrinking (Prop. 3: O(n⁻²) suffices) → no scaling collapse predicted; levelling off → a higher plateau. It is the `control` of `wf_grow` and `wf_const5`, so `comparison.png` adds the Eq. (3) prediction from it. |
+| `warmfactor` (6 gens, 2 GPUs) | `wo_unreg`, `wo_grow` | 3. Warm start with the **original** optimizer (lr 3e-4 constant, weight decay 0.1, fresh AdamW). |
+| | `so_unreg`, `so_grow` | 3. From scratch with the **warm-run** optimizer (lr 1e-4, 50 warmup steps, cosine, weight decay 0). |
+
+With the existing runs this makes a 2×2 for each arm (initialization × optimizer): scratch + original optimizer is
+two-pager Fig. 3, warm + new optimizer is `ts2-fig3-warm-f50`. Growing cells use seed 3100 only (seed spread there is
+0.01–0.02N); no-anchor cells use both seeds.
+
+Launch from the Mac (`noreuse` as a third argument trains every generation instead of reusing):
+
+```bash
+bash language_model/tinystory_v2/engaging/from_mac.sh launch warm12
+bash language_model/tinystory_v2/engaging/from_mac.sh launch warmfactor
+bash language_model/tinystory_v2/engaging/from_mac.sh status warm12     # also redraws eta_warm.png
+bash language_model/tinystory_v2/engaging/from_mac.sh fetch warm12      # comparison, training curves, summary, eta plot
+```
 
 ## τ² scaling pilot (`config_pilot_tau.json`, `config_gate_tau.json`, `config_pilot_30m.json`)
 

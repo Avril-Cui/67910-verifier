@@ -3,7 +3,7 @@ import os, sys, time
 os.environ['OPENBLAS_NUM_THREADS'] = '1'
 import numpy as np
 from concurrent.futures import ProcessPoolExecutor
-REPO = '/lambda/nfs/joy/synthetic/67910-verifier'
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # repository root, wherever it is checked out
 sys.path.insert(0, REPO)
 from _shared.config import Budget
 from gaussian.core import simulate_gaussian, gaussian_truth, gaussian_fit, gaussian_kl

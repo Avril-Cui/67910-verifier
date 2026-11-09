@@ -29,7 +29,18 @@ for o, other in configs.items():
     for b in other.get('baselines', []): home.setdefault(b, (o, other))
 curve = json.load(open(f'{args.sweep}/curve.json'))
 lx, y = np.log(curve['sizes']), np.array(curve['test_nll'])
-meff = lambda nll: np.exp(np.interp(-nll, -y, lx))  # sweep test NLL decreases in m
+LOW, HIGH = float(y.min()), float(y.max())
+
+
+def meff(nll):
+    """Real-data sample size with this test NLL, read off the sweep (test NLL decreases in m).
+
+    Outside the sweep's range the curve cannot be extrapolated: return NaN (and say so) rather than clamping
+    to the smallest or largest sweep size, which would silently cap eta."""
+    if not LOW <= nll <= HIGH:
+        print(f'Note: test NLL {nll:.4f} is outside the sweep range [{LOW:.4f}, {HIGH:.4f}]; m_eff undefined.')
+        return np.nan
+    return float(np.exp(np.interp(-nll, -y, lx)))
 n = np.arange(G + 1); M = N * (1 + f * n)
 
 

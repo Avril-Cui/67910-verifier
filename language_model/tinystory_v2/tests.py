@@ -276,6 +276,26 @@ class TinyStoryV2Tests(unittest.TestCase):
             self.assertIn('KL growing $\\lambda_n=(1+nf^2)/f-1$ (warm start, lr 0.001 cosine, wd 0) [wgrow]',
                           summary['methods'])
 
+    def test_warm_followup_configs(self):
+        """The overnight warm-start follow-ups: 12-generation warm arms with a warm copy-only control, and the
+        2x2 that separates the warm initialization from the optimizer change."""
+        twelve = dict(config(Path(__file__).with_name('config_warm12.json')), epochs=21)
+        factor = dict(config(Path(__file__).with_name('config_warm_factor.json')), epochs=21)
+        for c in (twelve, factor):
+            check_recursion(c)
+        control = variant(twelve, 'wcp')
+        self.assertEqual((control['fresh'], control['ce'], control['init'], control['carry_optimizer']),
+                         (False, False, 'warm', True))
+        self.assertEqual({variant(twelve, v)['control'] for v in ('wf_grow', 'wf_const5')}, {'wcp'})
+        fig3 = config(Path(__file__).with_name('config_fig3_warm.json'))
+        for name in ('wf_grow', 'wf_const5', 'wf_unreg'):  # same training as the run whose generations are reused
+            strip = lambda v: {k: x for k, x in v.items() if k not in ('seeds', 'control')}
+            self.assertEqual(strip(variant(twelve, name)), strip(variant(fig3, name)))
+        inits = {v['name']: (v.get('init', 'scratch'), v.get('learning_rate', factor['learning_rate']))
+                 for v in factor['variants']}
+        self.assertEqual(inits, {'wo_unreg': ('warm', 3e-4), 'wo_grow': ('warm', 3e-4),
+                                 'so_unreg': ('scratch', 1e-4), 'so_grow': ('scratch', 1e-4)})
+
     def test_warm_start_variant_checks(self):
         c = dict(tiny_config(), epochs=3)
         check_recursion(c)

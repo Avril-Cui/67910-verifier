@@ -15,7 +15,15 @@ case "${2:-predict}" in
   taugate)  CONFIG=language_model/tinystory_v2/config_gate_tau.json; RUN=ts2-taugate-g12 ;;
   tau30msweep) CONFIG=language_model/tinystory_v2/config_pilot_30m.json; RUN=ts2-sweep-30m; STAGE=sweep ;;
   tau30m)   CONFIG=language_model/tinystory_v2/config_pilot_30m.json; RUN=ts2-tau30m-g5; SWEEP=ts2-sweep-30m ;;
-  *) echo "run must be predict, long, growing, baselines, taupilot, taugate, tau30msweep or tau30m" >&2; exit 2 ;;
+  # Fig. 3 with warm start. Generation 0 is trained here (not copied): carry_optimizer needs its saved AdamW state.
+  fig3warm) CONFIG=language_model/tinystory_v2/config_fig3_warm.json; RUN=ts2-fig3-warm-f50 ;;
+  # Warm-start follow-ups (README: warm start). Both reuse finished generations of ts2-fig3-warm-f50;
+  # pass a third argument 'noreuse' to train every generation here instead.
+  warm12)   CONFIG=language_model/tinystory_v2/config_warm12.json; RUN=ts2-warm12-f50; PARALLEL=3
+            REUSE_FROM=ts2-fig3-warm-f50; REUSE_VARIANTS='wf_grow wf_const5 wf_unreg' ;;
+  warmfactor) CONFIG=language_model/tinystory_v2/config_warm_factor.json; RUN=ts2-warmfactor-f50
+            REUSE_FROM=ts2-fig3-warm-f50; REUSE_VARIANTS='' ;;
+  *) echo "run must be predict, long, growing, baselines, taupilot, taugate, tau30msweep, tau30m, fig3warm, warm12 or warmfactor" >&2; exit 2 ;;
 esac
 STAGE="${STAGE:-recursion}"
 export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
@@ -84,8 +92,13 @@ for seed in b['seeds']:
         print(f'  copied initial_s{seed}/g00')
 PY
     fi
+    if [ -n "${REUSE_FROM:-}" ] && [ "${3:-}" != noreuse ]; then
+      echo ">>> Reusing finished generations of $REUSE_FROM (identical settings and training code)"
+      python language_model/tinystory_v2/engaging/reuse_warm.py "$HOME/orcd/pool/recursive-lm/$REUSE_FROM" "$OUT" \
+        --variants $REUSE_VARIANTS
+    fi
     echo ">>> Submit"
-    python -m language_model.tinystory_v2.experiment submit --out "$OUT" --parallel 2
+    python -m language_model.tinystory_v2.experiment submit --out "$OUT" --parallel "${PARALLEL:-2}"
     squeue -u "$USER"
     ;;
   status)
@@ -94,6 +107,10 @@ PY
     python -m language_model.tinystory_v2.experiment status --out "$OUT"
     python -m language_model.tinystory_v2.experiment plot --out "$OUT" \
       || echo "(plot needs generation 0 to finish first)"
+    if [ "${2:-predict}" = fig3warm ] || [ "${2:-predict}" = warm12 ]; then
+      python -m language_model.tinystory_v2.eta_plot --out "$OUT" --sweep "$SWEEP_OUT" \
+        --arms wf_grow wf_const5 wf_unreg || echo "(eta plot needs finished generations)"
+    fi
     echo
     echo ">>> Test NLL per learner and seed (generation 1 onward; generation 0 is the initial_s* row)"
     python - "$OUT" <<'PY'
@@ -106,7 +123,7 @@ for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
 PY
     ;;
   *)
-    echo "usage: remote.sh launch|status [predict|long|growing|baselines|taupilot|taugate|tau30msweep|tau30m]" >&2
+    echo "usage: remote.sh launch|status [predict|long|growing|baselines|taupilot|taugate|tau30msweep|tau30m|fig3warm|warm12|warmfactor] [noreuse]" >&2
     exit 2
     ;;
 esac

@@ -19,7 +19,10 @@ case "$WHICH" in
   taugate) RUN="ts2-taugate-g12" ;;
   tau30msweep) RUN="ts2-sweep-30m" ;;
   tau30m) RUN="ts2-tau30m-g5" ;;
-  *) echo "run must be predict, long, growing, baselines, taupilot, taugate, tau30msweep or tau30m" >&2; exit 2 ;;
+  fig3warm) RUN="ts2-fig3-warm-f50" ;;
+  warm12) RUN="ts2-warm12-f50" ;;
+  warmfactor) RUN="ts2-warmfactor-f50" ;;
+  *) echo "run must be predict, long, growing, baselines, taupilot, taugate, tau30msweep, tau30m, fig3warm, warm12 or warmfactor" >&2; exit 2 ;;
 esac
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 mkdir -p "$HOME/.ssh"
@@ -37,7 +40,7 @@ case "$ACTION" in
     rsync -a --exclude='__pycache__/' --exclude='data/' --exclude='results/' \
       -e "ssh ${OPTS[*]}" "$REPO/language_model/" "$HOST:~/67910-verifier/language_model/"
     echo ">>> Planning and submitting on Engaging"
-    ssh "${OPTS[@]}" -t "$HOST" "bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch $WHICH"
+    ssh "${OPTS[@]}" -t "$HOST" "bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch $WHICH ${3:-}"
     ;;
   status)
     connect
@@ -46,13 +49,13 @@ case "$ACTION" in
   fetch)
     connect
     mkdir -p "$REPO/reports"
-    for file in comparison.png training_curves.png summary.json; do
+    for file in comparison.png training_curves.png summary.json eta_warm.png; do  # eta_warm.png: fig3warm, warm12
       scp "${OPTS[@]}" "$HOST:orcd/pool/recursive-lm/$RUN/$file" "$REPO/reports/tinystory_${WHICH}_$file" \
         && echo "saved reports/tinystory_${WHICH}_$file"
     done
     ;;
   *)
-    echo "usage: bash from_mac.sh launch|status|fetch [predict|long|growing|baselines|taupilot|taugate|tau30msweep|tau30m]" >&2
+    echo "usage: bash from_mac.sh launch|status|fetch [predict|long|growing|baselines|taupilot|taugate|tau30msweep|tau30m|fig3warm|warm12|warmfactor] [noreuse]" >&2
     exit 2
     ;;
 esac
