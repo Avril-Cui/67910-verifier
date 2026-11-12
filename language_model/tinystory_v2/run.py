@@ -10,7 +10,7 @@ import torch
 
 from .common import (check_data, check_recursion, config, digest, file_hash, read, reference_rows, rows_needed,
                      optimizer_settings, source_hash, tasks, variant, variant_epochs, variant_generations,
-                     variant_strength, write)
+                     variant_strength, weight_step, write)
 from .model import atomic_save, evaluate, fit, load_model, sample, seed_all, story_statistics
 
 
@@ -110,7 +110,9 @@ def run_recursion(c, data, root, folder, task, device, stop, evaluation):
         strength = variant_strength(c, v, generation) if v is not None and generation else 0.0
         ce_weight = 1.0 if v is None or v['ce'] or not generation else 0.0
         epochs = variant_epochs(c, v) if v is not None and generation else c['epochs']
-        anchor = teacher if v is not None and strength > 0 else None
+        # Weight-space anchor: no KL term in the loss; the anchor is applied to the weights after the fit.
+        step = weight_step(c, v, generation) if generation else None
+        anchor = teacher if v is not None and strength > 0 and step is None else None
         warm = bool(generation) and v is not None and v.get('init', 'scratch') == 'warm'
         optim = optimizer_settings(c, v if generation else None, generation)
         seed_all(seed)
@@ -137,12 +139,23 @@ def run_recursion(c, data, root, folder, task, device, stop, evaluation):
         state = torch.load(previous.parent / 'optimizer.pt', map_location=device, weights_only=False) if carry else None
         # Generation 0 always keeps its final AdamW state (so any later run can carry it); others only when carrying.
         save_optimizer = current / 'optimizer.pt' if generation == 0 or carry else None
-        complete, history = fit(model, anchor, batch, sizes, strength, c, seed, current / 'training.pt', device,
+        complete, history = fit(model, anchor, batch, sizes, strength if step is None else 0.0, c, seed,
+                                current / 'training.pt', device,
                                 stop, epochs, monitor, anchor=extra, ce_weight=ce_weight, optim=optim,
                                 optimizer_state=state, optimizer_out=save_optimizer)
         if not complete:
             return False
         train_seconds = time.monotonic() - clock
+        if step is not None:
+            # theta_n = theta_{n-1} + a_n (fine-tuned - theta_{n-1}); the teacher holds theta_{n-1}.
+            with torch.no_grad():
+                for new, old in zip(model.parameters(), teacher.parameters()):
+                    new.copy_(torch.lerp(old, new, step))
+            diagnostics.update(weight_step=step, averaged=monitor(model), finetuned={
+                k: history[-1][k] for k in ('validation_nll', 'validation_kl_to_previous')})
+            print(f'  weight-space anchor: step a={step:.4f}; validation NLL fine-tuned '
+                  f'{history[-1]["validation_nll"]:.5f} -> averaged {diagnostics["averaged"]["validation_nll"]:.5f}',
+                  flush=True)
         atomic_save(current / 'model.pt', model.state_dict())
         if teacher is not None:
             # Training-set fit by origin (evaluation only).

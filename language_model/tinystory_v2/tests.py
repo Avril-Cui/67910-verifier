@@ -353,6 +353,46 @@ class TinyStoryV2Tests(unittest.TestCase):
         self.assertEqual(variant(k, 'wk_grow')['control'], 'wkcp')
         self.assertTrue(all(v['kl_without_dropout'] and 'dropout' not in v for v in k['variants']))
 
+    def test_weight_space_anchor(self):
+        """anchor "weights": no KL term; after the fine-tune the model is previous + a_n (fine-tuned - previous) with
+        a_n = 1 / (1 + lambda_n), so it ends closer to the previous model than the fine-tuned one."""
+        from .common import weight_step
+        c = tiny_config()
+        base = dict(schedule='growing', anchor='weights', anchor_factor=0, epoch_factor=1, fresh=True, ce=True,
+                    init='warm', learning_rate=1e-3, weight_decay=0, warmup_steps=1, lr_decay='cosine')
+        c['variants'] = [dict(name='wa', **base)]
+        c.update(epochs=2, baselines=[], generations=2)
+        f = c['fresh_fraction']
+        self.assertAlmostEqual(weight_step(c, c['variants'][0], 2), f / (1 + 2 * f * f))
+        self.assertIsNone(weight_step(c, dict(c['variants'][0], anchor='kl'), 2))
+        for bad in (dict(init='scratch'), dict(anchor_factor=1), dict(ce=False), dict(anchor='fisher')):
+            with self.assertRaises(ValueError):
+                check_recursion(dict(c, variants=[dict(c['variants'][0], **bad)]))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data, out = root / 'data', root / 'out'
+            fixture(data, c)
+            with patch('language_model.tinystory_v2.run.signal.signal'), \
+                    patch('torch.cuda.is_available', return_value=False), patch('builtins.print'):
+                plan(c, 'recursion', data, out)
+                resolved, value = inputs(out)
+                for task in value['tasks']:
+                    self.assertTrue(run(resolved, 'recursion', data, out, task, 9999, allow_cpu=True))
+            for g in (1, 2):
+                m = read(out / f'wa_s3100/g{g:02d}/metrics.json')
+                d = m['diagnostics']
+                self.assertAlmostEqual(d['weight_step'], f / (1 + g * f * f))
+                self.assertEqual(m['teacher_tokens'], 0)  # no KL term during the fit
+                self.assertLess(d['averaged']['validation_kl_to_previous'], d['finetuned']['validation_kl_to_previous'])
+            from .engaging import pilot_average
+            with patch('sys.argv', ['pilot', '--out', str(out), '--data', str(data), '--learner', 'wa_s3100']), \
+                    patch('builtins.print') as printed:
+                pilot_average.main()
+            self.assertTrue(any('plain average' in str(call) for call in printed.call_args_list))
+        a = dict(config(Path(__file__).with_name('config_warm_avg.json')), epochs=21)
+        check_recursion(a)
+        self.assertTrue(all(v['anchor'] == 'weights' and v['schedule'] == 'growing' for v in a['variants']))
+
     def test_report_averages_over_seeds_that_finished(self):
         """A seed that is still running must not hide the generations another seed has finished."""
         from .analysis import stack_seeds

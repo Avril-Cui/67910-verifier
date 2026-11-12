@@ -25,7 +25,8 @@ case "$WHICH" in
   warmlr) RUN="ts2-warmlr-f50" ;;
   warmnodrop) RUN="ts2-warmnodrop-f50" ;;
   warmkl) RUN="ts2-warmkl-f50" ;;
-  *) echo "run must be predict, long, growing, baselines, taupilot, taugate, tau30msweep, tau30m, fig3warm, warm12, warmfactor, warmlr, warmnodrop or warmkl" >&2; exit 2 ;;
+  warmavg) RUN="ts2-warmavg-f50" ;;
+  *) echo "run must be predict, long, growing, baselines, taupilot, taugate, tau30msweep, tau30m, fig3warm, warm12, warmfactor, warmlr, warmnodrop, warmkl or warmavg" >&2; exit 2 ;;
 esac
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 mkdir -p "$HOME/.ssh"
@@ -45,6 +46,12 @@ case "$ACTION" in
     echo ">>> Planning and submitting on Engaging"
     ssh "${OPTS[@]}" -t "$HOST" "bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch $WHICH ${3:-}"
     ;;
+  pilot)
+    connect
+    rsync -a --exclude='__pycache__/' --exclude='data/' --exclude='results/' \
+      -e "ssh ${OPTS[*]}" "$REPO/language_model/" "$HOST:~/67910-verifier/language_model/"
+    ssh "${OPTS[@]}" -t "$HOST" "bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh pilot $WHICH ${3:-}"
+    ;;
   status)
     connect
     ssh "${OPTS[@]}" -t "$HOST" "bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh status $WHICH"
@@ -63,7 +70,7 @@ case "$ACTION" in
     done
     ;;
   *)
-    echo "usage: bash from_mac.sh launch|status|fetch [predict|long|growing|baselines|taupilot|taugate|tau30msweep|tau30m|fig3warm|warm12|warmfactor|warmlr|warmnodrop|warmkl] [noreuse]" >&2
+    echo "usage: bash from_mac.sh launch|status|fetch|pilot [predict|long|growing|baselines|taupilot|taugate|tau30msweep|tau30m|fig3warm|warm12|warmfactor|warmlr|warmnodrop|warmkl|warmavg] [noreuse]" >&2
     exit 2
     ;;
 esac

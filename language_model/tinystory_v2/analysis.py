@@ -116,6 +116,8 @@ def describe(c, task):
         extras.append(f'lr {v.get("learning_rate", c["learning_rate"]):g} {v.get("lr_decay", "constant")}')
     if 'dropout' in v:
         extras.append(f'dropout {v["dropout"]:g}')
+    if v.get('anchor') == 'weights':
+        extras.append('anchor in weight space')
     if v.get('kl_without_dropout'):
         extras.append('KL term without dropout')
     if v.get('lr_generation_decay'):
@@ -316,6 +318,10 @@ def report_recursion(root, c, plan, dest=None):
             last = row['history'][-1]
             if 'validation_kl_to_previous' in last:
                 parts.append(f'final validation KL to previous {last["validation_kl_to_previous"]:.4f}')
+            if 'averaged' in d:  # weight-space anchor: the line above is the fine-tuned model, before averaging
+                parts.append(f'; weight step {d["weight_step"]:.3f}: validation NLL {d["finetuned"]["validation_nll"]:.4f}'
+                             f' -> {d["averaged"]["validation_nll"]:.4f}, KL to previous after averaging '
+                             f'{d["averaged"]["validation_kl_to_previous"]:.4f}')
             print(' '.join(parts))
     print(f'\nFigures: {dest / "comparison.png"}, {dest / "training_curves.png"}')
 

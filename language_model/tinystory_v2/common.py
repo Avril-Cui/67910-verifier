@@ -75,8 +75,12 @@ def config(path):
 OPTIMIZER_KEYS = ('learning_rate', 'weight_decay', 'warmup_steps', 'lr_decay', 'carry_optimizer', 'lr_generation_decay',
                   'dropout', 'kl_without_dropout')
 VARIANT_KEYS = {'name', 'lambda', 'anchor_factor', 'epoch_factor', 'fresh', 'ce', 'seeds', 'control', 'schedule',
-                'init', 'teacher', *OPTIMIZER_KEYS}
-OPTIONAL_KEYS = {'seeds', 'control', 'schedule', 'lambda', 'init', 'teacher', *OPTIMIZER_KEYS}
+                'init', 'teacher', 'anchor', *OPTIMIZER_KEYS}
+OPTIONAL_KEYS = {'seeds', 'control', 'schedule', 'lambda', 'init', 'teacher', 'anchor', *OPTIMIZER_KEYS}
+# anchor "kl" (default): the KL term in the loss. anchor "weights": no KL term; the generation fine-tunes from the
+# previous weights on its batch and the new model is previous + a_n (fine-tuned - previous) with a_n = 1 / (1 + lambda_n),
+# the closed-form minimizer of the anchored objective when both terms are quadratic (exact in the Gaussian model).
+ANCHORS = ('kl', 'weights')
 SCHEDULES = ('constant', 'growing')
 INITS = ('scratch', 'warm')  # random parameters each generation, or start from the previous model's weights
 LR_DECAYS = ('constant', 'cosine')  # after warmup: hold the peak, or cosine-decay to 0 by the last step
@@ -117,6 +121,12 @@ def check_recursion(c):
         decay = v.get('lr_generation_decay', 0)
         if isinstance(decay, bool) or not isinstance(decay, (int, float)) or not np.isfinite(decay) or decay < 0:
             raise ValueError(f'variant {v["name"]}: lr_generation_decay must be a number >= 0.')
+        if v.get('anchor', 'kl') not in ANCHORS:
+            raise ValueError(f'variant {v["name"]}: anchor must be one of {ANCHORS}.')
+        if v.get('anchor') == 'weights' and (v.get('init', 'scratch') != 'warm' or v['anchor_factor'] or not v['ce']
+                                             or not v['fresh'] or v.get('kl_without_dropout')):
+            raise ValueError(f'variant {v["name"]}: the weight-space anchor needs init "warm", anchor_factor 0, '
+                             f'fresh and ce true, and no kl_without_dropout.')
         if not isinstance(v.get('carry_optimizer', False), bool) or (
                 v.get('carry_optimizer') and v.get('init', 'scratch') != 'warm'):
             raise ValueError(f'variant {v["name"]}: carry_optimizer is a boolean and needs init "warm".')
@@ -153,6 +163,13 @@ def variant_strength(c, v, generation):
         f = c['fresh_fraction']
         return (1 + generation * f * f) / f - 1
     return v['lambda']
+
+
+def weight_step(c, v, generation):
+    """Step a_n = 1 / (1 + lambda_n) of the weight-space anchor (None for the KL anchor)."""
+    if v is None or v.get('anchor', 'kl') != 'weights':
+        return None
+    return 1 / (1 + variant_strength(c, v, generation))
 
 
 def growing_meff(f, n):

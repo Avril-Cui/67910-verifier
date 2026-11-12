@@ -210,6 +210,18 @@ dropout for the CE term and turns it off only for the KL term, so the anchor is 
 the copy) while the data fit stays regularized. Variants (seed 3100, 12 generations, otherwise the `warm12` settings):
 `wk_grow` (growing anchor) and its copy-only control `wkcp`. Extra cost: one more student pass on the train rows.
 
+### Weight-space anchor (`config_warm_avg.json`, `remote.sh` name `warmavg`)
+
+`warmkl` made the copy exact (`wkcp` flat for 12 generations) but `wk_grow` peaked at 1.49N and declined, so every
+route that passes the previous model through an optimizer stayed lossy. The variant key `anchor: "weights"` applies
+the anchor without one: the generation fine-tunes from the previous weights on its batch with no KL term (the `wf_unreg`
+recipe), and the new model is θₙ = θₙ₋₁ + aₙ(θ̃ₙ − θₙ₋₁) with aₙ = 1/(1+λₙ) (= f/(1+nf²) for the growing schedule).
+This is the closed-form minimizer of the anchored objective when both terms are quadratic, exact in the Gaussian
+model; for the language model it is a first-order equivalent (distance in weights, not in predictions). Variants
+(seed 3100, 12 generations, 1× epochs, no KL contexts): `wa_grow` (lr 1e-4, so it differs from `wf_unreg` only by the
+averaging) and `wa_grow_lr3` (lr 3e-4: the fine-tune moves closer to the batch optimum the formula assumes).
+Pilot without training: `from_mac.sh pilot warm12` averages the saved `wf_unreg_s3100` checkpoints and prints test NLL.
+
 ## τ² scaling pilot (`config_pilot_tau.json`, `config_gate_tau.json`, `config_pilot_30m.json`)
 
 Question: does copy loss follow a power law in KL contexts K, epochs E and model size P? And does the measured τ² predict anchored plateaus with no fitting? K counts *total* KL contexts in units of N: the N training rows plus `anchor_factor`·N extra, so K = 1 + `anchor_factor`. E is `epoch_factor` (× E\*). All cells are copy-only controls (`fresh: false, ce: false, lambda: 1`).

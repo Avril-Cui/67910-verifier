@@ -29,7 +29,9 @@ case "${2:-predict}" in
   warmnodrop) CONFIG=language_model/tinystory_v2/config_warm_nodrop.json; RUN=ts2-warmnodrop-f50 ;;
   # Warm start, dropout kept for the CE term and turned off for the KL term (README: dropout on the data term only).
   warmkl)   CONFIG=language_model/tinystory_v2/config_warm_kldrop.json; RUN=ts2-warmkl-f50 ;;
-  *) echo "run must be predict, long, growing, baselines, taupilot, taugate, tau30msweep, tau30m, fig3warm, warm12, warmfactor, warmlr, warmnodrop or warmkl" >&2; exit 2 ;;
+  # Warm start with the anchor applied in weight space (README: weight-space anchor).
+  warmavg)  CONFIG=language_model/tinystory_v2/config_warm_avg.json; RUN=ts2-warmavg-f50 ;;
+  *) echo "run must be predict, long, growing, baselines, taupilot, taugate, tau30msweep, tau30m, fig3warm, warm12, warmfactor, warmlr, warmnodrop, warmkl or warmavg" >&2; exit 2 ;;
 esac
 STAGE="${STAGE:-recursion}"
 export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
@@ -111,6 +113,12 @@ PY
     python -m language_model.tinystory_v2.experiment submit --out "$OUT" --parallel "${PARALLEL:-2}"
     squeue -u "$USER"
     ;;
+  pilot)
+    # Weight-averaging pilot on a finished run's checkpoints (no training): one short GPU job, output shown here.
+    srun --account=mit_general --partition=mit_normal_gpu --gpus=l40s:1 --cpus-per-task=4 --mem=32G --time=00:20:00 \
+      python -u -m language_model.tinystory_v2.engaging.pilot_average --out "$OUT" --data "$TS_DATA" \
+      --learner "${3:-wf_unreg_s3100}"
+    ;;
   status)
     squeue -u "$USER"
     cd "$OUT/code"  # each run reports with its own frozen copy of the code
@@ -136,7 +144,7 @@ for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
 PY
     ;;
   *)
-    echo "usage: remote.sh launch|status [predict|long|growing|baselines|taupilot|taugate|tau30msweep|tau30m|fig3warm|warm12|warmfactor|warmlr|warmnodrop|warmkl] [noreuse]" >&2
+    echo "usage: remote.sh launch|status|pilot [predict|long|growing|baselines|taupilot|taugate|tau30msweep|tau30m|fig3warm|warm12|warmfactor|warmlr|warmnodrop|warmkl|warmavg] [noreuse]" >&2
     exit 2
     ;;
 esac
