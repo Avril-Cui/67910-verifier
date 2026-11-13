@@ -37,8 +37,14 @@ case "${2:-predict}" in
             REUSE_FROM=ts2-warm12-f50; REUSE_VARIANTS='wf_const5 wf_unreg'; REUSE_FLAGS='--allow-code-change' ;;
   # Warm start, teacher with the student's dropout masks; growing and grow-then-cap schedules (README: matched masks).
   warmmatch) CONFIG=language_model/tinystory_v2/config_warm_matched.json; RUN=ts2-warmmatch-f50 ;;
+  # Second seed of wm_grow (generation 0 of seed 3101 reused from ts2-warm12-f50: its training path is unchanged).
+  warmmatch2) CONFIG=language_model/tinystory_v2/config_warm_matched_s2.json; RUN=ts2-warmmatch2-f50
+            REUSE_FROM=ts2-warm12-f50; REUSE_VARIANTS=''; REUSE_FLAGS='--allow-code-change' ;;
+  # From-scratch copy-only controls with and without matched masks (generation 0 reused from ts2-warmmatch-f50).
+  scratchmatch) CONFIG=language_model/tinystory_v2/config_scratch_matched.json; RUN=ts2-scratchmatch-f50
+            REUSE_FROM=ts2-warmmatch-f50; REUSE_VARIANTS='' ;;
   warmavg)  CONFIG=language_model/tinystory_v2/config_warm_avg.json; RUN=ts2-warmavg-f50 ;;
-  *) echo "run must be predict, long, growing, baselines, taupilot, taugate, tau30msweep, tau30m, fig3warm, warm12, warmfactor, warmlr, warmnodrop, warmkl, warmavg, warm24 or warmmatch" >&2; exit 2 ;;
+  *) echo "run must be predict, long, growing, baselines, taupilot, taugate, tau30msweep, tau30m, fig3warm, warm12, warmfactor, warmlr, warmnodrop, warmkl, warmavg, warm24, warmmatch, warmmatch2 or scratchmatch" >&2; exit 2 ;;
 esac
 STAGE="${STAGE:-recursion}"
 export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
@@ -151,7 +157,7 @@ for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
 PY
     ;;
   *)
-    echo "usage: remote.sh launch|status|pilot [predict|long|growing|baselines|taupilot|taugate|tau30msweep|tau30m|fig3warm|warm12|warmfactor|warmlr|warmnodrop|warmkl|warmavg|warm24|warmmatch] [noreuse]" >&2
+    echo "usage: remote.sh launch|status|pilot [predict|long|growing|baselines|taupilot|taugate|tau30msweep|tau30m|fig3warm|warm12|warmfactor|warmlr|warmnodrop|warmkl|warmavg|warm24|warmmatch|warmmatch2|scratchmatch] [noreuse]" >&2
     exit 2
     ;;
 esac

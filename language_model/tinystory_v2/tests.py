@@ -506,6 +506,19 @@ class TinyStoryV2Tests(unittest.TestCase):
         check_recursion(m)
         self.assertEqual(schedule_strengths(m, variant(m, 'wm_cap'), 8), [1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4, 4])
         self.assertTrue(all(v['matched_masks'] for v in m['variants']))
+        s2 = dict(config(Path(__file__).with_name('config_warm_matched_s2.json')), epochs=21)
+        check_recursion(s2)
+        self.assertEqual((s2['seeds'], s2['generations']), ([3101], 20))
+        self.assertEqual({k: x for k, x in variant(s2, 'wm_grow').items()},
+                         {k: x for k, x in variant(m, 'wm_grow').items() if k != 'control'})
+        sc = dict(config(Path(__file__).with_name('config_scratch_matched.json')), epochs=21)
+        check_recursion(sc)
+        a, b = variant(sc, 'smcp'), variant(sc, 'sdcp')
+        self.assertEqual(({k: x for k, x in a.items() if k not in ('name', 'matched_masks')}, a['matched_masks']),
+                         ({k: x for k, x in b.items() if k != 'name'}, True))
+        self.assertNotIn('init', a)  # from scratch
+        ignore = {'generations', 'seeds', 'baselines', 'variants'}
+        self.assertEqual({k: x for k, x in sc.items() if k not in ignore}, {k: x for k, x in m.items() if k not in ignore})
 
     def test_report_averages_over_seeds_that_finished(self):
         """A seed that is still running must not hide the generations another seed has finished."""

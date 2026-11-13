@@ -249,6 +249,12 @@ matched masks): `wmcp` (copy-only control), `wm_grow` (growing), `wm_cap` (growi
 The theory line for `wm_cap` is the exact-copy recursion with that schedule. m_eff can be measured up to 4N (the sweep's
 largest size).
 
+Result (seed 3100): `wmcp` stays at 2.211 for 20 generations (copy loss 0.000), and `wm_grow` reaches m_eff = 3.45N
+at generation 20, still rising (2.77N at generation 12, against 2.01N for `wf_grow`); `wm_cap` is identical to
+`wm_grow` within 0.001 in test NLL. Follow-ups: `warmmatch2` (second seed of `wm_grow`; generation 0 of seed 3101 reused
+from `ts2-warm12-f50`) and `scratchmatch` (from-scratch copy-only controls with and without matched masks, K = 3, E = 2,
+6 generations: how much of the from-scratch copy loss τ² = 0.083 is the dropout mismatch).
+
 ## τ² scaling pilot (`config_pilot_tau.json`, `config_gate_tau.json`, `config_pilot_30m.json`)
 
 Question: does copy loss follow a power law in KL contexts K, epochs E and model size P? And does the measured τ² predict anchored plateaus with no fitting? K counts *total* KL contexts in units of N: the N training rows plus `anchor_factor`·N extra, so K = 1 + `anchor_factor`. E is `epoch_factor` (× E\*). All cells are copy-only controls (`fresh: false, ce: false, lambda: 1`).
