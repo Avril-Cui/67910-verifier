@@ -222,6 +222,33 @@ model; for the language model it is a first-order equivalent (distance in weight
 averaging) and `wa_grow_lr3` (lr 3e-4: the fine-tune moves closer to the batch optimum the formula assumes).
 Pilot without training: `from_mac.sh pilot warm12` averages the saved `wf_unreg_s3100` checkpoints and prints test NLL.
 
+### Generations 13–24 of the warm runs (`config_warm24.json`, `remote.sh` name `warm24`)
+
+At generation 12 of `warm12` (seed 3100) the growing anchor has stopped improving (test NLL 1.952, 1.951, 1.951 over
+generations 10–12), while the constant anchor λ = 5 (1.961, 1.953, 1.946) and the no-anchor warm run (1.986, 1.978,
+1.971) still gain about 0.008 per generation. `warm24` continues `wf_const5` and `wf_unreg` to generation 24 from
+`ts2-warm12-f50`'s checkpoints (`reuse_warm.py --allow-code-change`: the training code gained options since then that
+these variants do not set; the differing files are recorded in `reuse.json`). Question: does a levelled-off anchor
+keep improving where the growing one saturates, or do all schedules flatten near 2N?
+
+### Matched dropout masks and a grow-then-cap schedule (`config_warm_matched.json`, `remote.sh` name `warmmatch`)
+
+Prop. 4.2's linear growth needs an idempotent copy step: training from θₙ₋₁ on a loss with no new information must
+return θₙ₋₁. With the teacher in eval mode and the student under dropout it does not (the student is pulled towards a
+network it is not), which is the copy loss of `wcp` (0.02 → 0.11); through generation 7 the "+copy" prediction tracks
+`wf_grow` within 0.07N. Turning dropout off fixed the copy but overfit (`wnd_grow`); turning it off only in the KL term
+fixed the copy but set the two terms against each other (`wk_grow`). The variant key `matched_masks` runs the teacher in
+training mode on a forked random stream, so it draws the student's dropout masks: at θ = θₙ₋₁ the KL and its gradient are
+zero under every mask, and both terms keep dropout. The first step of each warm fit checks this (KL per token ~0) and
+stops the run if the masks are not shared.
+
+`lambda_max` caps the growing schedule: λₙ = min((1+nf²)/f − 1, λ_max). Warm fine-tuning adds an implicit anchor (a short,
+low-lr run from θₙ₋₁), so the explicit growing schedule over-anchors late; the growing run stalled once λₙ ≥ 6 while
+λ = 5 kept improving to generation 24. Variants (seed 3100, 20 generations, otherwise `wf_grow`'s settings, all with
+matched masks): `wmcp` (copy-only control), `wm_grow` (growing), `wm_cap` (growing, capped at λ = 4 from generation 6).
+The theory line for `wm_cap` is the exact-copy recursion with that schedule. m_eff can be measured up to 4N (the sweep's
+largest size).
+
 ## τ² scaling pilot (`config_pilot_tau.json`, `config_gate_tau.json`, `config_pilot_30m.json`)
 
 Question: does copy loss follow a power law in KL contexts K, epochs E and model size P? And does the measured τ² predict anchored plateaus with no fitting? K counts *total* KL contexts in units of N: the N training rows plus `anchor_factor`·N extra, so K = 1 + `anchor_factor`. E is `epoch_factor` (× E\*). All cells are copy-only controls (`fresh: false, ce: false, lambda: 1`).

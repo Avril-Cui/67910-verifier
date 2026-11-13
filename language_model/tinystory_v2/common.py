@@ -73,10 +73,14 @@ def config(path):
 # term, so the anchor compares like with like (both networks in eval mode) and an exact copy has zero KL gradient,
 # while the data fit stays regularized. Costs one extra student pass on the train rows when both terms are on.
 OPTIMIZER_KEYS = ('learning_rate', 'weight_decay', 'warmup_steps', 'lr_decay', 'carry_optimizer', 'lr_generation_decay',
-                  'dropout', 'kl_without_dropout')
+                  'dropout', 'kl_without_dropout', 'matched_masks')
+# matched_masks true: the teacher runs in training mode with the student's dropout masks (same random stream), so the
+# anchor compares the two networks under the same mask. An exact copy then has zero KL and zero gradient under every
+# mask (the copy step is idempotent), while both terms keep dropout. Costs nothing extra.
 VARIANT_KEYS = {'name', 'lambda', 'anchor_factor', 'epoch_factor', 'fresh', 'ce', 'seeds', 'control', 'schedule',
-                'init', 'teacher', 'anchor', *OPTIMIZER_KEYS}
-OPTIONAL_KEYS = {'seeds', 'control', 'schedule', 'lambda', 'init', 'teacher', 'anchor', *OPTIMIZER_KEYS}
+                'init', 'teacher', 'anchor', 'lambda_max', *OPTIMIZER_KEYS}
+OPTIONAL_KEYS = {'seeds', 'control', 'schedule', 'lambda', 'init', 'teacher', 'anchor', 'lambda_max', *OPTIMIZER_KEYS}
+# lambda_max (growing schedule only): lambda_n = min((1 + n f^2)/f - 1, lambda_max), i.e. grow, then hold.
 # anchor "kl" (default): the KL term in the loss. anchor "weights": no KL term; the generation fine-tunes from the
 # previous weights on its batch and the new model is previous + a_n (fine-tuned - previous) with a_n = 1 / (1 + lambda_n),
 # the closed-form minimizer of the anchored objective when both terms are quadratic (exact in the Gaussian model).
@@ -116,6 +120,13 @@ def check_recursion(c):
         if 'dropout' in v and (isinstance(v['dropout'], bool) or not isinstance(v['dropout'], (int, float))
                                or not 0 <= v['dropout'] < 1):
             raise ValueError(f'variant {v["name"]}: dropout must be in [0, 1).')
+        if 'lambda_max' in v and (v.get('schedule') != 'growing' or not isinstance(v['lambda_max'], (int, float))
+                                  or isinstance(v['lambda_max'], bool) or v['lambda_max'] <= 0):
+            raise ValueError(f'variant {v["name"]}: lambda_max needs the growing schedule and a positive number.')
+        if not isinstance(v.get('matched_masks', False), bool) or (
+                v.get('matched_masks') and (v.get('kl_without_dropout') or v.get('anchor') == 'weights')):
+            raise ValueError(f'variant {v["name"]}: matched_masks must be true or false, and cannot be combined with '
+                             f'kl_without_dropout or the weight-space anchor.')
         if not isinstance(v.get('kl_without_dropout', False), bool):
             raise ValueError(f'variant {v["name"]}: kl_without_dropout must be true or false.')
         decay = v.get('lr_generation_decay', 0)
@@ -161,8 +172,13 @@ def variant_strength(c, v, generation):
     objective still never sees provenance, but the schedule uses the known mixture fraction)."""
     if v.get('schedule', 'constant') == 'growing':
         f = c['fresh_fraction']
-        return (1 + generation * f * f) / f - 1
+        return min((1 + generation * f * f) / f - 1, v.get('lambda_max', float('inf')))
     return v['lambda']
+
+
+def schedule_strengths(c, v, generations):
+    """lambda_1..lambda_G of a variant (for theory curves with a per-generation schedule)."""
+    return [variant_strength(c, v, n) for n in range(1, generations + 1)]
 
 
 def weight_step(c, v, generation):
@@ -196,6 +212,8 @@ def optimizer_settings(c, v=None, generation=1):
         out['dropout'] = v['dropout']
     if v.get('kl_without_dropout'):
         out['kl_without_dropout'] = True
+    if v.get('matched_masks'):
+        out['matched_masks'] = True
     return out
 
 

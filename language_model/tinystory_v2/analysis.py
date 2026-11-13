@@ -120,12 +120,17 @@ def describe(c, task):
         extras.append('anchor in weight space')
     if v.get('kl_without_dropout'):
         extras.append('KL term without dropout')
+    if v.get('matched_masks'):
+        extras.append('matched dropout masks')
     if v.get('lr_generation_decay'):
         extras.append(f'peak lr / (1 + {v["lr_generation_decay"]:g}(n-1))')
     if 'weight_decay' in v:
         extras.append(f'wd {v["weight_decay"]:g}')
     if v.get('carry_optimizer'):
         extras.append('AdamW state carried')
+    if v.get('schedule') == 'growing' and 'lambda_max' in v:
+        return (rf'KL growing, capped at $\lambda={v["lambda_max"]:g}$' + (f' ({", ".join(extras)})' if extras else ''),
+                ('capped', v['lambda_max']))
     if v.get('schedule') == 'growing':
         return r'KL growing $\lambda_n=(1+nf^2)/f-1$' + (f' ({", ".join(extras)})' if extras else ''), 'growing'
     if not v['fresh'] or not v['ce']:
@@ -220,12 +225,17 @@ def report_recursion(root, c, plan, dest=None):
                          standard_error=None if se is None else [None if np.isnan(v) else float(v) for v in se],
                          measured_meff_over_N=[None if np.isnan(v) else float(v) for v in measured])
             if lam is not None:
-                theory = np.array([growing_meff(f, n) if lam == 'growing' else theory_meff(f, lam, n) for n in x])
+                if isinstance(lam, tuple):  # capped growing schedule: exact-copy recursion with that schedule
+                    capped = [min((1 + n * f * f) / f - 1, lam[1]) for n in range(1, len(x))]
+                    theory = np.array(lossy_meff(f, capped, [0.0] * len(capped)))
+                else:
+                    theory = np.array([growing_meff(f, n) if lam == 'growing' else theory_meff(f, lam, n) for n in x])
                 predicted = curve.ce(theory * N)
                 if lam not in theory_drawn:
                     theory_drawn.add(lam)
                     tcolor = COLORS['unregularized'] if lam == 0 else '#444444'
-                    tname = 'growing' if lam == 'growing' else rf'$\lambda={lam:g}$'
+                    tname = ('growing' if lam == 'growing' else rf'capped $\lambda\leq{lam[1]:g}$' if isinstance(lam, tuple)
+                             else rf'$\lambda={lam:g}$')
                     axes[0].plot(x, predicted, color=tcolor, linestyle=':', linewidth=1.3)
                     axes[1].plot(x, theory, color=tcolor, linestyle=':', linewidth=1.3)
                     axes[1].annotate(f'theory {tname}', (x[-1], theory[-1]), fontsize=7,
@@ -234,7 +244,10 @@ def report_recursion(root, c, plan, dest=None):
                              predicted_test_nll=[None if np.isnan(v) else float(v) for v in predicted])
                 control = variant(c, task['variant']).get('control') if task['method'] == 'kl' else None
                 if control in copy_loss:
-                    schedule = [(1 + n * f * f) / f - 1 for n in range(1, len(copy_loss[control]) + 1)] if lam == 'growing' else lam
+                    count = len(copy_loss[control])
+                    schedule = ([(1 + n * f * f) / f - 1 for n in range(1, count + 1)] if lam == 'growing' else
+                                [min((1 + n * f * f) / f - 1, lam[1]) for n in range(1, count + 1)]
+                                if isinstance(lam, tuple) else lam)
                     lossy = np.asarray(lossy_meff(f, schedule, copy_loss[control]))
                     steps = np.arange(len(lossy))
                     axes[0].plot(steps, curve.ce(lossy * N), color=color, linestyle='-.', linewidth=1.2)

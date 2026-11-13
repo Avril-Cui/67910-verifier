@@ -149,6 +149,7 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
     sampled from the teacher, used only in the KL term). Without anchor rows T_kl = T_train,
     which is the original objective (CE + lambda KL) / T.
 
+    With optim['matched_masks'] the teacher runs with the student's dropout masks (see common.OPTIMIZER_KEYS).
     With optim['kl_without_dropout'] the CE term is computed with the student's dropout and the KL term with dropout
     off (eval mode), each with its own backward pass.
 
@@ -187,6 +188,13 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
             group['weight_decay'] = optim['weight_decay']
     order, anchor_order, epoch, finished = None, None, None, False
     split = bool(optim.get('kl_without_dropout')) and teacher is not None and strength > 0
+    matched = bool(optim.get('matched_masks')) and teacher is not None and strength > 0
+    # A warm fit starts at the teacher: with matched masks its first KL must be ~0, else the masks are not shared
+    # (e.g. a kernel that draws random numbers differently with and without gradients). Checked once, fail fast.
+    check_masks = matched and first == 0 and all(torch.equal(a, b) for a, b in zip(model.state_dict().values(),
+                                                                                teacher.state_dict().values()))
+    rng_devices = [device.index if device.index is not None else torch.cuda.current_device()] \
+        if device.type == 'cuda' else []
     for step in range(first, total_steps):
         current = step // steps_per_epoch
         if current != epoch:
@@ -209,9 +217,17 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
                    for i in range(0, len(anchor_selected), c['microbatch'])]
         for source, source_lengths, indices, weight in chunks:
             ids, mask = tensors(source[indices], source_lengths[indices], device)
-            with autocast(device):
-                with torch.no_grad():
-                    q = teacher(ids[:, :-1]) if teacher is not None else None
+            if matched:
+                # Teacher in training mode on a forked random stream: the student's forward below then draws the same
+                # dropout masks (identical architecture, identical order of draws).
+                with torch.random.fork_rng(devices=rng_devices), autocast(device), torch.no_grad():
+                    teacher.train()
+                    q = teacher(ids[:, :-1])
+                    teacher.eval()
+            else:
+                with autocast(device):
+                    with torch.no_grad():
+                        q = teacher(ids[:, :-1]) if teacher is not None else None
             if split and q is not None:
                 # CE with the student's dropout, KL with dropout off (eval mode); separate backward passes.
                 ce = kl = None
@@ -239,6 +255,13 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
                 loss.backward()
             ce_sum += ce.item() if weight else 0.0
             kl_sum += kl.item()
+            if check_masks:
+                per_token = kl.item() / max(int(mask.sum()), 1)
+                print(f'  matched masks: KL per token at the warm start = {per_token:.2e}', flush=True)
+                if per_token > 1e-4:
+                    raise RuntimeError(f'Matched dropout masks are not shared (KL per token {per_token:.2e} at the '
+                                       f'warm start; expected ~0). Stopping before training on a wrong objective.')
+                check_masks = False
         nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
         optimizer.step()
         epoch_end = (step + 1) % steps_per_epoch == 0

@@ -30,8 +30,15 @@ case "${2:-predict}" in
   # Warm start, dropout kept for the CE term and turned off for the KL term (README: dropout on the data term only).
   warmkl)   CONFIG=language_model/tinystory_v2/config_warm_kldrop.json; RUN=ts2-warmkl-f50 ;;
   # Warm start with the anchor applied in weight space (README: weight-space anchor).
+  # Generations 13-24 of the constant-anchor and no-anchor warm runs, continued from ts2-warm12-f50's checkpoints.
+  # The training code has changed since that run was planned (new options these variants do not set), so the reuse
+  # is allowed explicitly and recorded in OUT/reuse.json.
+  warm24)   CONFIG=language_model/tinystory_v2/config_warm24.json; RUN=ts2-warm24-f50
+            REUSE_FROM=ts2-warm12-f50; REUSE_VARIANTS='wf_const5 wf_unreg'; REUSE_FLAGS='--allow-code-change' ;;
+  # Warm start, teacher with the student's dropout masks; growing and grow-then-cap schedules (README: matched masks).
+  warmmatch) CONFIG=language_model/tinystory_v2/config_warm_matched.json; RUN=ts2-warmmatch-f50 ;;
   warmavg)  CONFIG=language_model/tinystory_v2/config_warm_avg.json; RUN=ts2-warmavg-f50 ;;
-  *) echo "run must be predict, long, growing, baselines, taupilot, taugate, tau30msweep, tau30m, fig3warm, warm12, warmfactor, warmlr, warmnodrop, warmkl or warmavg" >&2; exit 2 ;;
+  *) echo "run must be predict, long, growing, baselines, taupilot, taugate, tau30msweep, tau30m, fig3warm, warm12, warmfactor, warmlr, warmnodrop, warmkl, warmavg, warm24 or warmmatch" >&2; exit 2 ;;
 esac
 STAGE="${STAGE:-recursion}"
 export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
@@ -104,7 +111,7 @@ PY
       if [ -f "$HOME/orcd/pool/recursive-lm/$REUSE_FROM/config.json" ]; then
         echo ">>> Reusing finished generations of $REUSE_FROM (identical settings and training code)"
         python language_model/tinystory_v2/engaging/reuse_warm.py "$HOME/orcd/pool/recursive-lm/$REUSE_FROM" "$OUT" \
-          --variants $REUSE_VARIANTS
+          --variants $REUSE_VARIANTS ${REUSE_FLAGS:-}
       else
         echo ">>> No $REUSE_FROM run in your pool: every generation will be trained here (no reuse)."
       fi
@@ -144,7 +151,7 @@ for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
 PY
     ;;
   *)
-    echo "usage: remote.sh launch|status|pilot [predict|long|growing|baselines|taupilot|taugate|tau30msweep|tau30m|fig3warm|warm12|warmfactor|warmlr|warmnodrop|warmkl|warmavg] [noreuse]" >&2
+    echo "usage: remote.sh launch|status|pilot [predict|long|growing|baselines|taupilot|taugate|tau30msweep|tau30m|fig3warm|warm12|warmfactor|warmlr|warmnodrop|warmkl|warmavg|warm24|warmmatch] [noreuse]" >&2
     exit 2
     ;;
 esac
