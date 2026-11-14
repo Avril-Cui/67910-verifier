@@ -1,27 +1,18 @@
-# TinyStories v2: learning-curve sweep + recursion check
+# TinyStories: KL anchoring in a ~9M-parameter GPT
 
-This version tests KL anchoring in the setting our theory assumes:
+The language-model experiments of the report. A GPT (8 layers, width 256, ~8.6M parameters) is trained on N = 10,000
+TinyStories stories per generation, with fresh fraction f = 0.5: each generation sees fN new real stories and
+(1 − f)N stories sampled from its own previous model, with no archive of earlier data and no provenance labels.
 
-* each fit **reaches its optimum**, not a fixed 3-pass budget;
-* the model is **limited by data**, so averaging information across generations can help.
+Two protocols:
 
-It reuses the prepared data from `language_model/tinystory` (same dataset, split, tokenizer and length). The old package and its runs are untouched.
-
-## What changed from `tinystory`
-
-| | `tinystory` (v1) | `tinystory_v2` |
-|---|---|---|
-| Training length | 3 passes over 100k stories (compute-limited: fresh-only reset stayed flat) | Fixed **E\*** epochs, the early-stopping optimum for N real stories in the sweep |
-| N per generation | 100,000 | Chosen from the sweep (default 10,000) |
-| Fresh fraction f | 0.4 | 0.5 |
-| λ | 0.5 (theory: at most stays level with generation 0) | 5 (theory: 1.71N effective samples at n = 4) |
-| Schedule | Warmup + cosine | Warmup + constant LR, so stopping at epoch E equals training exactly E epochs |
-| Regularization | No dropout, weight decay 0.01 | Dropout 0.1, weight decay 0.1 (small-data regime) |
-| Effective batch | 128 stories | 32 stories |
-| References | Fresh reset, real continual (warm start), cumulative real | Fresh reset; cumulative real = the **sweep itself** (warm-start oracle dropped) |
-| Analysis | Test NLL only | Test NLL, theory prediction, measured effective sample size |
-
-Every learner except the frozen generation 0 starts from **random parameters** every generation (standard reset protocol). The trainer sees only tokens. Origin labels are used only for logged diagnostics.
+* **From scratch** (`config_overnight.json`, `config.json`, `config_long.json`, `config_growing.json`,
+  `config_baselines.json`): every generation starts from random parameters and inherits the previous model only
+  through the KL anchor. Copying through the anchor is lossy, and the anchored learners saturate where Eq. (3) with
+  the measured copy loss predicts.
+* **Warm start with matched dropout masks** (`config_warm_matched*.json`): every generation starts from the previous
+  weights, and the teacher runs with the student's dropout masks, so the copy step is exact. The growing anchor then
+  keeps gaining effective samples for 20 generations (three seeds).
 
 ## Design
 
@@ -41,17 +32,6 @@ Every learner except the frozen generation 0 starts from **random parameters** e
 
 For f = 0.5, λ = 5, the theory gives 1.15, 1.32, 1.51, 1.71 at n = 1…4. Unregularized gives 0.80, 0.76, 0.75, 0.75.
 
-## Reading the results
-
-At generation 4:
-
-* **Works and matches the theory:** KL is below generation 0 and falling, by more than the fresh-reset wobble. Unregularized is near CE(0.75N). KL is near CE(1.71N); the right panel shows measured m_eff near the dotted theory line.
-* **Goes down, but less than predicted:** check `training_curves.png`. If validation NLL is still falling at the last epoch for KL fits, they are under-trained at E\*.
-* **Flat or rising:** check the logged diagnostics before changing λ:
-  * `train_nll_reference_rows` vs `train_nll_recursive_rows`;
-  * synthetic story length and distinct-4-gram ratio vs reference stories;
-  * whether generation 0 matches the sweep's CE(N).
-
 ## Outputs
 
 * `SWEEP_OUT/learning_curve.png` and `curve.json`: the curve, best epochs, CE(m) − CE(2m) and a suggested N.
@@ -67,7 +47,7 @@ The first check (N = 10k, f = 0.5, λ = 5, one seed) showed:
 * unregularized follows Prop. 3.1, at 0.69N vs 0.75N predicted;
 * KL improves at generation 1 (1.09N vs 1.15N), then drifts back to 0.95N by generation 4.
 
-The grid below tests why: 3 seeds, 6 generations, all reset each generation. Each KL variant is a dict in `config.json["variants"]`.
+The grid below tests why: 3 seeds, 6 generations, all reset each generation. Each KL variant is a dict in `config_overnight.json["variants"]` (this run predates the launch scripts; it has no launch name).
 
 | Variant | What it tests |
 |---|---|
@@ -110,221 +90,71 @@ predicts the KL learners without fitting anything:
 
 A variant's `"control"` key names its distillation control. `plot` then draws a dash-dot line in the same colour: Prop. 3.1 plus that control's measured copy loss. That line uses no KL-learner data, so agreement with the solid line is an out-of-sample test. The printed table adds the column `+copy`.
 
-## Warm start (`config_warmstart.json`, `config_fig3_warm.json`)
+## 12-generation from-scratch runs (`config_long.json`, `config_growing.json`, `config_baselines.json`)
 
-This is the language-model version of `gaussian/results_eta/gauss_eta.png`. The objective is the canonical one (CE on all N rows + λ KL to the previous model). Generation n is a fine-tune of generation n−1 instead of a re-fit, set by these optional variant keys (all apply from generation 1 on, so generation 0 and the sweep keep the shared settings and the learning curve still converts CE to m_eff):
+`long` continues `kl5ctx2ep2` (λ = 5, +2N KL contexts, 2× epochs) to 12 generations, reusing generations 0–4 of the
+predict run; `growing` runs the growing schedule λₙ = (1 + nf²)/f − 1 with the same settings; `baselines` runs the
+unregularized and fresh-only learners to 12 generations from the same generation 0. The constant anchor levels off at
+about 1.4N (1.42N at generation 4, 1.34N at 12) and the growing anchor peaks at 1.52N at generation 4 and then drifts
+down to 1.39N at 12: the copy-loss ceiling of Prop. 3, with the growing schedule over-trusting a lossy copy late.
 
-* `"init": "warm"`: start from the previous generation's final weights instead of random parameters. The default `scratch` reproduces every earlier run. λ = 0 is allowed for variants that train on fresh data, which gives a warm no-anchor arm.
-* `learning_rate`, `weight_decay`, `warmup_steps`, `lr_decay` (`constant` | `cosine`): optimizer overrides.
-* `"carry_optimizer": true` (warm only): start from the AdamW state the previous generation ended with. Generation 0 always saves `optimizer.pt`, so any run can carry it.
+## Warm start with matched dropout masks (`config_warm_matched.json`, `_s2`, `_s3`)
 
-Each fit records the settings it used under `optimizer` in `metrics.json`.
+From generation 1 on, each learner starts from the previous generation's weights (`"init": "warm"`) and fine-tunes:
+lr 1e-4 with 50 warmup steps and cosine decay to 0, weight decay 0, AdamW state carried from the previous generation
+(`"carry_optimizer": true`), 2× E\* epochs and +2N KL contexts, growing λₙ. Generation 0 and the sweep keep the shared
+settings, so the learning curve still converts test NLL to m_eff. Each fit records its settings under `optimizer` in
+`metrics.json`.
 
-**Fig. 3 settings with warm start (`config_fig3_warm.json`, ORCD run `ts2-fig3-warm-f50`).** Same as the two-pager Fig. 3 (N = 10,000, f = 0.5, 6 generations, 21 epochs = E\*). The anchored arms use +2N KL contexts and 2× E\*, and the unregularized arm 1× E\*, as in Fig. 3. Two things change: the warm start (each generation starts from the previous weights and carries the AdamW state) and the optimizer (lr 1e-4 with 50 warmup steps and cosine decay to 0, weight decay 0, instead of lr 3e-4 constant and weight decay 0.1). The table does not separate the two.
+**Matched masks** (`"matched_masks": true`). Prop. 4.2's linear growth needs an idempotent copy step: training from
+θₙ₋₁ on a loss with no new information must return θₙ₋₁. With the teacher in eval mode and the student under dropout it
+does not: the student is pulled towards a network it is not, and even a warm copy drifts every generation. With matched
+masks the teacher runs in training mode on a forked random stream, so it draws exactly the student's dropout masks: at
+θ = θₙ₋₁ the KL and its gradient are zero under every mask, and both terms keep dropout. The first step of each warm fit
+checks this (KL per token ≈ 0) and stops the run if the masks are not shared.
 
-| Arm | Seeds | Warm m_eff/N at n = 6 | Fig. 3 scratch |
+| Learner | Run | Seeds | Role |
 |---|---|---|---|
-| `wf_grow` (λₙ = (1+nf²)/f − 1) | 3100–3101 | 1.88 | 1.46 |
-| `wf_const5` (λ = 5) | 3100–3101 | 1.71 | 1.40 |
-| `wf_unreg` (λ = 0) | 3100–3102 | 1.63 | 0.66 |
-| `fresh_reset` | 3100–3102 | 1.01 | 1.01 |
+| `wmcp` | `warmmatch` | 3100 | Copy-only control (no fresh data, KL only) |
+| `wm_grow` | `warmmatch`, `warmmatch2`, `warmmatch3` | 3100, 3101, 3102 | Growing KL anchor |
 
-Warm start lifts every arm and keeps the order growing > constant > unregularized, but stays below exact-copy theory. With no anchor, the warm start itself acts as an implicit anchor (fitted λ_eff ≈ 0.9), and the explicit constant anchor adds little on top (1.71N vs 1.63N, with twice the training). The growing arm's gain per generation shrinks (+0.30, 0.18, 0.14, 0.11, 0.08, 0.07 N) where exact-copy theory gives a constant +0.25N, so some loss is still added every generation; six generations cannot tell continued growth from a higher plateau. Paper figure: `python3 figures/warm_start.py` → `writeup/two_pager/fig_warm_eta.pdf`. Per-run η plot:
+Results (m_eff/N; summaries in `reports/tinystory_warmmatch{,2,3}_summary.json`):
 
-```bash
-python -m language_model.tinystory_v2.eta_plot --out "$POOL/ts2-fig3-warm-f50" --sweep "$POOL/ts2-sweep" \
-  --arms wf_grow wf_const5 wf_unreg
-```
+| Generation | 1 | 3 | 6 | 12 | 20 |
+|---|---|---|---|---|---|
+| `wm_grow`, mean of 3 seeds | 1.26 | 1.63 | 2.05 | 2.76 | 3.44 |
+| Eval-mode teacher, otherwise identical (`wf_grow`, 2 seeds) | 1.30 | 1.62 | 1.87 | 2.05 | – |
+| Exact-copy theory 1 + nf² | 1.25 | 1.75 | 2.50 | 4.00 | 6.00 |
 
-`config_fig3_warm.json` matches the original sweep `ts2-sweep` exactly (3 seeds, sizes up to 40k), which converted the
-two-pager numbers. `ts2-sweep-f20` (2 seeds, sizes up to 30k; used by `figures/warm_start.py`) gives the same m_eff/N to
-within 0.01 for every arm here, so either works; use one curve for all arms in a figure. Values outside the sweep's range are
-reported as undefined, not clamped.
-On Engaging: `from_mac.sh launch|status|fetch fig3warm` (status also redraws `eta_warm.png`).
+* `wmcp` stays at test NLL 2.211 for 20 generations: measured copy loss 0.000. With an eval-mode teacher the same
+  control's copy loss rose to 0.11 per generation.
+* The three seeds of `wm_grow` agree within 0.07N; test NLL at generation 20 is 1.795, 1.793, 1.799. All three still
+  gain about 0.09N per generation over generations 10–20.
+* Against theory: within 6% through generation 3, 58% of it at generation 20; efficiency η₂₀ = 0.31 (theory 0.55).
+* The eval-mode-teacher comparison (`wf_grow`, `wcp`) is in `reports/tinystory_warm12_summary.json`. Its configuration
+  and the other warm-start experiments that led here were removed in the cleanup; they are in the git tag
+  `pre-cleanup`.
+* The original `warmmatch` run also had a grow-then-cap learner (`wm_cap`, λ capped at 4), identical to `wm_grow` within
+  0.001 in test NLL; it was removed from the configuration.
 
-**Interpretation.** Compared with Fig. 3, these arms change more than the initialization: lr 1e-4 (vs 3e-4), weight decay 0
-(vs 0.1), cosine decay and carried AdamW state, and the no-anchor arm trains 1× E\* while the anchored arms train 2× E\* with
-+2N KL contexts. The dotted lines assume each fit reaches the penalized optimum from scratch; a finite warm fine-tune stops
-short of it, which acts as an extra anchor, so they are a reference, not a prediction.
-
-**`config_warmstart.json`** is the original f = 0.2 design (6 generations, 2× E\*, seeds 3100–3101, shared optimizer). Locally, without Slurm: `bash language_model/tinystory_v2/local_warmstart.sh 3`. It reuses the finished sweep `ts2-sweep-f20`, runs the recursion with `experiment local --parallel 3`, and draws `eta_warm.png` with `eta_plot`. Rerun it to resume.
-
-## Warm-start follow-ups (`config_warm12.json`, `config_warm_factor.json`)
-
-Three questions the 6-generation warm run leaves open. Both runs use the Fig. 3 settings (N = 10,000, f = 0.5, E\* = 21,
-seeds 3100–3101) and reuse finished generations of `ts2-fig3-warm-f50` through `engaging/reuse_warm.py`, which refuses
-unless settings, training code and each copied generation's recorded strength, epochs, initialization and optimizer
-match what the new run would train.
-
-| Run (`remote.sh` name) | Variant | Question |
-|---|---|---|
-| `warm12` (12 gens, 3 GPUs) | `wf_grow`, `wf_const5`, `wf_unreg` | 1. Does η keep falling toward 0 for the growing anchor, or level off? Generations 0–6 are reused, 7–12 trained. |
-| | `wcp` (seed 3100) | 2. Warm copy-only control: no fresh data, KL only, warm start, same optimizer as the warm arms. Its per-generation rise of N/m_eff is the copy loss τ²ₙ left under warm start. Shrinking (Prop. 3: O(n⁻²) suffices) → no scaling collapse predicted; levelling off → a higher plateau. It is the `control` of `wf_grow` and `wf_const5`, so `comparison.png` adds the Eq. (3) prediction from it. |
-| `warmfactor` (6 gens, 2 GPUs) | `wo_unreg`, `wo_grow` | 3. Warm start with the **original** optimizer (lr 3e-4 constant, weight decay 0.1, fresh AdamW). |
-| | `so_unreg`, `so_grow` | 3. From scratch with the **warm-run** optimizer (lr 1e-4, 50 warmup steps, cosine, weight decay 0). |
-
-With the existing runs this makes a 2×2 for each arm (initialization × optimizer): scratch + original optimizer is
-two-pager Fig. 3, warm + new optimizer is `ts2-fig3-warm-f50`. Growing cells use seed 3100 only (seed spread there is
-0.01–0.02N); no-anchor cells use both seeds.
-
-Launch from the Mac (`noreuse` as a third argument trains every generation instead of reusing):
-
-```bash
-bash language_model/tinystory_v2/engaging/from_mac.sh launch warm12
-bash language_model/tinystory_v2/engaging/from_mac.sh launch warmfactor
-bash language_model/tinystory_v2/engaging/from_mac.sh status warm12     # also redraws eta_warm.png
-bash language_model/tinystory_v2/engaging/from_mac.sh fetch warm12      # comparison, training curves, summary, eta plot
-```
-
-### Per-generation learning-rate decay (`config_warm_lrdecay.json`, `remote.sh` name `warmlr`)
-
-The 12-generation warm runs level off near 2N, and the warm copy-only control `wcp` shows a copy loss that grows
-(0.02 → 0.10 per generation) instead of shrinking. With warm start, how far a generation moves from its predecessor is
-set by the learning rate × steps, and every generation used the same peak rate, so each added about the same error.
-The variant key `lr_generation_decay` c lowers the peak rate across generations, lr_n = lr / (1 + c (n−1)), the
-optimizer analogue of the anchor weight a_n ∝ 1/n (Robbins–Monro). c = 0.2 = f²/(1+f²) makes lr_n / lr_1 equal
-a_n / a_1 of Prop. 2 at f = 0.5. Variants (seed 3100, 12 generations, otherwise the `warm12` settings):
-`wd_grow` (growing anchor) and its copy-only control `wdcp`. Prop. 3 predicts no saturation if wdcp's τ²ₙ now
-shrinks (O(n⁻²) suffices); `wd_grow` should then keep gaining instead of levelling off at ≈2N.
-
-### Student dropout off (`config_warm_nodrop.json`, `remote.sh` name `warmnodrop`)
-
-Why a warm copy is not a copy. The student trains with dropout 0.1 while the teacher (its own starting point) runs in
-eval mode, so at the start of a warm generation the copy objective KL(teacher ‖ student) is not at its minimum: the
-dropout-noised network is pulled away from its eval-mode self every generation, and `wcp`'s copy loss accumulates.
-The variant key `dropout` sets the student's dropout from generation 1 on. With dropout 0 the warm start is exactly the
-minimizer of the copy objective, but some motion remains: the KL gradient there is float rounding (~1e-7), which AdamW
-rescales to lr-sized steps, and the minibatch noise around the optimum keeps the weights moving at a rate set by the
-lr. So dropout 0 removes the systematic drift; the per-generation lr decay targets the noise. Variants (seed 3100,
-12 generations, otherwise the `warm12` settings, all with dropout 0): `wndcp`/`wnd_grow` (constant peak lr) and
-`wnlcp`/`wnl_grow` (lr_generation_decay 0.2). With `warm12` (dropout 0.1, constant) and `warmlr` (dropout 0.1, decay)
-this gives a 2×2 of dropout × lr schedule, each cell with its copy-only control.
-
-### Dropout on the data term only (`config_warm_kldrop.json`, `remote.sh` name `warmkl`)
-
-`warmnodrop` settled the cause and showed the cost. With dropout 0 the warm copy-only control `wndcp` is flat (test NLL
-2.2116 → 2.2102 over 8 generations, KL to previous 0.0002, copy loss ≈ 0), so the drift of `wcp` was the dropout
-mismatch. But `wnd_grow` overfits without dropout (train NLL on reference rows 1.33 vs test 2.23 at generation 1;
-m_eff/N falls to 0.74): dropout was regularizing the data fit. The variant key `kl_without_dropout` keeps the student's
-dropout for the CE term and turns it off only for the KL term, so the anchor is an exact-copy objective (zero gradient at
-the copy) while the data fit stays regularized. Variants (seed 3100, 12 generations, otherwise the `warm12` settings):
-`wk_grow` (growing anchor) and its copy-only control `wkcp`. Extra cost: one more student pass on the train rows.
-
-### Weight-space anchor (`config_warm_avg.json`, `remote.sh` name `warmavg`)
-
-`warmkl` made the copy exact (`wkcp` flat for 12 generations) but `wk_grow` peaked at 1.49N and declined, so every
-route that passes the previous model through an optimizer stayed lossy. The variant key `anchor: "weights"` applies
-the anchor without one: the generation fine-tunes from the previous weights on its batch with no KL term (the `wf_unreg`
-recipe), and the new model is θₙ = θₙ₋₁ + aₙ(θ̃ₙ − θₙ₋₁) with aₙ = 1/(1+λₙ) (= f/(1+nf²) for the growing schedule).
-This is the closed-form minimizer of the anchored objective when both terms are quadratic, exact in the Gaussian
-model; for the language model it is a first-order equivalent (distance in weights, not in predictions). Variants
-(seed 3100, 12 generations, 1× epochs, no KL contexts): `wa_grow` (lr 1e-4, so it differs from `wf_unreg` only by the
-averaging) and `wa_grow_lr3` (lr 3e-4: the fine-tune moves closer to the batch optimum the formula assumes).
-Pilot without training: `from_mac.sh pilot warm12` averages the saved `wf_unreg_s3100` checkpoints and prints test NLL.
-
-### Generations 13–24 of the warm runs (`config_warm24.json`, `remote.sh` name `warm24`)
-
-At generation 12 of `warm12` (seed 3100) the growing anchor has stopped improving (test NLL 1.952, 1.951, 1.951 over
-generations 10–12), while the constant anchor λ = 5 (1.961, 1.953, 1.946) and the no-anchor warm run (1.986, 1.978,
-1.971) still gain about 0.008 per generation. `warm24` continues `wf_const5` and `wf_unreg` to generation 24 from
-`ts2-warm12-f50`'s checkpoints (`reuse_warm.py --allow-code-change`: the training code gained options since then that
-these variants do not set; the differing files are recorded in `reuse.json`). Question: does a levelled-off anchor
-keep improving where the growing one saturates, or do all schedules flatten near 2N?
-
-### Matched dropout masks and a grow-then-cap schedule (`config_warm_matched.json`, `remote.sh` name `warmmatch`)
-
-Prop. 4.2's linear growth needs an idempotent copy step: training from θₙ₋₁ on a loss with no new information must
-return θₙ₋₁. With the teacher in eval mode and the student under dropout it does not (the student is pulled towards a
-network it is not), which is the copy loss of `wcp` (0.02 → 0.11); through generation 7 the "+copy" prediction tracks
-`wf_grow` within 0.07N. Turning dropout off fixed the copy but overfit (`wnd_grow`); turning it off only in the KL term
-fixed the copy but set the two terms against each other (`wk_grow`). The variant key `matched_masks` runs the teacher in
-training mode on a forked random stream, so it draws the student's dropout masks: at θ = θₙ₋₁ the KL and its gradient are
-zero under every mask, and both terms keep dropout. The first step of each warm fit checks this (KL per token ~0) and
-stops the run if the masks are not shared.
-
-`lambda_max` caps the growing schedule: λₙ = min((1+nf²)/f − 1, λ_max). Warm fine-tuning adds an implicit anchor (a short,
-low-lr run from θₙ₋₁), so the explicit growing schedule over-anchors late; the growing run stalled once λₙ ≥ 6 while
-λ = 5 kept improving to generation 24. Variants (seed 3100, 20 generations, otherwise `wf_grow`'s settings, all with
-matched masks): `wmcp` (copy-only control), `wm_grow` (growing), `wm_cap` (growing, capped at λ = 4 from generation 6).
-The theory line for `wm_cap` is the exact-copy recursion with that schedule. m_eff can be measured up to 4N (the sweep's
-largest size).
-
-Result (seed 3100): `wmcp` stays at 2.211 for 20 generations (copy loss 0.000), and `wm_grow` reaches m_eff = 3.45N
-at generation 20, still rising (2.77N at generation 12, against 2.01N for `wf_grow`); `wm_cap` is identical to
-`wm_grow` within 0.001 in test NLL. Follow-ups: `warmmatch2` (second seed of `wm_grow`; generation 0 of seed 3101 reused
-from `ts2-warm12-f50`) and `scratchmatch` (from-scratch copy-only controls with and without matched masks, K = 3, E = 2,
-6 generations: how much of the from-scratch copy loss τ² = 0.083 is the dropout mismatch), and `warmmatch3` (third
-seed, 3102).
-
-Follow-up results: from scratch the two copy-only controls are within 0.03N for 6 generations (`smcp` 0.75N, `sdcp`
-0.72N at generation 6), so the from-scratch copy loss is not the dropout mismatch; it is the cost of relearning from
-random weights. Seed 3101 of `wm_grow` matches seed 3100 within 0.003 in test NLL over generations 1-3.
-
-## τ² scaling pilot (`config_pilot_tau.json`, `config_gate_tau.json`, `config_pilot_30m.json`)
-
-Question: does copy loss follow a power law in KL contexts K, epochs E and model size P? And does the measured τ² predict anchored plateaus with no fitting? K counts *total* KL contexts in units of N: the N training rows plus `anchor_factor`·N extra, so K = 1 + `anchor_factor`. E is `epoch_factor` (× E\*). All cells are copy-only controls (`fresh: false, ce: false, lambda: 1`).
-
-**Already measured** (8M, seed 3100, overnight + predict runs): steady τ² (slope of N/m_eff over n ≥ 1) is 0.203 (K=1, E=1), 0.152 (K=3, E=1), 0.121 (K=1, E=2) and 0.083 (K=3, E=2). The fit is τ² ∝ K^−0.30·E^−0.81 with R² 0.995, against 0.79 for a compute-only fit (K·E). That is 3 parameters on 4 cells, so it is a hint only.
-
-| Run (`remote.sh` name) | Config | What it adds |
-|---|---|---|
-| `taupilot` | `config_pilot_tau.json` | 8M, 5 generations: `cpK2E2`, `cpK4E2`, `cpK8E2`, `cpK1E4`, `cpK4E1`, and `cpK2E4` (**held out** of the fit) |
-| `taugate` | `config_gate_tau.json` | 8M: `cpK3E2` to 12 generations, plus teacher-state probes `probeL6`, `probeL12`, `probeG12` |
-| `tau30msweep`, then `tau30m` | `config_pilot_30m.json` | 30M (8 layers × 512): its own learning curve, then `cpK1E1`, `cpK1E2`, `cpK4E2`. Run only if the 8M law holds |
-
-**Teacher-state probe.** A variant with `"teacher": "/abs/path/model.pt"` copies that checkpoint once (generation 1 only). It records `teacher_test_nll`, so τ² = V(student) − V(teacher). The probes copy the 12-generation λ=5 and growing chains' own checkpoints. Their teachers improve over generations, while a control's teacher degrades. If probe τ² differs from control τ², the copy-only control is the wrong instrument for long chains.
-
-**Why the gate.** With the 4-generation τ² held constant, the plateau over generations 8–12 is over-predicted by +0.16N (λ=5) and +0.20N (growing). The error grows steadily from generation 5 onward.
-
-**Compute accounting.** Every metrics.json now records `parameters`, `student_tokens` (= epochs × (train + anchor) tokens), `teacher_tokens`, `sampled_stories`/`sampled_tokens`, `sample_seconds` and `train_seconds`. Check the rate after the first generation before launching more.
-
-**Analysis**, after `fetch` (or directly on Engaging with the run directories):
-
-```bash
-python -m language_model.tinystory_v2.scaling \
-  --runs "$POOL/ts2-taupilot-g5" "$POOL/ts2-taugate-g12" \
-  --summaries reports/tinystory_overnight_summary.json reports/tinystory_predict_summary.json \
-  --chains reports/tinystory_long_summary.json reports/tinystory_growing_summary.json \
-  --holdout cpK2E4 --out "$POOL/ts2-tau-scaling"
-```
-
-It prints the per-cell τ² table, the log-linear law, residuals against per-cell noise, the held-out prediction, a floor check along K, and the gate predictions. It writes `scaling.json`, `scaling.png` and `gate.png`.
-
-**Success criteria** (fixed before running):
-* **Monotone:** τ² falls with K at each E, and with E at each K.
-* **Law:** R² ≥ 0.9 on the fitted cells, with residuals within about 2× per-cell noise. The held-out `cpK2E4` is predicted within 25%. If τ² flattens from K=4 to K=8, report "power law with floor".
-* **Gate:** with the 12-generation control's τ²ₙ, or the probe τ², the λ=5 chain's mean m_eff/N over generations 8–12 is predicted within 0.08N.
-* **Outcomes:** all pass → gated grid (30M + 100M, anchored chains on a subset of cells, fit on 8M+30M and predict 100M). Law passes but gate fails → τ² depends on teacher state; redesign before scaling. Law fails → stop.
+m_eff can be measured up to 4N, the largest sweep size.
 
 ## Running on Engaging
 
-See the commands in the chat reply, or the summary below.
+From the repository root on your Mac (one password + Duo per 15 minutes):
 
 ```bash
-# Mac: upload
-rsync -av --exclude='__pycache__/' --exclude='data/' --exclude='results/' \
-  language_model/ avrilcui@orcd-login.mit.edu:~/67910-verifier/language_model/
-
-# Engaging
-cd ~/67910-verifier && module load miniforge && source activate recursive-lm
-export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
-export SWEEP_OUT="$HOME/orcd/pool/recursive-lm/ts2-sweep"
-export CHECK_OUT="$HOME/orcd/pool/recursive-lm/ts2-check-N10000-f50-l5"
-export TOKENIZERS_PARALLELISM=false
-python -m unittest language_model.tinystory_v2.tests -v
-
-python -m language_model.tinystory_v2.experiment plan --stage sweep \
-  --config language_model/tinystory_v2/config.json --data "$TS_DATA" --out "$SWEEP_OUT"
-python -m language_model.tinystory_v2.experiment submit --out "$SWEEP_OUT" --parallel 3
-python -m language_model.tinystory_v2.experiment status --out "$SWEEP_OUT"
-python -m language_model.tinystory_v2.experiment plot --out "$SWEEP_OUT"   # table + suggested N
-
-# set "stories" in config.json to the chosen sweep size, then:
-python -m language_model.tinystory_v2.experiment plan --stage recursion \
-  --config language_model/tinystory_v2/config.json --data "$TS_DATA" --sweep "$SWEEP_OUT" --out "$CHECK_OUT"
-python -m language_model.tinystory_v2.experiment submit --out "$CHECK_OUT" --parallel 3
-python -m language_model.tinystory_v2.experiment plot --out "$CHECK_OUT"   # works on partial results too
+bash language_model/tinystory_v2/engaging/from_mac.sh launch RUN   # sync code, run tests, plan and submit
+bash language_model/tinystory_v2/engaging/from_mac.sh status RUN   # progress, tables, figures redrawn on Engaging
+bash language_model/tinystory_v2/engaging/from_mac.sh fetch RUN    # comparison.png, training_curves.png, summary.json -> reports/
 ```
+
+RUN is one of `sweep`, `predict`, `long`, `growing`, `baselines`, `warmmatch`, `warmmatch2`, `warmmatch3` (see
+`engaging/remote.sh` for the configuration and output folder of each). Run `sweep` first: every recursion run reads its
+learning curve. `python -m language_model.tinystory_v2.analysis --out OUT` redraws a run with the current code into
+`OUT/current_report/`.
+
+Data preparation (once, on Engaging): `python -m language_model.tinystory_v2.prepare --data "$HOME/orcd/pool/recursive-lm/tinystory-data-v1"`.
 
 ### Rules for valid runs
 

@@ -64,27 +64,14 @@ def config(path):
 # Per-variant optimizer overrides, applied from generation 1 on (generation 0 and the sweep keep the shared
 # settings, so the learning curve still converts cross-entropy to m_eff).
 # carry_optimizer: start from the AdamW state the previous generation ended with (warm start only).
-# lr_generation_decay c: the peak learning rate of generation n >= 1 is learning_rate / (1 + c (n - 1)), so later
-# generations take smaller steps from their predecessor (the optimizer analogue of the anchor weight a_n ~ 1/n).
-# dropout p: the student's dropout from generation 1 on (generation 0 and the sweep keep the shared value). Dropout
-# makes the trained network differ from the eval-mode teacher, so even a warm start's copy objective moves the model
-# off its predecessor every generation; p = 0 removes that drift.
-# kl_without_dropout true: the student keeps its dropout for the CE (data) term but runs without it for the KL (anchor)
-# term, so the anchor compares like with like (both networks in eval mode) and an exact copy has zero KL gradient,
-# while the data fit stays regularized. Costs one extra student pass on the train rows when both terms are on.
-OPTIMIZER_KEYS = ('learning_rate', 'weight_decay', 'warmup_steps', 'lr_decay', 'carry_optimizer', 'lr_generation_decay',
-                  'dropout', 'kl_without_dropout', 'matched_masks')
 # matched_masks true: the teacher runs in training mode with the student's dropout masks (same random stream), so the
 # anchor compares the two networks under the same mask. An exact copy then has zero KL and zero gradient under every
-# mask (the copy step is idempotent), while both terms keep dropout. Costs nothing extra.
+# mask (the copy step is idempotent), while both terms keep dropout. Costs nothing extra. With an eval-mode teacher
+# (the default) a dropout student is pulled towards a network it is not, so even a warm copy drifts each generation.
+OPTIMIZER_KEYS = ('learning_rate', 'weight_decay', 'warmup_steps', 'lr_decay', 'carry_optimizer', 'matched_masks')
 VARIANT_KEYS = {'name', 'lambda', 'anchor_factor', 'epoch_factor', 'fresh', 'ce', 'seeds', 'control', 'schedule',
-                'init', 'teacher', 'anchor', 'lambda_max', *OPTIMIZER_KEYS}
-OPTIONAL_KEYS = {'seeds', 'control', 'schedule', 'lambda', 'init', 'teacher', 'anchor', 'lambda_max', *OPTIMIZER_KEYS}
-# lambda_max (growing schedule only): lambda_n = min((1 + n f^2)/f - 1, lambda_max), i.e. grow, then hold.
-# anchor "kl" (default): the KL term in the loss. anchor "weights": no KL term; the generation fine-tunes from the
-# previous weights on its batch and the new model is previous + a_n (fine-tuned - previous) with a_n = 1 / (1 + lambda_n),
-# the closed-form minimizer of the anchored objective when both terms are quadratic (exact in the Gaussian model).
-ANCHORS = ('kl', 'weights')
+                'init', *OPTIMIZER_KEYS}
+OPTIONAL_KEYS = {'seeds', 'control', 'schedule', 'lambda', 'init', *OPTIMIZER_KEYS}
 SCHEDULES = ('constant', 'growing')
 INITS = ('scratch', 'warm')  # random parameters each generation, or start from the previous model's weights
 LR_DECAYS = ('constant', 'cosine')  # after warmup: hold the peak, or cosine-decay to 0 by the last step
@@ -117,37 +104,11 @@ def check_recursion(c):
                 and np.isfinite(v.get('weight_decay', 0.0)) and v.get('weight_decay', 0.0) >= 0
                 and isinstance(v.get('warmup_steps', 1), int) and v.get('warmup_steps', 1) >= 1):
             raise ValueError(f'variant {v["name"]}: learning_rate > 0, weight_decay >= 0, integer warmup_steps >= 1.')
-        if 'dropout' in v and (isinstance(v['dropout'], bool) or not isinstance(v['dropout'], (int, float))
-                               or not 0 <= v['dropout'] < 1):
-            raise ValueError(f'variant {v["name"]}: dropout must be in [0, 1).')
-        if 'lambda_max' in v and (v.get('schedule') != 'growing' or not isinstance(v['lambda_max'], (int, float))
-                                  or isinstance(v['lambda_max'], bool) or v['lambda_max'] <= 0):
-            raise ValueError(f'variant {v["name"]}: lambda_max needs the growing schedule and a positive number.')
-        if not isinstance(v.get('matched_masks', False), bool) or (
-                v.get('matched_masks') and (v.get('kl_without_dropout') or v.get('anchor') == 'weights')):
-            raise ValueError(f'variant {v["name"]}: matched_masks must be true or false, and cannot be combined with '
-                             f'kl_without_dropout or the weight-space anchor.')
-        if not isinstance(v.get('kl_without_dropout', False), bool):
-            raise ValueError(f'variant {v["name"]}: kl_without_dropout must be true or false.')
-        decay = v.get('lr_generation_decay', 0)
-        if isinstance(decay, bool) or not isinstance(decay, (int, float)) or not np.isfinite(decay) or decay < 0:
-            raise ValueError(f'variant {v["name"]}: lr_generation_decay must be a number >= 0.')
-        if v.get('anchor', 'kl') not in ANCHORS:
-            raise ValueError(f'variant {v["name"]}: anchor must be one of {ANCHORS}.')
-        if v.get('anchor') == 'weights' and (v.get('init', 'scratch') != 'warm' or v['anchor_factor'] or not v['ce']
-                                             or not v['fresh'] or v.get('kl_without_dropout')):
-            raise ValueError(f'variant {v["name"]}: the weight-space anchor needs init "warm", anchor_factor 0, '
-                             f'fresh and ce true, and no kl_without_dropout.')
+        if not isinstance(v.get('matched_masks', False), bool):
+            raise ValueError(f'variant {v["name"]}: matched_masks must be true or false.')
         if not isinstance(v.get('carry_optimizer', False), bool) or (
                 v.get('carry_optimizer') and v.get('init', 'scratch') != 'warm'):
             raise ValueError(f'variant {v["name"]}: carry_optimizer is a boolean and needs init "warm".')
-        if 'teacher' in v:
-            # Teacher-state probe: one copy-only generation from an external checkpoint.
-            if v['fresh'] or v['ce'] or v.get('init', 'scratch') != 'scratch' or 'control' in v:
-                raise ValueError(f'variant {v["name"]}: a teacher probe must be copy-only (fresh=false, ce=false, '
-                                 f'scratch init, no control).')
-            if not isinstance(v['teacher'], str) or not Path(v['teacher']).is_absolute() or not Path(v['teacher']).is_file():
-                raise ValueError(f'variant {v["name"]}: teacher must be an absolute path to an existing model.pt.')
         if 'control' in v and (v['control'] not in names or variant(c, v['control'])['fresh']):
             raise ValueError(f'variant {v["name"]}: control must name a distillation (fresh=false) variant.')
         # lambda = 0 (no anchor) is allowed when the variant trains on fresh data: plain CE on the mixed batch.
@@ -172,20 +133,8 @@ def variant_strength(c, v, generation):
     objective still never sees provenance, but the schedule uses the known mixture fraction)."""
     if v.get('schedule', 'constant') == 'growing':
         f = c['fresh_fraction']
-        return min((1 + generation * f * f) / f - 1, v.get('lambda_max', float('inf')))
+        return (1 + generation * f * f) / f - 1
     return v['lambda']
-
-
-def schedule_strengths(c, v, generations):
-    """lambda_1..lambda_G of a variant (for theory curves with a per-generation schedule)."""
-    return [variant_strength(c, v, n) for n in range(1, generations + 1)]
-
-
-def weight_step(c, v, generation):
-    """Step a_n = 1 / (1 + lambda_n) of the weight-space anchor (None for the KL anchor)."""
-    if v is None or v.get('anchor', 'kl') != 'weights':
-        return None
-    return 1 / (1 + variant_strength(c, v, generation))
 
 
 def growing_meff(f, n):
@@ -193,33 +142,17 @@ def growing_meff(f, n):
     return 1 + n * f * f
 
 
-def optimizer_settings(c, v=None, generation=1):
+def optimizer_settings(c, v=None):
     """Optimizer for a fit: the shared settings, with a variant's overrides (used from generation 1 on).
-
-    With `lr_generation_decay` c the peak learning rate falls across generations, learning_rate / (1 + c (n - 1));
-    generation 1 keeps the full rate. The key is recorded only when the variant sets it, so earlier runs' recorded
-    settings are unchanged."""
+    matched_masks is recorded only when the variant sets it, so earlier runs' recorded settings are unchanged."""
     v = v or {}
     out = dict(learning_rate=v.get('learning_rate', c['learning_rate']),
                weight_decay=v.get('weight_decay', c['weight_decay']),
                warmup_steps=v.get('warmup_steps', c['warmup_steps']), lr_decay=v.get('lr_decay', 'constant'),
                carry_optimizer=v.get('carry_optimizer', False))
-    if 'lr_generation_decay' in v:
-        decay = v['lr_generation_decay']
-        out.update(learning_rate=out['learning_rate'] / (1 + decay * (max(generation, 1) - 1)),
-                   lr_generation_decay=decay)
-    if 'dropout' in v:
-        out['dropout'] = v['dropout']
-    if v.get('kl_without_dropout'):
-        out['kl_without_dropout'] = True
     if v.get('matched_masks'):
         out['matched_masks'] = True
     return out
-
-
-def variant_generations(c, v):
-    """Last generation a variant trains: a teacher probe runs generation 1 only."""
-    return 1 if v is not None and v.get('teacher') else c['generations']
 
 
 def variant_epochs(c, v):

@@ -3,9 +3,6 @@
 Active experiments compare **fresh-only**, **mixed unregularized**, and
 **Method 2: constant KL regularization to the previous model**.
 
-The [MNIST diffusion experiment](diffusion/README.md) adds an unconditional DDPM
-with a required generation-0 validation gate before recursive training.
-
 Start with $N=200$ trusted real observations and fit generation 0. Each subsequent
 mixed learner generates 160 observations from its own previous model and receives
 40 fresh real observations, fitting exactly 200 rows. Later row origins and the
@@ -26,23 +23,22 @@ kde/                 One-dimensional grid Gaussian KDE
   audit.py           Independent saved-data checks
   tests.py           Mathematical and protocol tests
   results/           Saved trajectories, metadata, CSVs and figures
-reports/             Markdown results, including SUMMARY.md
-writeup/             two_pager/ (interim report), full/ (full report), final/ (ICML 2026 template, empty)
-figures/             Scripts that generate every figure in writeup/, plus alternative-style figures in alt/
-method3/             Reserved; previous implementation preserved in archived/
+language_model/      TinyStories GPT experiments (language_model/tinystory_v2/)
+reports/             Markdown results (SUMMARY.md) and saved TinyStories summaries and figures
+writeup/             final/ (final report, ICML 2026 template), two_pager/ (interim report), full/ (earlier full report)
+figures/             Scripts that generate the figures in writeup/
 _shared/             Configuration, serialization, runners and report helpers
-archived/            Retired methods, old settings and original source snapshots
 ```
 
-Each active experiment owns its code and results. Active code has no dependency
-on archived modules. [Read the combined results](reports/SUMMARY.md), then the
+Each experiment owns its code and results. Code and results not used by the report
+(retired methods, the MNIST diffusion and WikiText experiments, exploratory warm-start
+runs) were removed in the cleanup and are in the git tag `pre-cleanup`. [Read the combined results](reports/SUMMARY.md), then the
 [logistic](reports/logistic_regression.md), [Gaussian](reports/gaussian.md), or
 [KDE](reports/kde.md) report.
 
 ## Run
 
-From the repository root, install `requirements.txt` for all experiments,
-including MNIST diffusion. Redraw saved results without retraining:
+From the repository root, install `requirements.txt`. Redraw saved results without retraining:
 
 ```bash
 python3 -m logistic_regression.run --plot-only
@@ -80,17 +76,9 @@ uses an explicitly kernel-smoothed cross-entropy objective; its grid approximati
 and different smoothing behavior are documented in [its protocol](kde/README.md).
 Fresh-only is a memoryless finite-batch reference, not a universal lower bound.
 
-[Method 3 status](method3/README.md) · [Archive index](archived/README.md).
-
 ## Language-model experiment
 
-[TinyStories: ~9M GPT from scratch](language_model/tinystory/README.md) is the
-active pilot: 100,000 stories per generation, 40% fresh / 60% recursive arrivals,
-eight updates, fixed KL coefficient 0.5, and one paired seed. References include
-fresh-only reset, real-only continual, cumulative real, and frozen generation 0.
-Preparation and training run on Engaging with resumable GPU jobs.
-
-The previous [OPT-125M on WikiText-103](language_model/wiki_text/README.md)
-implementation is preserved under `language_model/wiki_text/`. Its completed
-12-update results are in `reports/language_model_12gen_final.png` and
-`reports/language_model_overnight12_summary.json`.
+[TinyStories: ~9M-parameter GPT](language_model/tinystory_v2/README.md), N = 10,000 stories per generation, fresh
+fraction 0.5, on MIT Engaging. From scratch, the KL anchor turns degradation into improvement and saturates at the
+copy-loss ceiling of Prop. 3, predicted from a copy-only control. With a warm start and matched dropout masks the copy
+step is exact, and the growing anchor reaches 3.44N effective samples at generation 20 (three seeds), still rising.

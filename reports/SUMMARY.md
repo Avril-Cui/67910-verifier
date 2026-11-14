@@ -35,4 +35,4 @@ Method 2 improves on unregularized mixed fitting in all three tested model famil
 
 Mean and variance agreement alone do not establish distribution fidelity; retain the KL, Wasserstein/TV and covariance diagnostics. Fresh-only with the same historical regularization and a simple gradient-update control remain useful additional comparisons.
 
-[Method 3 status](../method3/README.md) · [Retired experiments](../archived/README.md)
+Retired experiments are in the git tag `pre-cleanup`.

@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 
 from .common import copy_loss as measure_copy_loss
-from .common import fresh_count, growing_meff, lossy_meff, read, theory_meff, variant, write
+from .common import VARIANT_KEYS, fresh_count, growing_meff, lossy_meff, read, theory_meff, variant, write
 
 COLORS = {'unregularized': '#D66545', 'kl': '#6654A3', 'fresh_reset': '#168A80',
           'cumulative': '#407BA7', 'initial': '#7D8793'}
@@ -114,23 +114,12 @@ def describe(c, task):
         extras.append(f'{v["epoch_factor"]:g}x epochs')
     if 'learning_rate' in v or v.get('lr_decay', 'constant') != 'constant':
         extras.append(f'lr {v.get("learning_rate", c["learning_rate"]):g} {v.get("lr_decay", "constant")}')
-    if 'dropout' in v:
-        extras.append(f'dropout {v["dropout"]:g}')
-    if v.get('anchor') == 'weights':
-        extras.append('anchor in weight space')
-    if v.get('kl_without_dropout'):
-        extras.append('KL term without dropout')
     if v.get('matched_masks'):
         extras.append('matched dropout masks')
-    if v.get('lr_generation_decay'):
-        extras.append(f'peak lr / (1 + {v["lr_generation_decay"]:g}(n-1))')
     if 'weight_decay' in v:
         extras.append(f'wd {v["weight_decay"]:g}')
     if v.get('carry_optimizer'):
         extras.append('AdamW state carried')
-    if v.get('schedule') == 'growing' and 'lambda_max' in v:
-        return (rf'KL growing, capped at $\lambda={v["lambda_max"]:g}$' + (f' ({", ".join(extras)})' if extras else ''),
-                ('capped', v['lambda_max']))
     if v.get('schedule') == 'growing':
         return r'KL growing $\lambda_n=(1+nf^2)/f-1$' + (f' ({", ".join(extras)})' if extras else ''), 'growing'
     if not v['fresh'] or not v['ce']:
@@ -164,8 +153,11 @@ def report_recursion(root, c, plan, dest=None):
     for task in plan['tasks']:
         if task['method'] == 'initial':
             continue
-        if task['method'] == 'kl' and variant(c, task['variant']).get('teacher'):
-            continue  # teacher-state probes copy an external checkpoint, not generation 0: see scaling.py
+        if task['method'] == 'kl' and set(variant(c, task['variant'])) - VARIANT_KEYS:
+            # A learner planned with options this code no longer has (removed in the cleanup): not drawn.
+            print(f'Note: {task["id"]} uses options this code no longer supports '
+                  f'({sorted(set(variant(c, task["variant"])) - VARIANT_KEYS)}); left out of the report.')
+            continue
         initial = records[f'initial_s{task["seed"]}']
         if not initial:
             continue
@@ -174,9 +166,6 @@ def report_recursion(root, c, plan, dest=None):
         key = task.get('variant', task['method'])
         groups.setdefault(key, (lam, task, [], name if task['method'] != 'kl' else f'{name} [{key}]'))[2].append(values)
     if not groups:
-        if any(t['method'] == 'kl' and variant(c, t['variant']).get('teacher') for t in plan['tasks']):
-            print('Only teacher-state probes here; analyse them with python -m language_model.tinystory_v2.scaling.')
-            return
         raise SystemExit('Generation 0 has not finished yet.')
     x = np.arange(n_max + 1)
     # Copying loss tau2_n from each distillation control: per-generation rise of N / m_eff (own gen 0 = 1).
@@ -225,17 +214,12 @@ def report_recursion(root, c, plan, dest=None):
                          standard_error=None if se is None else [None if np.isnan(v) else float(v) for v in se],
                          measured_meff_over_N=[None if np.isnan(v) else float(v) for v in measured])
             if lam is not None:
-                if isinstance(lam, tuple):  # capped growing schedule: exact-copy recursion with that schedule
-                    capped = [min((1 + n * f * f) / f - 1, lam[1]) for n in range(1, len(x))]
-                    theory = np.array(lossy_meff(f, capped, [0.0] * len(capped)))
-                else:
-                    theory = np.array([growing_meff(f, n) if lam == 'growing' else theory_meff(f, lam, n) for n in x])
+                theory = np.array([growing_meff(f, n) if lam == 'growing' else theory_meff(f, lam, n) for n in x])
                 predicted = curve.ce(theory * N)
                 if lam not in theory_drawn:
                     theory_drawn.add(lam)
                     tcolor = COLORS['unregularized'] if lam == 0 else '#444444'
-                    tname = ('growing' if lam == 'growing' else rf'capped $\lambda\leq{lam[1]:g}$' if isinstance(lam, tuple)
-                             else rf'$\lambda={lam:g}$')
+                    tname = 'growing' if lam == 'growing' else rf'$\lambda={lam:g}$'
                     axes[0].plot(x, predicted, color=tcolor, linestyle=':', linewidth=1.3)
                     axes[1].plot(x, theory, color=tcolor, linestyle=':', linewidth=1.3)
                     axes[1].annotate(f'theory {tname}', (x[-1], theory[-1]), fontsize=7,
@@ -245,9 +229,7 @@ def report_recursion(root, c, plan, dest=None):
                 control = variant(c, task['variant']).get('control') if task['method'] == 'kl' else None
                 if control in copy_loss:
                     count = len(copy_loss[control])
-                    schedule = ([(1 + n * f * f) / f - 1 for n in range(1, count + 1)] if lam == 'growing' else
-                                [min((1 + n * f * f) / f - 1, lam[1]) for n in range(1, count + 1)]
-                                if isinstance(lam, tuple) else lam)
+                    schedule = [(1 + n * f * f) / f - 1 for n in range(1, count + 1)] if lam == 'growing' else lam
                     lossy = np.asarray(lossy_meff(f, schedule, copy_loss[control]))
                     steps = np.arange(len(lossy))
                     axes[0].plot(steps, curve.ce(lossy * N), color=color, linestyle='-.', linewidth=1.2)
@@ -331,10 +313,6 @@ def report_recursion(root, c, plan, dest=None):
             last = row['history'][-1]
             if 'validation_kl_to_previous' in last:
                 parts.append(f'final validation KL to previous {last["validation_kl_to_previous"]:.4f}')
-            if 'averaged' in d:  # weight-space anchor: the line above is the fine-tuned model, before averaging
-                parts.append(f'; weight step {d["weight_step"]:.3f}: validation NLL {d["finetuned"]["validation_nll"]:.4f}'
-                             f' -> {d["averaged"]["validation_nll"]:.4f}, KL to previous after averaging '
-                             f'{d["averaged"]["validation_kl_to_previous"]:.4f}')
             print(' '.join(parts))
     print(f'\nFigures: {dest / "comparison.png"}, {dest / "training_curves.png"}')
 

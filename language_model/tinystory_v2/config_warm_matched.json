@@ -69,23 +69,6 @@
       "carry_optimizer": true,
       "matched_masks": true,
       "control": "wmcp"
-    },
-    {
-      "name": "wm_cap",
-      "schedule": "growing",
-      "lambda_max": 4,
-      "anchor_factor": 2,
-      "epoch_factor": 2,
-      "fresh": true,
-      "ce": true,
-      "init": "warm",
-      "learning_rate": 0.0001,
-      "weight_decay": 0,
-      "warmup_steps": 50,
-      "lr_decay": "cosine",
-      "carry_optimizer": true,
-      "matched_masks": true,
-      "control": "wmcp"
     }
   ]
 }

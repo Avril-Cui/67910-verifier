@@ -1,5 +1,0 @@
-case,method,earlier_start,earlier_end,later_start,later_end,loss_change,paired_se
-fixed_balanced,arrivals_previous,101,150,151,200,-0.00013203453761440441,0.00013249934462465006
-fixed_balanced,unfiltered_history,101,150,151,200,-0.0006872764090311022,3.537667279159615e-05
-fixed_balanced,online_gradient,101,150,151,200,9.306747345830816e-05,0.00015113371524959153
-fixed_balanced,oracle_real,101,150,151,200,-0.00016195520236246698,1.3558359605021951e-05

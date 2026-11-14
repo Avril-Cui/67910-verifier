@@ -10,7 +10,7 @@ from torch.nn import functional as F
 
 from .analysis import Curve
 from .common import (BOS, DATA_KEYS, EOS, check_recursion, config, file_hash, growing_meff, lossy_meff,
-                     optimizer_settings, read, reference_rows, rows_needed, tasks, theory_meff, variant,
+                     read, reference_rows, rows_needed, tasks, theory_meff, variant,
                      variant_strength, write)
 from .experiment import inputs, plan, report, submit
 from .model import GPT, fit, learning_rate, seed_all, token_losses
@@ -31,7 +31,7 @@ def tiny_config():
                                      dict(name='wcarry', schedule='growing', anchor_factor=0, epoch_factor=1,
                                           fresh=True, ce=True, init='warm', learning_rate=1e-3, weight_decay=0,
                                           warmup_steps=1, lr_decay='cosine', carry_optimizer=True),
-                                     dict(name='wmcap', schedule='growing', lambda_max=1.7, anchor_factor=0,
+                                     dict(name='wmgrow', schedule='growing', anchor_factor=0,
                                           epoch_factor=1, fresh=True, ce=True, init='warm', learning_rate=1e-3,
                                           weight_decay=0, warmup_steps=1, lr_decay='cosine', matched_masks=True,
                                           control='distill')]
@@ -81,7 +81,7 @@ class TinyStoryV2Tests(unittest.TestCase):
         self.assertEqual([t['id'] for t in tasks(c, 'recursion')],
                          ['initial_s3100', 'unregularized_s3100', 'fresh_reset_s3100', 'kl5_s3100', 'kl2_s3100',
                           'kl5ctx2_s3100', 'kl5ep2_s3100', 'distill_s3100', 'distillctx2_s3100', 'kl2ctl_s3100',
-                          'klgrow_s3100', 'wgrow_s3100', 'wnone_s3100', 'wcarry_s3100', 'wmcap_s3100'])
+                          'klgrow_s3100', 'wgrow_s3100', 'wnone_s3100', 'wcarry_s3100', 'wmgrow_s3100'])
         self.assertEqual([t['id'] for t in tasks(dict(c, baselines=[]), 'recursion')][:2],
                          ['initial_s3100', 'kl5_s3100'])
         with self.assertRaises(ValueError):
@@ -284,176 +284,16 @@ class TinyStoryV2Tests(unittest.TestCase):
             self.assertEqual((none['initialization'], none['strength'], none['recursive_stories']), ('previous', 0, 2))
             self.assertIn('KL growing $\\lambda_n=(1+nf^2)/f-1$ (warm start, lr 0.001 cosine, wd 0) [wgrow]',
                           summary['methods'])
-            capped = [read(out / f'wmcap_s3100/g0{n}/metrics.json') for n in (1, 2)]
-            self.assertEqual([m['strength'] for m in capped], [1.5, 1.7])  # grows, then held at lambda_max
-            self.assertTrue(capped[1]['optimizer']['matched_masks'])
-            entry = next(e for k, e in summary['methods'].items() if k.endswith('[wmcap]'))
-            self.assertIn('capped at', next(k for k in summary['methods'] if k.endswith('[wmcap]')))
-            self.assertAlmostEqual(entry['theory_meff_over_N'][2], lossy_meff(c['fresh_fraction'], [1.5, 1.7], [0, 0])[2])
-
-    def test_warm_copy_without_dropout_stays_at_teacher(self):
-        """With dropout 0 a warm-started copy-only fit starts at the minimizer of KL(teacher || student) and stays
-        there; with dropout on, the trained network differs from the eval-mode teacher and drifts."""
-        c = tiny_config()
-        c['variants'] = [dict(name=f'cp{i}', **{'lambda': 1}, anchor_factor=0, epoch_factor=1, fresh=False, ce=False,
-                              init='warm', learning_rate=1e-3, weight_decay=0, warmup_steps=1, lr_decay='cosine',
-                              **({'dropout': 0.0} if i == 0 else {})) for i in (0, 1)]
-        c.update(epochs=3, baselines=[], generations=2, dropout=.1)
-        self.assertEqual(optimizer_settings(c, c['variants'][0])['dropout'], 0.0)
-        self.assertNotIn('dropout', optimizer_settings(c, c['variants'][1]))
-        with self.assertRaises(ValueError):
-            check_recursion(dict(c, variants=[dict(c['variants'][0], dropout=1.0)]))
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            data, out = root / 'data', root / 'out'
-            fixture(data, c)
-            with patch('language_model.tinystory_v2.run.signal.signal'), \
-                    patch('torch.cuda.is_available', return_value=False), patch('builtins.print'):
-                plan(c, 'recursion', data, out)
-                resolved, value = inputs(out)
-                for task in value['tasks']:
-                    self.assertTrue(run(resolved, 'recursion', data, out, task, 9999, allow_cpu=True))
-            kl = {name: [read(out / f'{name}_s3100/g{g:02d}/metrics.json')['history'][-1]['validation_kl_to_previous']
-                         for g in (1, 2)] for name in ('cp0', 'cp1')}
-            print('validation KL to previous, dropout 0 vs 0.1:', kl)
-            # Dropout 0 removes the systematic pull away from the eval-mode teacher, but not all motion: at the exact
-            # copy the KL gradient is float rounding (~1e-7), which AdamW rescales to lr-sized steps, and the
-            # minibatch noise around the optimum keeps moving the weights. So expect less drift, not zero.
-            self.assertLess(np.mean(kl['cp0']), np.mean(kl['cp1']))
-            self.assertEqual(read(out / 'cp0_s3100/g01/metrics.json')['optimizer']['dropout'], 0.0)
-        lr = dict(config(Path(__file__).with_name('config_warm_nodrop.json')), epochs=21)
-        check_recursion(lr)
-        self.assertTrue(all(v['dropout'] == 0.0 and v['init'] == 'warm' for v in lr['variants']))
-        self.assertEqual({v['name']: v.get('lr_generation_decay') for v in lr['variants']},
-                         dict(wndcp=None, wnd_grow=None, wnlcp=0.2, wnl_grow=0.2))
-        self.assertEqual(variant(lr, 'wnl_grow')['control'], 'wnlcp')
-
-    def test_kl_term_without_dropout(self):
-        """kl_without_dropout keeps the student's dropout for CE but computes the KL in eval mode: a warm copy-only
-        fit then barely moves (like dropout 0), and a fit with both terms still trains."""
-        c = tiny_config()
-        base = dict(anchor_factor=0, epoch_factor=1, init='warm', learning_rate=1e-3, weight_decay=0, warmup_steps=1,
-                    lr_decay='cosine')
-        c['variants'] = [dict(name='cpk', **{'lambda': 1}, fresh=False, ce=False, kl_without_dropout=True, **base),
-                         dict(name='cpd', **{'lambda': 1}, fresh=False, ce=False, **base),
-                         dict(name='grk', schedule='growing', fresh=True, ce=True, kl_without_dropout=True, **base)]
-        c.update(epochs=3, baselines=[], generations=2, dropout=.1)
-        self.assertTrue(optimizer_settings(c, c['variants'][0])['kl_without_dropout'])
-        self.assertNotIn('kl_without_dropout', optimizer_settings(c, c['variants'][1]))
-        with self.assertRaises(ValueError):
-            check_recursion(dict(c, variants=[dict(c['variants'][0], kl_without_dropout=1)]))
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            data, out = root / 'data', root / 'out'
-            fixture(data, c)
-            with patch('language_model.tinystory_v2.run.signal.signal'), \
-                    patch('torch.cuda.is_available', return_value=False), patch('builtins.print'):
-                plan(c, 'recursion', data, out)
-                resolved, value = inputs(out)
-                for task in value['tasks']:
-                    self.assertTrue(run(resolved, 'recursion', data, out, task, 9999, allow_cpu=True))
-            kl = {name: [read(out / f'{name}_s3100/g{g:02d}/metrics.json')['history'][-1]['validation_kl_to_previous']
-                         for g in (1, 2)] for name in ('cpk', 'cpd', 'grk')}
-            print('validation KL to previous, KL without dropout vs with:', kl)
-            self.assertLess(np.mean(kl['cpk']), .5 * np.mean(kl['cpd']))
-            history = read(out / 'grk_s3100/g02/metrics.json')['history']
-            self.assertTrue(all(np.isfinite(h['train_ce']) and h['train_ce'] > 0 for h in history))
-        k = dict(config(Path(__file__).with_name('config_warm_kldrop.json')), epochs=21)
-        check_recursion(k)
-        self.assertEqual(variant(k, 'wk_grow')['control'], 'wkcp')
-        self.assertTrue(all(v['kl_without_dropout'] and 'dropout' not in v for v in k['variants']))
-
-    def test_weight_space_anchor(self):
-        """anchor "weights": no KL term; after the fine-tune the model is previous + a_n (fine-tuned - previous) with
-        a_n = 1 / (1 + lambda_n), so it ends closer to the previous model than the fine-tuned one."""
-        from .common import weight_step
-        c = tiny_config()
-        base = dict(schedule='growing', anchor='weights', anchor_factor=0, epoch_factor=1, fresh=True, ce=True,
-                    init='warm', learning_rate=1e-3, weight_decay=0, warmup_steps=1, lr_decay='cosine')
-        c['variants'] = [dict(name='wa', **base)]
-        c.update(epochs=2, baselines=[], generations=2)
-        f = c['fresh_fraction']
-        self.assertAlmostEqual(weight_step(c, c['variants'][0], 2), f / (1 + 2 * f * f))
-        self.assertIsNone(weight_step(c, dict(c['variants'][0], anchor='kl'), 2))
-        for bad in (dict(init='scratch'), dict(anchor_factor=1), dict(ce=False), dict(anchor='fisher')):
-            with self.assertRaises(ValueError):
-                check_recursion(dict(c, variants=[dict(c['variants'][0], **bad)]))
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            data, out = root / 'data', root / 'out'
-            fixture(data, c)
-            with patch('language_model.tinystory_v2.run.signal.signal'), \
-                    patch('torch.cuda.is_available', return_value=False), patch('builtins.print'):
-                plan(c, 'recursion', data, out)
-                resolved, value = inputs(out)
-                for task in value['tasks']:
-                    self.assertTrue(run(resolved, 'recursion', data, out, task, 9999, allow_cpu=True))
-            for g in (1, 2):
-                m = read(out / f'wa_s3100/g{g:02d}/metrics.json')
-                d = m['diagnostics']
-                self.assertAlmostEqual(d['weight_step'], f / (1 + g * f * f))
-                self.assertEqual(m['teacher_tokens'], 0)  # no KL term during the fit
-                self.assertLess(d['averaged']['validation_kl_to_previous'], d['finetuned']['validation_kl_to_previous'])
-            from .engaging import pilot_average
-            with patch('sys.argv', ['pilot', '--out', str(out), '--data', str(data), '--learner', 'wa_s3100']), \
-                    patch('builtins.print') as printed:
-                pilot_average.main()
-            self.assertTrue(any('plain average' in str(call) for call in printed.call_args_list))
-        a = dict(config(Path(__file__).with_name('config_warm_avg.json')), epochs=21)
-        check_recursion(a)
-        self.assertTrue(all(v['anchor'] == 'weights' and v['schedule'] == 'growing' for v in a['variants']))
-
-    def test_continue_a_finished_warm_run(self):
-        """reuse_warm copies a finished run's generations into a longer run, which then trains only the new ones;
-        a changed training file is refused unless --allow-code-change, which records it in reuse.json."""
-        from .engaging import reuse_warm
-        c = tiny_config()
-        warm = dict(anchor_factor=0, epoch_factor=1, fresh=True, ce=True, init='warm', learning_rate=1e-3,
-                    weight_decay=0, warmup_steps=1, lr_decay='cosine', carry_optimizer=True)
-        c['variants'] = [dict(name='wc', **{'lambda': 5}, **warm), dict(name='wu', **{'lambda': 0}, **warm)]
-        c.update(epochs=2, baselines=[], generations=2)
-        longer = dict(c, generations=4)
-        self.assertEqual(variant(dict(config(Path(__file__).with_name('config_warm24.json')), epochs=21),
-                                 'wf_const5')['lambda'], 5)
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            data, src, out = root / 'data', root / 'src', root / 'out'
-            fixture(data, longer)
-            with patch('language_model.tinystory_v2.run.signal.signal'), \
-                    patch('torch.cuda.is_available', return_value=False), patch('builtins.print'):
-                plan(c, 'recursion', data, src)
-                resolved, value = inputs(src)
-                for task in value['tasks']:
-                    self.assertTrue(run(resolved, 'recursion', data, src, task, 9999, allow_cpu=True))
-                plan(longer, 'recursion', data, out)
-                frozen = src / 'code/language_model/tinystory_v2/model.py'
-                frozen.write_text(frozen.read_text() + '\n# changed since\n')
-                argv = ['reuse', str(src), str(out), '--variants', 'wc', 'wu']
-                with patch('sys.argv', argv), self.assertRaises(SystemExit):
-                    reuse_warm.main()
-                with patch('sys.argv', argv + ['--allow-code-change']):
-                    reuse_warm.main()
-                self.assertEqual(list(read(out / 'reuse.json')['training_code_changed']), ['model.py'])
-                resolved, value = inputs(out)
-                trained = []
-                original = fit
-                with patch('language_model.tinystory_v2.run.fit',
-                           lambda *a, **k: trained.append(1) or original(*a, **k)):
-                    for task in value['tasks']:
-                        self.assertTrue(run(resolved, 'recursion', data, out, task, 9999, allow_cpu=True))
-            self.assertEqual(len(trained), 4)  # generations 3 and 4 of the two learners, nothing else
-            for name in ('wc', 'wu'):
-                for g in (1, 2):
-                    self.assertEqual(read(out / f'{name}_s3100/g{g:02d}/metrics.json')['test_nll'],
-                                     read(src / f'{name}_s3100/g{g:02d}/metrics.json')['test_nll'])
-                self.assertTrue((out / f'{name}_s3100/g04/metrics.json').is_file())
-                self.assertTrue((out / f'{name}_s3100/done.json').is_file())
+            matched = [read(out / f'wmgrow_s3100/g0{n}/metrics.json') for n in (1, 2)]
+            self.assertEqual([m['strength'] for m in matched], [1.5, 2.0])
+            self.assertTrue(all(m['optimizer']['matched_masks'] for m in matched))
+            self.assertNotIn('matched_masks', kl['optimizer'])  # recorded only when set
+            self.assertIn('matched dropout masks', next(k for k in summary['methods'] if k.endswith('[wmgrow]')))
 
     def test_matched_dropout_masks(self):
         """matched_masks: the teacher draws the student's dropout masks, so an exact copy has zero KL and zero gradient
-        with dropout on; a warm copy-only fit then barely moves. lambda_max caps the growing schedule."""
+        with dropout on; a warm copy-only fit then barely moves."""
         import copy
-        from .common import schedule_strengths, variant_strength
         c = tiny_config()
         c.update(dropout=.5)
         torch.manual_seed(0)
@@ -474,14 +314,9 @@ class TinyStoryV2Tests(unittest.TestCase):
             q = teacher(ids[:, :-1])
         _, unmatched = token_losses(student(ids[:, :-1]), ids[:, 1:], mask, q)
         self.assertGreater(unmatched.item(), 1e-3)  # eval-mode teacher against a dropout student: not a copy
-        g = dict(name='g', schedule='growing', lambda_max=2.2, anchor_factor=0, epoch_factor=1, fresh=True, ce=True)
-        self.assertEqual(schedule_strengths(c, g, 4), [1.5, 2.0, 2.2, 2.2])
-        self.assertEqual(variant_strength(c, dict(g, lambda_max=99), 3), 2.5)
-        for bad in (dict(schedule='constant', **{'lambda': 1}), dict(lambda_max=0), dict(lambda_max=True)):
-            with self.assertRaises(ValueError):
-                check_recursion(dict(c, variants=[dict(g, **bad)]))
+        g = dict(name='g', schedule='growing', anchor_factor=0, epoch_factor=1, fresh=True, ce=True)
         with self.assertRaises(ValueError):
-            check_recursion(dict(c, variants=[dict(g, matched_masks=True, kl_without_dropout=True)]))
+            check_recursion(dict(c, epochs=3, variants=[dict(g, matched_masks=1)]))
         c = tiny_config()
         base = dict(anchor_factor=0, epoch_factor=1, init='warm', learning_rate=1e-3, weight_decay=0, warmup_steps=1,
                     lr_decay='cosine')
@@ -504,8 +339,9 @@ class TinyStoryV2Tests(unittest.TestCase):
             self.assertLess(np.mean(kl['cpm']), .5 * np.mean(kl['cpd']))
         m = dict(config(Path(__file__).with_name('config_warm_matched.json')), epochs=21)
         check_recursion(m)
-        self.assertEqual(schedule_strengths(m, variant(m, 'wm_cap'), 8), [1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4, 4])
+        self.assertEqual([v['name'] for v in m['variants']], ['wmcp', 'wm_grow'])
         self.assertTrue(all(v['matched_masks'] for v in m['variants']))
+        self.assertEqual(variant(m, 'wm_grow')['control'], 'wmcp')
         s2 = dict(config(Path(__file__).with_name('config_warm_matched_s2.json')), epochs=21)
         check_recursion(s2)
         self.assertEqual((s2['seeds'], s2['generations']), ([3101], 20))
@@ -513,14 +349,9 @@ class TinyStoryV2Tests(unittest.TestCase):
         self.assertEqual(dict(s3, seeds=[3101]), s2)
         self.assertEqual({k: x for k, x in variant(s2, 'wm_grow').items()},
                          {k: x for k, x in variant(m, 'wm_grow').items() if k != 'control'})
-        sc = dict(config(Path(__file__).with_name('config_scratch_matched.json')), epochs=21)
-        check_recursion(sc)
-        a, b = variant(sc, 'smcp'), variant(sc, 'sdcp')
-        self.assertEqual(({k: x for k, x in a.items() if k not in ('name', 'matched_masks')}, a['matched_masks']),
-                         ({k: x for k, x in b.items() if k != 'name'}, True))
-        self.assertNotIn('init', a)  # from scratch
-        ignore = {'generations', 'seeds', 'baselines', 'variants'}
-        self.assertEqual({k: x for k, x in sc.items() if k not in ignore}, {k: x for k, x in m.items() if k not in ignore})
+        for k in (s2, s3):
+            check_recursion(k)
+            self.assertEqual(variant(k, 'wm_grow')['matched_masks'], True)
 
     def test_report_averages_over_seeds_that_finished(self):
         """A seed that is still running must not hide the generations another seed has finished."""
@@ -528,44 +359,6 @@ class TinyStoryV2Tests(unittest.TestCase):
         scores = stack_seeds([[2.2, 2.1, 2.0, 1.9], [2.2, 2.3]])
         np.testing.assert_allclose(np.nanmean(scores, 0), [2.2, 2.2, 2.0, 1.9])
         self.assertEqual((~np.isnan(scores)).sum(0).tolist(), [2, 2, 1, 1])
-
-    def test_generation_learning_rate_decay(self):
-        """lr_generation_decay c: peak lr of generation n is lr / (1 + c (n - 1)); absent key keeps old settings."""
-        c = tiny_config()
-        v = dict(name='d', init='warm', learning_rate=1e-4, lr_generation_decay=0.2)
-        rates = [optimizer_settings(c, v, n)['learning_rate'] for n in (1, 2, 6, 11)]
-        np.testing.assert_allclose(rates, [1e-4, 1e-4 / 1.2, 1e-4 / 2, 1e-4 / 3])
-        self.assertEqual(optimizer_settings(c, dict(name='e'), 5), optimizer_settings(c, dict(name='e')))
-        self.assertNotIn('lr_generation_decay', optimizer_settings(c, dict(name='e'), 5))
-        bad = dict(c, variants=[dict(c['variants'][0], lr_generation_decay=-1)])
-        with self.assertRaises(ValueError):
-            check_recursion(bad)
-        lr = dict(config(Path(__file__).with_name('config_warm_lrdecay.json')), epochs=21)
-        check_recursion(lr)
-        self.assertEqual(variant(lr, 'wd_grow')['control'], 'wdcp')
-        self.assertEqual({k: x for k, x in variant(lr, 'wdcp').items() if k not in ('name', 'lambda', 'fresh', 'ce')},
-                         {k: x for k, x in variant(lr, 'wd_grow').items()
-                          if k not in ('name', 'schedule', 'fresh', 'ce', 'control')})
-
-    def test_warm_followup_configs(self):
-        """The overnight warm-start follow-ups: 12-generation warm arms with a warm copy-only control, and the
-        2x2 that separates the warm initialization from the optimizer change."""
-        twelve = dict(config(Path(__file__).with_name('config_warm12.json')), epochs=21)
-        factor = dict(config(Path(__file__).with_name('config_warm_factor.json')), epochs=21)
-        for c in (twelve, factor):
-            check_recursion(c)
-        control = variant(twelve, 'wcp')
-        self.assertEqual((control['fresh'], control['ce'], control['init'], control['carry_optimizer']),
-                         (False, False, 'warm', True))
-        self.assertEqual({variant(twelve, v)['control'] for v in ('wf_grow', 'wf_const5')}, {'wcp'})
-        fig3 = config(Path(__file__).with_name('config_fig3_warm.json'))
-        for name in ('wf_grow', 'wf_const5', 'wf_unreg'):  # same training as the run whose generations are reused
-            strip = lambda v: {k: x for k, x in v.items() if k not in ('seeds', 'control')}
-            self.assertEqual(strip(variant(twelve, name)), strip(variant(fig3, name)))
-        inits = {v['name']: (v.get('init', 'scratch'), v.get('learning_rate', factor['learning_rate']))
-                 for v in factor['variants']}
-        self.assertEqual(inits, {'wo_unreg': ('warm', 3e-4), 'wo_grow': ('warm', 3e-4),
-                                 'so_unreg': ('scratch', 1e-4), 'so_grow': ('scratch', 1e-4)})
 
     def test_warm_start_variant_checks(self):
         c = dict(tiny_config(), epochs=3)
@@ -578,7 +371,10 @@ class TinyStoryV2Tests(unittest.TestCase):
                     dict(base, weight_decay=-0.1, **{'lambda': 1}),
                     dict(base, warmup_steps=0, **{'lambda': 1}),
                     dict(base, carry_optimizer=True, **{'lambda': 1}),  # carrying needs a warm start
-                    dict(base, init='warm', carry_optimizer=1, **{'lambda': 1})):
+                    dict(base, init='warm', carry_optimizer=1, **{'lambda': 1}),
+                    dict(base, dropout=0.0, **{'lambda': 1}),  # options removed in the cleanup are rejected
+                    dict(base, kl_without_dropout=True, **{'lambda': 1}),
+                    dict(base, schedule='growing', lambda_max=4)):
             with self.assertRaises(ValueError):
                 check_recursion(dict(c, variants=[bad]))
 
