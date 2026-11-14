@@ -24,6 +24,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else HERE.parent
 DATA = HERE / 'data'
 OUT = HERE.parent / 'writeup' / 'two_pager'
+# Names of the results in the document the figures go into; figures/final_report.py overrides them for writeup/final.
+NAMES = dict(p1='Prop. 1', p2='Prop. 2', p3='Prop. 3', eq='Eq. (3)')
 
 # ---------------------------------------------------------------- style
 plt.rcParams.update({
@@ -60,10 +62,11 @@ CASES = [('logistic_regression/results/balanced', 'excess_ce', '(a) Logistic reg
          ('gaussian/results_lambda_grid5', 'excess_nll', '(b) Gaussian density', '5D, full covariance'),
          ('kde/results', 'grid_kl', '(c) KDE density', '1D bimodal')]
 METHODS = [('fresh_only', 'Fresh-only (200 real)', FRESH, '--'), ('mixed_unregularized', 'Unregularized', UNREG, '-'),
-           ('method2', r'Constant KL anchor', KL, '-'), ('method2_growing', r'Growing KL anchor (Prop. 2)', GROW, '-')]
+           ('method2', r'Constant KL anchor', KL, '-'), ('method2_growing', 'Growing KL anchor', GROW, '-')]
 
 
 def tractable():
+    METHODS[-1] = ('method2_growing', f'Growing KL anchor ({NAMES["p2"]})', GROW, '-')
     fig, axes = plt.subplots(1, 3, figsize=(6.8, 2.25))
     fig.subplots_adjust(left=.075, right=.985, bottom=.3, top=.8, wspace=.3)
     for ax, (rel, risk, title, sub) in zip(axes, CASES):
@@ -142,9 +145,9 @@ def lm_main():
                markeredgecolor='white', markeredgewidth=.4)
     # direct labels (ink colour), placed where they do not touch a line
     lab = dict(fontsize=6.6)   # each label in its line's colour
-    a.text(5.9, 2.2, 'Prop. 1 (exact)', ha='right', va='center', color=GREY, **lab)
-    a.text(G - .1, CEILING + .03, 'Prop. 3 ceiling', ha='right', va='bottom', color='#243447', **lab)
-    a.text(G - .1, 1.57, 'Eq. (3)', ha='right', va='bottom', color=DARK, **lab)
+    a.text(5.9, 2.2, f'{NAMES["p1"]} (exact)', ha='right', va='center', color=GREY, **lab)
+    a.text(G - .1, CEILING + .03, f'{NAMES["p3"]} ceiling', ha='right', va='bottom', color='#243447', **lab)
+    a.text(G - .1, 1.57, NAMES['eq'], ha='right', va='bottom', color=DARK, **lab)
     a.text(G - .1, 1.27, 'Both fixes', ha='right', va='top', color=DARK, **lab)
     a.text(6.25, 1.05, 'Reset', ha='left', va='center', color=FRESH, **lab)
     a.text(6.25, .89, 'Original', ha='left', va='center', color=LILAC, **lab)
@@ -181,9 +184,9 @@ def lm_main():
     c.plot([.8, 2.4], [.8, 2.4], color='k', lw=.7, ls='--')
     c.set(xlim=(.8, 2.4), ylim=(.5, 1.6), yticks=[.6, .8, 1., 1.2, 1.4, 1.6], xlabel=r'Predicted $m_{\mathrm{eff}}/N$', ylabel=r'Measured $m_{\mathrm{eff}}/N$',
           title='(c) Predicted vs. measured')
-    c.legend(handles=[Line2D([], [], marker='o', ls='', color=DARK, ms=3.5, label=r'$\lambda=5$, Eq. (3)'),
-                      Line2D([], [], marker='o', ls='', color=GOLD, ms=3.5, label=r'$\lambda=2$, Eq. (3)'),
-                      Line2D([], [], marker='x', ls='', color='#BBBBBB', ms=3.5, label='Prop. 1 (exact)')],
+    c.legend(handles=[Line2D([], [], marker='o', ls='', color=DARK, ms=3.5, label=rf'$\lambda=5$, {NAMES["eq"]}'),
+                      Line2D([], [], marker='o', ls='', color=GOLD, ms=3.5, label=rf'$\lambda=2$, {NAMES["eq"]}'),
+                      Line2D([], [], marker='x', ls='', color='#BBBBBB', ms=3.5, label=f'{NAMES["p1"]} (exact)')],
              loc='lower right', frameon=False, fontsize=6.3, labelspacing=.25, handletextpad=.2)
     tidy(c)
     save(fig, 'fig_lm.pdf')
@@ -227,8 +230,8 @@ def growing_measured():
         ax.fill_between(n, meff(ce + se), meff(ce - se), color=color, alpha=.18, lw=0)
         ax.plot(n, meff(ce), color=color, lw=1.8, marker='o', ms=2.4, markeredgecolor='white', markeredgewidth=.4,
                 label=f'{name}, measured')
-        ax.plot(n, lossy(lams, TAU12), color=color, lw=1.1, ls='-.', label=f'{name}, Eq. (3)')
-    ax.axhline(CEILING, color='#243447', ls='--', lw=.8, label=f'Prop. 3 ceiling ({CEILING:.2f}$N$)')
+        ax.plot(n, lossy(lams, TAU12), color=color, lw=1.1, ls='-.', label=f'{name}, {NAMES["eq"]}')
+    ax.axhline(CEILING, color='#243447', ls='--', lw=.8, label=f'{NAMES["p3"]} ceiling ({CEILING:.2f}$N$)')
     ax.axhline(1, color=GREY, ls=':', lw=.9)
     ax.set(xlim=(0, G), ylim=(.95, 1.9), xlabel='Generation $n$', ylabel=r'$m_{\mathrm{eff}}/N$',
            title='Effective sample size, 12 generations')
