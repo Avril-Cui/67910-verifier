@@ -253,7 +253,12 @@ Result (seed 3100): `wmcp` stays at 2.211 for 20 generations (copy loss 0.000), 
 at generation 20, still rising (2.77N at generation 12, against 2.01N for `wf_grow`); `wm_cap` is identical to
 `wm_grow` within 0.001 in test NLL. Follow-ups: `warmmatch2` (second seed of `wm_grow`; generation 0 of seed 3101 reused
 from `ts2-warm12-f50`) and `scratchmatch` (from-scratch copy-only controls with and without matched masks, K = 3, E = 2,
-6 generations: how much of the from-scratch copy loss τ² = 0.083 is the dropout mismatch).
+6 generations: how much of the from-scratch copy loss τ² = 0.083 is the dropout mismatch), and `warmmatch3` (third
+seed, 3102).
+
+Follow-up results: from scratch the two copy-only controls are within 0.03N for 6 generations (`smcp` 0.75N, `sdcp`
+0.72N at generation 6), so the from-scratch copy loss is not the dropout mismatch; it is the cost of relearning from
+random weights. Seed 3101 of `wm_grow` matches seed 3100 within 0.003 in test NLL over generations 1-3.
 
 ## τ² scaling pilot (`config_pilot_tau.json`, `config_gate_tau.json`, `config_pilot_30m.json`)
 

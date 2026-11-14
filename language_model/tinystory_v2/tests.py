@@ -509,6 +509,8 @@ class TinyStoryV2Tests(unittest.TestCase):
         s2 = dict(config(Path(__file__).with_name('config_warm_matched_s2.json')), epochs=21)
         check_recursion(s2)
         self.assertEqual((s2['seeds'], s2['generations']), ([3101], 20))
+        s3 = dict(config(Path(__file__).with_name('config_warm_matched_s3.json')), epochs=21)
+        self.assertEqual(dict(s3, seeds=[3101]), s2)
         self.assertEqual({k: x for k, x in variant(s2, 'wm_grow').items()},
                          {k: x for k, x in variant(m, 'wm_grow').items() if k != 'control'})
         sc = dict(config(Path(__file__).with_name('config_scratch_matched.json')), epochs=21)
