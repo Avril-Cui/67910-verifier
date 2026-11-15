@@ -349,6 +349,14 @@ class TinyStoryV2Tests(unittest.TestCase):
         self.assertEqual(dict(s3, seeds=[3101]), s2)
         self.assertEqual({k: x for k, x in variant(s2, 'wm_grow').items()},
                          {k: x for k, x in variant(m, 'wm_grow').items() if k != 'control'})
+        full = dict(config(Path(__file__).with_name('config_scratch12.json')), epochs=21)
+        check_recursion(full)
+        old = {v['name']: v for name in ('config.json', 'config_overnight.json')
+               for v in config(Path(__file__).with_name(name))['variants']}
+        for v in full['variants']:  # the same learners as the 4- and 6-generation runs, now for 12 generations
+            self.assertEqual({k: x for k, x in v.items() if k not in ('seeds', 'control')},
+                             {k: x for k, x in old[v['name']].items() if k not in ('seeds', 'control')})
+        self.assertEqual((full['generations'], full['baselines']), (12, ['unregularized', 'fresh_reset']))
         for k in (s2, s3):
             check_recursion(k)
             self.assertEqual(variant(k, 'wm_grow')['matched_masks'], True)

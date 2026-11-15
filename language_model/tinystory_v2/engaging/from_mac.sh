@@ -1,8 +1,8 @@
 #!/bin/bash
 # Run on your Mac from anywhere:
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch [sweep|predict|long|growing|baselines|warmmatch|warmmatch2|warmmatch3]  # sync code, plan + submit
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" status [sweep|predict|long|growing|baselines|warmmatch|warmmatch2|warmmatch3]  # progress + redraw figures
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" fetch  [sweep|predict|long|growing|baselines|warmmatch|warmmatch2|warmmatch3]  # figures + summary -> reports/
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3]  # sync code, plan + submit
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3]  # progress + redraw figures
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" fetch  [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3]  # figures + summary -> reports/
 # The second argument picks the run (default: predict).
 # One SSH connection is opened first, so you type your password and approve Duo once;
 # the following rsync/ssh/scp steps reuse it for 15 minutes.
@@ -16,10 +16,11 @@ case "$WHICH" in
   long)    RUN="ts2-long-kl5ctx2ep2-g12" ;;
   growing) RUN="ts2-growing-ctx2ep2-g12" ;;
   baselines) RUN="ts2-baselines-g12" ;;
+  scratch12) RUN="ts2-scratch12-f50" ;;
   warmmatch) RUN="ts2-warmmatch-f50" ;;
   warmmatch2) RUN="ts2-warmmatch2-f50" ;;
   warmmatch3) RUN="ts2-warmmatch3-f50" ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, warmmatch, warmmatch2, warmmatch3" >&2; exit 2 ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3" >&2; exit 2 ;;
 esac
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 mkdir -p "$HOME/.ssh"
@@ -57,7 +58,7 @@ case "$ACTION" in
     done
     ;;
   *)
-    echo "usage: bash from_mac.sh launch|status|fetch [sweep|predict|long|growing|baselines|warmmatch|warmmatch2|warmmatch3]" >&2
+    echo "usage: bash from_mac.sh launch|status|fetch [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3]" >&2
     exit 2
     ;;
 esac

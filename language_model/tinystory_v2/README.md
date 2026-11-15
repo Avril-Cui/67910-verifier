@@ -98,6 +98,11 @@ unregularized and fresh-only learners to 12 generations from the same generation
 about 1.4N (1.42N at generation 4, 1.34N at 12) and the growing anchor peaks at 1.52N at generation 4 and then drifts
 down to 1.39N at 12: the copy-loss ceiling of Prop. 3, with the growing schedule over-trusting a lossy copy late.
 
+`scratch12` (`config_scratch12.json`) runs every other from-scratch learner of the report's Fig. 3 for 12 generations
+in one run, with the current code: the two baselines, the four copy-only controls (original, +2N contexts, 2× epochs,
+both; seed 3100) and the anchored learners `kl5`, `kl2`, `kl5ctx2`, `kl5ep2`, `kl2ep2`, `kl2ctx2ep2` (seeds 3100, 3101).
+The earlier runs of these learners stopped at 4 (`predict`) or 6 (overnight) generations.
+
 ## Warm start with matched dropout masks (`config_warm_matched.json`, `_s2`, `_s3`)
 
 From generation 1 on, each learner starts from the previous generation's weights (`"init": "warm"`) and fine-tunes:
@@ -131,9 +136,10 @@ Results (m_eff/N; summaries in `reports/tinystory_warmmatch{,2,3}_summary.json`)
 * The three seeds of `wm_grow` agree within 0.07N; test NLL at generation 20 is 1.795, 1.793, 1.799. All three still
   gain about 0.09N per generation over generations 10–20.
 * Against theory: within 6% through generation 3, 58% of it at generation 20; efficiency η₂₀ = 0.31 (theory 0.55).
-* The eval-mode-teacher comparison (`wf_grow`, `wcp`) is in `reports/tinystory_warm12_summary.json`. Its configuration
-  and the other warm-start experiments that led here were removed in the cleanup; they are in the git tag
-  `pre-cleanup`.
+* The eval-mode-teacher comparison (`wf_grow`, `wcp`) is in `reports/tinystory_warm12_summary.json`, and the warm
+  start without an explicit anchor (`wf_unreg`: λ = 0, 1× epochs, no extra KL contexts, seed 3100, 24 generations;
+  1.90N at generation 12, 2.20N at 20) in `reports/tinystory_warm24_summary.json`. Their configurations and the other
+  warm-start experiments that led here were removed in the cleanup; they are in the git tag `pre-cleanup`.
 * The original `warmmatch` run also had a grow-then-cap learner (`wm_cap`, λ capped at 4), identical to `wm_grow` within
   0.001 in test NLL; it was removed from the configuration.
 
@@ -149,7 +155,7 @@ bash language_model/tinystory_v2/engaging/from_mac.sh status RUN   # progress, t
 bash language_model/tinystory_v2/engaging/from_mac.sh fetch RUN    # comparison.png, training_curves.png, summary.json -> reports/
 ```
 
-RUN is one of `sweep`, `predict`, `long`, `growing`, `baselines`, `warmmatch`, `warmmatch2`, `warmmatch3` (see
+RUN is one of `sweep`, `predict`, `long`, `growing`, `baselines`, `scratch12`, `warmmatch`, `warmmatch2`, `warmmatch3` (see
 `engaging/remote.sh` for the configuration and output folder of each). Run `sweep` first: every recursion run reads its
 learning curve. `python -m language_model.tinystory_v2.analysis --out OUT` redraws a run with the current code into
 `OUT/current_report/`.

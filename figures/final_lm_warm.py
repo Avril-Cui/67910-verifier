@@ -4,11 +4,13 @@
 
 Writes writeup/final/fig_lm_warm.pdf (and .png), three panels (N = 10,000 stories, f = 0.5):
   (a) m_eff / N and (b) efficiency eta_n = m_eff / M_n of the growing KL anchor lambda_n = (1 + n f^2)/f - 1, warm start with matched masks (3 seeds, 20 generations), warm
-      start with an eval-mode teacher (2 seeds, 11 generations), from scratch (2 seeds, 12 generations), against the
+      start with an eval-mode teacher (2 seeds, 11 generations), warm start with no explicit anchor (lambda = 0,
+      1x epochs, no extra KL contexts; 1 seed), from scratch (2 seeds, 12 generations), against the
       exact-copy theory 1 + n f^2 and Eq. (5) of the report driven by the eval-mode copy-only control (dash-dot);
   (c) m_eff / N of the copy-only controls (no fresh data, KL term only): warm with matched masks, warm with an eval-mode teacher, and
       from scratch (+2N KL contexts, 2x epochs).
 Data: reports/tinystory_warmmatch{,2,3}_summary.json, reports/tinystory_warm12_summary.json (eval-mode teacher),
+reports/tinystory_warm24_summary.json (no anchor),
 figures/data/growing_summary.json and summ.json (from scratch). Nothing is refitted.
 """
 import json
@@ -30,7 +32,7 @@ plt.rcParams.update({    # the two-pager style (figures/two_pager.py)
     'text.color': '#243447', 'axes.labelcolor': '#243447', 'xtick.color': '#526171', 'ytick.color': '#526171',
     'grid.color': '#DAE1E8', 'grid.linewidth': .6, 'pdf.fonttype': 42, 'ps.fonttype': 42,
 })
-MATCH, EVAL, SCRATCH, INK = '#C08A1E', '#407BA7', '#8A939D', '#243447'
+MATCH, EVAL, NOANCHOR, SCRATCH, INK = '#C08A1E', '#407BA7', '#D66545', '#8A939D', '#243447'
 f = 0.5
 
 
@@ -41,6 +43,7 @@ def method(run, name):
 
 matched = np.array([method(r, 'wm_grow')['measured_meff_over_N'] for r in ('warmmatch', 'warmmatch2', 'warmmatch3')])
 evalmode = method('warm12', 'wf_grow')
+noanchor = np.array(method('warm24', 'wf_unreg')['measured_meff_over_N'])   # lambda = 0, 1x epochs, no extra contexts
 scratch = list(json.loads((HERE / 'data' / 'growing_summary.json').read_text())['methods'].values())[0]
 controls = {'matched': method('warmmatch', 'wmcp')['measured_meff_over_N'],
             'eval': method('warm12', 'wcp')['measured_meff_over_N'],
@@ -61,6 +64,8 @@ for k, ax in enumerate(axes[:2]):                # (a) m_eff / N, (b) eta_n = m_
     ax.plot(n, matched.mean(0) / scale, '-', color=MATCH, lw=1.8, marker='^', ms=2.6, mec='white', mew=.4, zorder=4)
     ax.plot(np.arange(len(e)), e / scale[:len(e)], '-', color=EVAL, lw=1.4, marker='o', ms=2.4, mec='white', mew=.4)
     ax.plot(np.arange(len(lossy)), lossy / scale[:len(lossy)], '-.', color=EVAL, lw=.9, alpha=.8)
+    u = noanchor[:G + 1]
+    ax.plot(n, u / scale, '-', color=NOANCHOR, lw=1.4, marker='D', ms=2.2, mec='white', mew=.4)
     ax.plot(np.arange(len(s)), s / scale[:len(s)], '-', color=SCRATCH, lw=1.4, marker='s', ms=2.4, mec='white', mew=.4)
     ax.set_xticks(range(0, G + 1, 4))
     ax.set_xlim(0, G + .3)
@@ -69,7 +74,7 @@ axes[0].annotate(f'{matched.mean(0)[-1]:.2f}', (G, matched.mean(0)[-1]), xytext=
                  color=MATCH, **label)
 axes[0].set(title='(a) Effective sample size', ylabel=r'$m_{\mathrm{eff}}/N$', ylim=(.9, 6.1))
 axes[1].annotate(f'{matched.mean(0)[-1] / M[-1]:.2f}', (G, matched.mean(0)[-1] / M[-1]),
-                 xytext=(G - 2.6, matched.mean(0)[-1] / M[-1] - .07), color=MATCH, **label)
+                 xytext=(G - 2.6, matched.mean(0)[-1] / M[-1] + .08), color=MATCH, **label)
 axes[1].set(title=r'(b) Efficiency $\eta_n=m_{\mathrm{eff}}/M_n$', ylim=(0, 1.04))
 ax = axes[2]
 for key, color, marker in (('matched', MATCH, '^'), ('eval', EVAL, 'o'), ('scratch', SCRATCH, 's')):
@@ -84,16 +89,18 @@ for ax in axes:
     ax.set_xlabel('Generation $n$', labelpad=1)
 handles = [plt.Line2D([], [], color=MATCH, lw=1.8, marker='^', ms=3, mec='white', mew=.4),
            plt.Line2D([], [], color=EVAL, lw=1.4, marker='o', ms=3, mec='white', mew=.4),
+           plt.Line2D([], [], color=NOANCHOR, lw=1.4, marker='D', ms=2.6, mec='white', mew=.4),
            plt.Line2D([], [], color=SCRATCH, lw=1.4, marker='s', ms=3, mec='white', mew=.4),
            plt.Line2D([], [], color=MATCH, lw=1.2, ls=':'), plt.Line2D([], [], color=EVAL, lw=.9, ls='-.')]
-names = ['Warm start, matched masks (3 seeds)', 'Warm start, eval-mode teacher', 'From scratch',
-         r'Exact-copy theory (Prop. 5.2)', 'Eq. (5), eval-mode copy loss']
+names = ['Warm start, matched masks (3 seeds)', 'Warm start, eval-mode teacher', 'Warm start, no anchor',
+         'From scratch', r'Exact-copy theory (Prop. 5.2)', 'Eq. (5), eval-mode copy loss']
 legend = fig.legend(handles, names, loc='lower center', bbox_to_anchor=(.5, 0), ncol=3, frameon=False, handlelength=2.3,
                     columnspacing=1.6)
-for text, color in zip(legend.get_texts(), (MATCH, EVAL, SCRATCH, MATCH, EVAL)):
+for text, color in zip(legend.get_texts(), (MATCH, EVAL, NOANCHOR, SCRATCH, MATCH, EVAL)):
     text.set_color(color)
 for suffix, extra in (('pdf', {}), ('png', dict(dpi=250, facecolor='white'))):
     fig.savefig(OUT / f'fig_lm_warm.{suffix}', **extra)
 print('matched mean', np.round(matched.mean(0)[[1, 3, 6, 12, 20]], 2), 'range at 20', matched[:, -1].round(2))
+print('no anchor', np.round(noanchor[[1, 3, 6, 12, 20]], 2))
 print('eval-mode', np.round(e[[1, 3, 6, 11]], 2), 'lossy', np.round(lossy[:8], 2))
 print('controls', {k: np.round(np.array(v)[[1, -1]], 2) for k, v in controls.items()})

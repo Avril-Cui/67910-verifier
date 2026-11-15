@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs on Engaging (called by from_mac.sh through ssh; also usable directly after logging in):
-#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status [sweep|predict|long|growing|baselines|warmmatch|warmmatch2|warmmatch3]
+#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3]
 set -eo pipefail
 cd ~/67910-verifier
 module load miniforge
@@ -12,11 +12,14 @@ case "${2:-predict}" in
   long)    CONFIG=language_model/tinystory_v2/config_long.json; RUN=ts2-long-kl5ctx2ep2-g12 ;;
   growing) CONFIG=language_model/tinystory_v2/config_growing.json; RUN=ts2-growing-ctx2ep2-g12 ;;
   baselines) CONFIG=language_model/tinystory_v2/config_baselines.json; RUN=ts2-baselines-g12 ;;
+  # Every from-scratch learner of the report's Fig. 3 for 12 generations in one run: baselines, the four copy-only
+  # controls, and the anchored learners in all four training forms (the lambda = 5 both-fixes learner is `long`).
+  scratch12) CONFIG=language_model/tinystory_v2/config_scratch12.json; RUN=ts2-scratch12-f50 ;;
   # Warm start with matched dropout masks (README: warm start with matched masks): seeds 3100, 3101, 3102.
   warmmatch)  CONFIG=language_model/tinystory_v2/config_warm_matched.json; RUN=ts2-warmmatch-f50 ;;
   warmmatch2) CONFIG=language_model/tinystory_v2/config_warm_matched_s2.json; RUN=ts2-warmmatch2-f50 ;;
   warmmatch3) CONFIG=language_model/tinystory_v2/config_warm_matched_s3.json; RUN=ts2-warmmatch3-f50 ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, warmmatch, warmmatch2, warmmatch3" >&2; exit 2 ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3" >&2; exit 2 ;;
 esac
 STAGE="${STAGE:-recursion}"
 export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
@@ -110,7 +113,7 @@ for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
 PY
     ;;
   *)
-    echo "usage: remote.sh launch|status [sweep|predict|long|growing|baselines|warmmatch|warmmatch2|warmmatch3]" >&2
+    echo "usage: remote.sh launch|status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3]" >&2
     exit 2
     ;;
 esac
