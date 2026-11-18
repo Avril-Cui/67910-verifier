@@ -85,7 +85,7 @@ These two conditions give a falsifiable account of where a learner stops improvi
 \begin{itemize}
 \item \textbf{Conditions for avoiding each level of collapse} (\cref{sec:analysis}). A moderate constant anchor prevents degradation but saturates. The growing anchor $\lambda_n=(1+nf^2)/f-1$ is optimal at every generation and gives $\meff(n)=N(1+nf^2)$, with efficiency tending to $f$. A persistent copy loss $\tau^2$ caps $\meff/N$ at about $f\sigma/\tau$ for every schedule.
 \item \textbf{Confirmation where inheritance is exact} (\cref{sec:tractable}). In logistic regression and a 5-D Gaussian, anchoring reverses degradation, and the recursion predicts the measured risk to within about 10\%. In the Gaussian, the growing anchor tracks the linear prediction for 300 generations, with efficiency $0.215$ against a predicted $0.213$.
-\item \textbf{Saturation predicted from measured copy loss} (\cref{sec:lm-scratch}). In an 8.6M-parameter GPT on TinyStories, a sufficiently faithful anchor turns degradation into improvement ($1.42N$ effective samples against $0.68N$ without an anchor), and the learner saturates where the recursion, driven by the copy-only control, predicts, with no fitted parameters.
+\item \textbf{Saturation predicted from measured copy loss} (\cref{sec:lm-scratch}). In an 8.6M-parameter GPT on TinyStories, a sufficiently faithful anchor turns degradation into improvement ($1.42N$ effective samples against $0.68N$ without an anchor), and through generation 6 the recursion, driven by the copy-only control, predicts the learner within $0.10N$ with no fitted parameters.
 \item \textbf{Beyond the plateau} (\cref{sec:lm-warm}). With a warm start and matched dropout masks, the anchor is exact (\cref{lem:matched}), and the growing anchor improves through all 20 generations on three seeds. It reaches $3.44N$, while the same learner with a small copy loss stalls at $2.0N$. Its efficiency is still falling slowly, so whether the language model avoids scaling collapse remains open.
 \end{itemize}
 
@@ -217,7 +217,7 @@ In all of these models the anchored fit is exact. We next ask what happens when 
 \begin{figure*}[t]
   \centering
   \includegraphics[width=0.93\textwidth]{fig_lm.pdf}
-  \caption{TinyStories, $N=10{,}000$ stories per generation, $f=0.5$, every generation trained from random initialization. (a)~Effective sample size. The $\lambda=5$ learner with both copying fixes runs for 12 generations (2 seeds); the exact-anchor prediction reaches $3.6N$ at $n=12$, above the plotted range. (b)~Copy loss measured by copy-only controls. (c)~Measured $\meff$ for seven anchored learners against \eqref{eq:inexact} driven by the matching control's copy loss, with no fitted parameters, and against \cref{prop:constant}.}
+  \caption{TinyStories, $N=10{,}000$ stories per generation, $f=0.5$, every generation trained from random initialization. (a)~Effective sample size over 12 generations (2 seeds). Shaded: \eqref{eq:inexact} for the $\lambda=5$ learner with both copying fixes, between the control's copy loss at every generation (lower edge) and that loss held at its generation 2--4 mean (upper edge). The exact-anchor prediction reaches $3.6N$ at $n=12$, above the plotted range. (b)~Copy loss measured by copy-only controls (1 seed). (c)~Measured $\meff$ for seven anchored learners at generations 1--6 (filled) and 7--12 (open) against \eqref{eq:inexact} driven by the matching control's copy loss at every generation, with no fitted parameters, and against \cref{prop:constant} (crosses; values above $2.4N$ not shown).}
   \label{fig:lm}
 \end{figure*}
 
@@ -226,13 +226,15 @@ In all of these models the anchored fit is exact. We next ask what happens when 
 \subsection{From random initialization: degradation reversed, saturation remains}
 \label{sec:lm-scratch}
 
-\paragraph{The baseline degrades as predicted.} Unregularized recursion degrades: test cross-entropy rises from 2.212 to 2.403 by generation 6, while the fresh-only learner stays at about 2.20. Its effective sample size falls to 0.76, 0.71, 0.68 and $0.68N$ over generations 1--4, against $0.80$, $0.76$, $0.75$ and $0.75N$ from \cref{prop:constant} with $\lambda=0$.
+\paragraph{The baseline degrades as predicted.} Unregularized recursion degrades: test cross-entropy rises from 2.209 to 2.397 by generation 6 and 2.408 by generation 12, while the fresh-only learner stays at about 2.20. Its effective sample size falls to 0.76, 0.71, 0.68 and $0.69N$ over generations 1--4 and settles at $0.66N$, against $0.80$, $0.76$, $0.75$ and $0.75N$ from \cref{prop:constant} with $\lambda=0$.
 
-\paragraph{Anchoring alone only holds the model level.} When every generation is trained from random initialization, the anchor with $\lambda=5$ improves on generation~0 at generation 1 ($1.09N$) and drifts back to $0.89N$ by generation 6, far below the $2.15N$ of \cref{prop:constant}. The copy-only control explains why (\cref{fig:lm}b): it should stay at generation~0, but re-learning the previous model from scratch loses $\tau^2_n\approx0.1$ at generation 1 and about 0.2 afterwards, in units of $N/\meff$. With this measured copy loss and no fitted parameters, \eqref{eq:inexact} predicts the anchored learner within $0.04N$ at every generation.
+\paragraph{Anchoring alone only holds the model level.} When every generation is trained from random initialization, the anchor with $\lambda=5$ improves on generation~0 at generation 1 ($1.09N$) and drifts back to $0.88N$ by generation 6 and $0.77N$ by generation 12, far below the $2.15N$ and $3.6N$ of \cref{prop:constant}. The copy-only control explains why (\cref{fig:lm}b): it should stay at generation~0, but re-learning the previous model from scratch loses $\tau^2_n\approx0.1$ at generation 1 and between 0.18 and 0.28 afterwards, in units of $N/\meff$. With this measured copy loss and no fitted parameters, \eqref{eq:inexact} predicts the anchored learner within $0.05N$ at every one of the 12 generations.
 
-\paragraph{A more faithful copy reverses degradation.} Two changes target the copy step: training for $2E^\star$ epochs, and adding $2N$ stories sampled from the previous model as extra KL contexts. This gives four training forms: the original, each change alone, and both. Together the two changes halve the copy loss to about $0.088$. The anchored learner then improves on generation~0 at every generation, reaching test cross-entropy 2.075 at generation 4 (perplexity 7.96, against 9.13 at generation~0 and 10.95 for unregularized recursion), or $1.42N$ effective samples, with no stored data and no provenance. For $\lambda=5$, \eqref{eq:inexact} predicts $\meff$ within $0.08N$ at every generation in all four training forms, while \cref{prop:constant}, which assumes an exact copy, over-predicts every anchored learner (\cref{fig:lm}c). For $\lambda=2$ it is optimistic by up to $0.18N$: inside a weakly anchored learner the cross-entropy competes with the KL term, so the previous model is copied less faithfully than the control suggests (\cref{tab:lm} in \cref{app:lm}).
+\paragraph{A more faithful copy reverses degradation.} Two changes target the copy step: training for $2E^\star$ epochs, and adding $2N$ stories sampled from the previous model as extra KL contexts. This gives four training forms: the original, each change alone, and both. Together the two changes halve the copy loss, to about $0.09$ over generations 2--4. The anchored learner then improves on generation~0 at every generation, reaching test cross-entropy 2.075 at generation 4 (perplexity 7.97, against 9.11 at generation~0 and 10.89 for unregularized recursion), or $1.42N$ effective samples, with no stored data and no provenance. For $\lambda=5$, \eqref{eq:inexact} predicts $\meff$ within $0.10N$ through generation 6 in all four training forms, while \cref{prop:constant}, which assumes an exact copy, over-predicts every anchored learner (\cref{fig:lm}c). For $\lambda=2$ it is optimistic by up to $0.21N$: inside a weakly anchored learner the cross-entropy competes with the KL term, so the previous model is copied less faithfully than the control suggests (\cref{tab:lm} in \cref{app:lm}).
 
-\paragraph{Both anchors still saturate.} Over 12 generations the constant anchor peaks at $1.42N$ at generation 4 and declines slowly to $1.34N$; the growing anchor of \cref{prop:schedule} leads at every generation, peaking at $1.52N$ at generation 4 and ending at $1.39N$ (\cref{fig:lm-baselines,fig:growing-measured} in \cref{app:lm}). With $\tau^2=0.088$ and $f=0.5$, \cref{prop:inexact} caps every schedule at about $1.82N$, and the growing anchor turns down as predicted for a schedule that keeps growing under a constant copy loss. Both anchors fall further below \eqref{eq:inexact} in later generations, and the generated stories drift longer (214 to 263 tokens) and more repetitive (distinct 4-grams 0.744 to 0.677), an error that the copy-only control, measured over only four generations, does not capture.
+\paragraph{Both anchors still saturate.} Over 12 generations the constant anchor peaks at $1.42N$ at generation 4 and declines slowly to $1.34N$; the growing anchor of \cref{prop:schedule} leads at every generation, peaking at $1.52N$ at generation 4 and ending at $1.39N$ (\cref{fig:lm-baselines,fig:growing-measured} in \cref{app:lm}). With $\tau^2=0.09$ and $f=0.5$, \cref{prop:inexact} caps every schedule at about $1.79N$, and the growing anchor turns down, as predicted for a schedule that keeps growing under a persistent copy loss.
+
+\paragraph{Later generations.} Beyond generation 6 the copy-only control stops being a good stand-in for the anchored learner. With no fresh data its errors compound: the control with both fixes falls to $0.40N$ by generation 12, and its copy loss doubles to about 0.2 (\cref{fig:lm}b). The anchored learners stay near $1.4N$, and the copy loss implied by their own trajectories, obtained by inverting \eqref{eq:inexact}, stays between 0.06 and 0.13 from generation 2 on. Driven by the control's copy loss at every generation, \eqref{eq:inexact} therefore under-predicts the late generations ($1.02N$ against a measured $1.34N$ at generation 12 for the constant anchor), and with the copy loss held at its early level it over-predicts ($1.48N$). The measured learners lie between the two (shaded in \cref{fig:lm}a). Over the same generations the generated stories drift longer (214 to 263 tokens) and more repetitive (distinct 4-grams 0.744 to 0.677).
 
 \subsection{Warm start: beyond the plateau}
 \label{sec:lm-warm}
@@ -405,30 +407,34 @@ In the population limit the anchored KDE update is $p_n=(1-a)p_{n-1}+aK_h*(fp_\s
 
 \paragraph{Data and training.} The official TinyStories validation split is deduplicated and divided into validation and test sets of 4{,}096 stories each; training stories are deduplicated against both. The tokenizer is fitted on 4{,}096 separate stories. Training uses 32 stories per step (microbatch 16, two accumulation steps), 100 warmup steps and then a constant learning rate for fits from scratch; the warm-start fits use the settings of \cref{sec:lm-warm}. Every fit trains for a fixed number of epochs, $E^\star=21$ or $2E^\star$; the learning-curve sweep alone uses early stopping (patience 4, at most 60 epochs). All learners in a comparison share generation~0, fresh arrivals and initialization seeds. Synthetic stories are sampled at temperature 1 without truncation. The KL term is computed over the full vocabulary on every token; with extra contexts, the loss is $\mathrm{CE}(\text{batch})/T_{\mathrm{batch}}+\lambda\,\mathrm{KL}(\text{batch}+\text{extra})/T_{\mathrm{KL}}$, normalized by token counts. Copy-only controls use cross-entropy weight 0 and $\lambda=1$, and their copy loss is the per-generation rise of $V_n=N/\meff(n)$, which by \eqref{eq:inexact} with $f=0$ equals $\tau_n^2$ in units where $\sigma^2=1$.
 
-\paragraph{From-scratch results at generation 4.} \Cref{tab:lm} lists every from-scratch learner at generation 4 with the two predictions.
+\paragraph{From-scratch results.} \Cref{tab:lm} lists every from-scratch learner at generations 4 and 12 with the predictions.
 
 \begin{table}[h]
-  \caption{TinyStories from scratch at generation 4. Test cross-entropy (nats/token, $\pm1$ SE over seeds), perplexity, measured $\meff/N$, and two predictions: \cref{prop:constant} with an exact anchor, and \eqref{eq:inexact} with the copy loss of the matching copy-only control. Generation~0: 2.212 (perplexity 9.13); cumulative real data at $M_4=3N$: 1.833 (6.25).}
+  \caption{TinyStories from scratch (seeds 3100 and 3101; copy-only controls, seed 3100). At generation 4: test cross-entropy (nats/token, $\pm1$ SE over seeds), perplexity, measured $\meff/N$, and two predictions: \cref{prop:constant} with an exact anchor, and \eqref{eq:inexact} with the copy loss of the matching copy-only control at every generation. At generation 12: measured $\meff/N$ and \eqref{eq:inexact}. Generation~0: 2.209 (perplexity 9.11); cumulative real data at $M_4=3N$: 1.833 (6.25).}
   \label{tab:lm}
   \centering
   \small
-  \begin{tabular}{lccccc}
+  \begin{tabular}{lccccccc}
     \toprule
-    & test CE & ppl & measured & \cref{prop:constant} & \eqref{eq:inexact}\\
+    & \multicolumn{5}{c}{$n=4$} & \multicolumn{2}{c}{$n=12$}\\
+    \cmidrule(lr){2-6}\cmidrule(lr){7-8}
+    & test CE & ppl & measured & Prop.~\ref{prop:constant} & Eq.~\eqref{eq:inexact} & measured & Eq.~\eqref{eq:inexact}\\
     \midrule
-    Unregularized            & $2.394\pm.002$ & 10.95 & 0.68 & 0.75 & --\\
-    Fresh-only reset         & $2.206\pm.000$ & 9.08 & 1.01 & -- & --\\
-    Copy-only, original      & 2.457 & 11.66 & 0.60 & -- & --\\
-    Copy-only, both fixes    & 2.291 & 9.89 & 0.84 & -- & --\\
+    Unregularized            & $2.388\pm.001$ & 10.89 & 0.69 & 0.75 & -- & 0.66 & --\\
+    Fresh-only reset         & $2.211\pm.002$ & 9.12 & 1.00 & -- & -- & 1.04 & --\\
+    Copy-only, original      & 2.454 & 11.64 & 0.60 & -- & -- & 0.28 & --\\
+    Copy-only, $+2N$ contexts & 2.359 & 10.58 & 0.73 & -- & -- & 0.33 & --\\
+    Copy-only, $2\times$ epochs & 2.357 & 10.56 & 0.73 & -- & -- & 0.36 & --\\
+    Copy-only, both fixes    & 2.303 & 10.00 & 0.82 & -- & -- & 0.40 & --\\
     \midrule
-    $\lambda=5$, original    & $2.235\pm.002$ & 9.35 & 0.95 & 1.71 & 0.96\\
-    $\lambda=5$, $+2N$ contexts & $2.159\pm.003$ & 8.66 & 1.15 & 1.71 & 1.14\\
-    $\lambda=5$, $2\times$ epochs & $2.140\pm.002$ & 8.50 & 1.20 & 1.71 & 1.16\\
-    $\lambda=5$, both fixes  & $2.075\pm.005$ & 7.97 & 1.42 & 1.71 & 1.36\\
+    $\lambda=5$, original    & $2.238\pm.004$ & 9.37 & 0.94 & 1.71 & 0.96 & 0.77 & 0.72\\
+    $\lambda=5$, $+2N$ contexts & $2.158\pm.002$ & 8.66 & 1.15 & 1.71 & 1.16 & 1.01 & 0.82\\
+    $\lambda=5$, $2\times$ epochs & $2.139\pm.004$ & 8.49 & 1.21 & 1.71 & 1.17 & 1.07 & 0.95\\
+    $\lambda=5$, both fixes  & $2.075\pm.005$ & 7.97 & 1.42 & 1.71 & 1.32 & 1.34 & 1.02\\
     \midrule
-    $\lambda=2$, original    & $2.192\pm.003$ & 8.96 & 1.05 & 1.95 & 1.21\\
-    $\lambda=2$, $2\times$ epochs & $2.109\pm.001$ & 8.24 & 1.30 & 1.95 & 1.41\\
-    $\lambda=2$, both fixes  & $2.075\pm.001$ & 7.96 & 1.42 & 1.95 & 1.60\\
+    $\lambda=2$, original    & $2.194\pm.004$ & 8.97 & 1.04 & 1.95 & 1.21 & 0.96 & 1.05\\
+    $\lambda=2$, $2\times$ epochs & $2.110\pm.003$ & 8.24 & 1.30 & 1.95 & 1.42 & 1.22 & 1.28\\
+    $\lambda=2$, both fixes  & $2.073\pm.010$ & 7.95 & 1.43 & 1.95 & 1.56 & 1.29 & 1.31\\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -436,14 +442,14 @@ In the population limit the anchored KDE update is $p_n=(1-a)p_{n-1}+aK_h*(fp_\s
 \begin{figure}[h]
   \centering
   \includegraphics[width=0.6\textwidth]{fig_lm_baselines.pdf}
-  \caption{TinyStories from scratch, generations 0--6. Constant $\lambda=5$ and growing anchors both use $2N$ extra KL contexts and twice the epochs (2 seeds per anchor, 3 per baseline). Left: test cross-entropy. Right: effective sample size. Gray dashed lines mark generation 0. Bands show $\pm1$ SE.}
+  \caption{TinyStories from scratch, generations 0--12 (2 seeds each). Constant $\lambda=5$ and growing anchors both use $2N$ extra KL contexts and twice the epochs. Left: test cross-entropy. Right: effective sample size. Gray dotted lines mark generation 0. Bands show $\pm1$ SE.}
   \label{fig:lm-baselines}
 \end{figure}
 
 \begin{figure}[h]
   \centering
   \includegraphics[width=0.6\textwidth]{fig_growing_measured.pdf}
-  \caption{TinyStories from scratch over 12 generations for the constant ($\lambda=5$) and growing anchors, both with the two copying fixes (2 seeds, $\pm1$ SE), against \eqref{eq:inexact} driven by the measured copy loss (dash-dot) and the ceiling of \cref{prop:inexact} (dashed).}
+  \caption{TinyStories from scratch over 12 generations for the constant ($\lambda=5$) and growing anchors, both with the two copying fixes (2 seeds, $\pm1$ SE). Shaded ranges with dash-dot edges: \eqref{eq:inexact} between the both-fixes control's copy loss at every generation (lower edge) and that loss held at its generation 2--4 mean of 0.09 (upper edge). Dashed: the ceiling of \cref{prop:inexact} for $\tau^2=0.09$.}
   \label{fig:growing-measured}
 \end{figure}
 
