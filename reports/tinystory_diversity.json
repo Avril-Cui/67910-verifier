@@ -1,0 +1,1475 @@
+{
+  "entries": {
+    "fresh/s3100/g00": {
+      "precision": 0.791748046875,
+      "recall": 0.6767578125,
+      "density": 1.0352376302083333,
+      "coverage": 0.83203125,
+      "mean_tokens": 214.552,
+      "truncated_fraction": 0.027,
+      "distinct_4gram_ratio": 0.7388008662943121,
+      "samples": "sampled"
+    },
+    "fresh/s3100/g01": {
+      "precision": 0.826904296875,
+      "recall": 0.614501953125,
+      "density": 1.2510579427083333,
+      "coverage": 0.85791015625,
+      "mean_tokens": 216.9,
+      "truncated_fraction": 0.029,
+      "distinct_4gram_ratio": 0.7447909816815407,
+      "samples": "sampled"
+    },
+    "fresh/s3100/g02": {
+      "precision": 0.860107421875,
+      "recall": 0.56884765625,
+      "density": 1.4402669270833333,
+      "coverage": 0.877197265625,
+      "mean_tokens": 227.829,
+      "truncated_fraction": 0.037,
+      "distinct_4gram_ratio": 0.7365220771213739,
+      "samples": "sampled"
+    },
+    "fresh/s3100/g03": {
+      "precision": 0.860107421875,
+      "recall": 0.5859375,
+      "density": 1.3828938802083333,
+      "coverage": 0.886962890625,
+      "mean_tokens": 206.951,
+      "truncated_fraction": 0.016,
+      "distinct_4gram_ratio": 0.7467566062744209,
+      "samples": "sampled"
+    },
+    "fresh/s3100/g04": {
+      "precision": 0.816162109375,
+      "recall": 0.59521484375,
+      "density": 1.2047526041666667,
+      "coverage": 0.84375,
+      "mean_tokens": 235.204,
+      "truncated_fraction": 0.055,
+      "distinct_4gram_ratio": 0.7420416601788896,
+      "samples": "sampled"
+    },
+    "fresh/s3100/g05": {
+      "precision": 0.8369140625,
+      "recall": 0.607421875,
+      "density": 1.2220865885416667,
+      "coverage": 0.850830078125,
+      "mean_tokens": 233.481,
+      "truncated_fraction": 0.069,
+      "distinct_4gram_ratio": 0.7158457562935494,
+      "samples": "sampled"
+    },
+    "fresh/s3100/g06": {
+      "precision": 0.854736328125,
+      "recall": 0.5791015625,
+      "density": 1.4083658854166667,
+      "coverage": 0.868896484375,
+      "mean_tokens": 236.165,
+      "truncated_fraction": 0.066,
+      "distinct_4gram_ratio": 0.7583787392587169,
+      "samples": "sampled"
+    },
+    "fresh/s3100/g07": {
+      "precision": 0.839599609375,
+      "recall": 0.6201171875,
+      "density": 1.2457682291666667,
+      "coverage": 0.859375,
+      "mean_tokens": 203.583,
+      "truncated_fraction": 0.008,
+      "distinct_4gram_ratio": 0.7423477951528937,
+      "samples": "sampled"
+    },
+    "fresh/s3100/g08": {
+      "precision": 0.837890625,
+      "recall": 0.611572265625,
+      "density": 1.2710774739583333,
+      "coverage": 0.87451171875,
+      "mean_tokens": 224.311,
+      "truncated_fraction": 0.034,
+      "distinct_4gram_ratio": 0.7384651696919355,
+      "samples": "sampled"
+    },
+    "fresh/s3100/g09": {
+      "precision": 0.85498046875,
+      "recall": 0.559814453125,
+      "density": 1.3499348958333333,
+      "coverage": 0.858642578125,
+      "mean_tokens": 231.602,
+      "truncated_fraction": 0.077,
+      "distinct_4gram_ratio": 0.7431613078971187,
+      "samples": "sampled"
+    },
+    "fresh/s3100/g10": {
+      "precision": 0.874755859375,
+      "recall": 0.5517578125,
+      "density": 1.574951171875,
+      "coverage": 0.88330078125,
+      "mean_tokens": 217.32,
+      "truncated_fraction": 0.012,
+      "distinct_4gram_ratio": 0.7387914869679355,
+      "samples": "sampled"
+    },
+    "fresh/s3100/g11": {
+      "precision": 0.832275390625,
+      "recall": 0.620361328125,
+      "density": 1.2353515625,
+      "coverage": 0.876708984375,
+      "mean_tokens": 226.286,
+      "truncated_fraction": 0.032,
+      "distinct_4gram_ratio": 0.7430517441494291,
+      "samples": "sampled"
+    },
+    "fresh/s3100/g12": {
+      "precision": 0.864501953125,
+      "recall": 0.568115234375,
+      "density": 1.4589029947916667,
+      "coverage": 0.89794921875,
+      "mean_tokens": 228.937,
+      "truncated_fraction": 0.039,
+      "distinct_4gram_ratio": 0.7356593179423572,
+      "samples": "sampled"
+    },
+    "fresh/s3101/g00": {
+      "precision": 0.836181640625,
+      "recall": 0.636474609375,
+      "density": 1.2845052083333333,
+      "coverage": 0.8623046875,
+      "mean_tokens": 211.566,
+      "truncated_fraction": 0.025,
+      "distinct_4gram_ratio": 0.7437489762292475,
+      "samples": "sampled"
+    },
+    "fresh/s3101/g01": {
+      "precision": 0.846435546875,
+      "recall": 0.59521484375,
+      "density": 1.3194986979166667,
+      "coverage": 0.884033203125,
+      "mean_tokens": 225.653,
+      "truncated_fraction": 0.03,
+      "distinct_4gram_ratio": 0.7489905392663307,
+      "samples": "sampled"
+    },
+    "fresh/s3101/g02": {
+      "precision": 0.826416015625,
+      "recall": 0.615478515625,
+      "density": 1.2264811197916667,
+      "coverage": 0.859375,
+      "mean_tokens": 209.385,
+      "truncated_fraction": 0.014,
+      "distinct_4gram_ratio": 0.7502738758916182,
+      "samples": "sampled"
+    },
+    "fresh/s3101/g03": {
+      "precision": 0.84375,
+      "recall": 0.596435546875,
+      "density": 1.3533528645833333,
+      "coverage": 0.87353515625,
+      "mean_tokens": 204.827,
+      "truncated_fraction": 0.01,
+      "distinct_4gram_ratio": 0.7463787239763577,
+      "samples": "sampled"
+    },
+    "fresh/s3101/g04": {
+      "precision": 0.823974609375,
+      "recall": 0.598388671875,
+      "density": 1.18896484375,
+      "coverage": 0.856689453125,
+      "mean_tokens": 184.157,
+      "truncated_fraction": 0.006,
+      "distinct_4gram_ratio": 0.7456884828233152,
+      "samples": "sampled"
+    },
+    "fresh/s3101/g05": {
+      "precision": 0.852783203125,
+      "recall": 0.60302734375,
+      "density": 1.3399251302083333,
+      "coverage": 0.87158203125,
+      "mean_tokens": 207.97,
+      "truncated_fraction": 0.024,
+      "distinct_4gram_ratio": 0.7415502279747022,
+      "samples": "sampled"
+    },
+    "fresh/s3101/g06": {
+      "precision": 0.826171875,
+      "recall": 0.651123046875,
+      "density": 1.1744791666666667,
+      "coverage": 0.856689453125,
+      "mean_tokens": 217.578,
+      "truncated_fraction": 0.033,
+      "distinct_4gram_ratio": 0.7364101171468972,
+      "samples": "sampled"
+    },
+    "fresh/s3101/g07": {
+      "precision": 0.84619140625,
+      "recall": 0.60107421875,
+      "density": 1.3163248697916667,
+      "coverage": 0.86474609375,
+      "mean_tokens": 223.864,
+      "truncated_fraction": 0.022,
+      "distinct_4gram_ratio": 0.7408125022741331,
+      "samples": "sampled"
+    },
+    "fresh/s3101/g08": {
+      "precision": 0.856689453125,
+      "recall": 0.586669921875,
+      "density": 1.3933919270833333,
+      "coverage": 0.87255859375,
+      "mean_tokens": 213.18,
+      "truncated_fraction": 0.025,
+      "distinct_4gram_ratio": 0.7369538196768334,
+      "samples": "sampled"
+    },
+    "fresh/s3101/g09": {
+      "precision": 0.856689453125,
+      "recall": 0.5908203125,
+      "density": 1.3694661458333333,
+      "coverage": 0.87841796875,
+      "mean_tokens": 205.304,
+      "truncated_fraction": 0.02,
+      "distinct_4gram_ratio": 0.7361552676548901,
+      "samples": "sampled"
+    },
+    "fresh/s3101/g10": {
+      "precision": 0.872802734375,
+      "recall": 0.55810546875,
+      "density": 1.4520670572916667,
+      "coverage": 0.873291015625,
+      "mean_tokens": 218.398,
+      "truncated_fraction": 0.026,
+      "distinct_4gram_ratio": 0.7167510890959804,
+      "samples": "sampled"
+    },
+    "fresh/s3101/g11": {
+      "precision": 0.865966796875,
+      "recall": 0.576416015625,
+      "density": 1.4720052083333333,
+      "coverage": 0.880615234375,
+      "mean_tokens": 229.557,
+      "truncated_fraction": 0.055,
+      "distinct_4gram_ratio": 0.7306534490173215,
+      "samples": "sampled"
+    },
+    "fresh/s3101/g12": {
+      "precision": 0.871337890625,
+      "recall": 0.568603515625,
+      "density": 1.4479166666666667,
+      "coverage": 0.88232421875,
+      "mean_tokens": 238.714,
+      "truncated_fraction": 0.048,
+      "distinct_4gram_ratio": 0.7296624828514703,
+      "samples": "sampled"
+    },
+    "unregularized/s3100/g00": {
+      "precision": 0.795166015625,
+      "recall": 0.68017578125,
+      "density": 1.0813802083333333,
+      "coverage": 0.838623046875,
+      "mean_tokens": 212.354,
+      "truncated_fraction": 0.022,
+      "distinct_4gram_ratio": 0.7404945429413402,
+      "samples": "saved"
+    },
+    "unregularized/s3100/g01": {
+      "precision": 0.87158203125,
+      "recall": 0.5234375,
+      "density": 1.5011393229166667,
+      "coverage": 0.88427734375,
+      "mean_tokens": 238.875,
+      "truncated_fraction": 0.053,
+      "distinct_4gram_ratio": 0.7228483235763704,
+      "samples": "saved"
+    },
+    "unregularized/s3100/g02": {
+      "precision": 0.871337890625,
+      "recall": 0.517822265625,
+      "density": 1.488037109375,
+      "coverage": 0.875,
+      "mean_tokens": 234.461,
+      "truncated_fraction": 0.037,
+      "distinct_4gram_ratio": 0.7206902686354741,
+      "samples": "saved"
+    },
+    "unregularized/s3100/g03": {
+      "precision": 0.8564453125,
+      "recall": 0.46142578125,
+      "density": 1.4413248697916667,
+      "coverage": 0.855224609375,
+      "mean_tokens": 260.852,
+      "truncated_fraction": 0.083,
+      "distinct_4gram_ratio": 0.7310474514506409,
+      "samples": "saved"
+    },
+    "unregularized/s3100/g04": {
+      "precision": 0.852294921875,
+      "recall": 0.5048828125,
+      "density": 1.3746744791666667,
+      "coverage": 0.84375,
+      "mean_tokens": 254.992,
+      "truncated_fraction": 0.083,
+      "distinct_4gram_ratio": 0.7135685599541022,
+      "samples": "saved"
+    },
+    "unregularized/s3100/g05": {
+      "precision": 0.8310546875,
+      "recall": 0.548828125,
+      "density": 1.3036295572916667,
+      "coverage": 0.857421875,
+      "mean_tokens": 231.129,
+      "truncated_fraction": 0.043,
+      "distinct_4gram_ratio": 0.7301621545465352,
+      "samples": "saved"
+    },
+    "unregularized/s3100/g06": {
+      "precision": 0.845703125,
+      "recall": 0.520751953125,
+      "density": 1.4033203125,
+      "coverage": 0.8603515625,
+      "mean_tokens": 215.947,
+      "truncated_fraction": 0.04,
+      "distinct_4gram_ratio": 0.7270732777534006,
+      "samples": "saved"
+    },
+    "unregularized/s3100/g07": {
+      "precision": 0.82958984375,
+      "recall": 0.545654296875,
+      "density": 1.3289388020833333,
+      "coverage": 0.867919921875,
+      "mean_tokens": 216.895,
+      "truncated_fraction": 0.031,
+      "distinct_4gram_ratio": 0.7130369430940134,
+      "samples": "saved"
+    },
+    "unregularized/s3100/g08": {
+      "precision": 0.853515625,
+      "recall": 0.511474609375,
+      "density": 1.4361979166666667,
+      "coverage": 0.873779296875,
+      "mean_tokens": 221.127,
+      "truncated_fraction": 0.036,
+      "distinct_4gram_ratio": 0.7253450745416277,
+      "samples": "saved"
+    },
+    "unregularized/s3100/g09": {
+      "precision": 0.83544921875,
+      "recall": 0.53369140625,
+      "density": 1.3252766927083333,
+      "coverage": 0.854248046875,
+      "mean_tokens": 206.49,
+      "truncated_fraction": 0.01,
+      "distinct_4gram_ratio": 0.7042619388611784,
+      "samples": "saved"
+    },
+    "unregularized/s3100/g10": {
+      "precision": 0.85595703125,
+      "recall": 0.5009765625,
+      "density": 1.4369303385416667,
+      "coverage": 0.841796875,
+      "mean_tokens": 219.993,
+      "truncated_fraction": 0.034,
+      "distinct_4gram_ratio": 0.710106346038992,
+      "samples": "saved"
+    },
+    "unregularized/s3100/g11": {
+      "precision": 0.8076171875,
+      "recall": 0.541015625,
+      "density": 1.2084147135416667,
+      "coverage": 0.809814453125,
+      "mean_tokens": 210.179,
+      "truncated_fraction": 0.012,
+      "distinct_4gram_ratio": 0.7036119100393348,
+      "samples": "saved"
+    },
+    "unregularized/s3100/g12": {
+      "precision": 0.8251953125,
+      "recall": 0.53125,
+      "density": 1.2842610677083333,
+      "coverage": 0.833984375,
+      "mean_tokens": 207.65,
+      "truncated_fraction": 0.006,
+      "distinct_4gram_ratio": 0.717687208445863,
+      "samples": "sampled"
+    },
+    "unregularized/s3101/g00": {
+      "precision": 0.843505859375,
+      "recall": 0.635498046875,
+      "density": 1.2998046875,
+      "coverage": 0.87060546875,
+      "mean_tokens": 213.965,
+      "truncated_fraction": 0.023,
+      "distinct_4gram_ratio": 0.7436429881170671,
+      "samples": "saved"
+    },
+    "unregularized/s3101/g01": {
+      "precision": 0.859375,
+      "recall": 0.572998046875,
+      "density": 1.3535970052083333,
+      "coverage": 0.864013671875,
+      "mean_tokens": 211.47,
+      "truncated_fraction": 0.017,
+      "distinct_4gram_ratio": 0.7394563069359426,
+      "samples": "saved"
+    },
+    "unregularized/s3101/g02": {
+      "precision": 0.861083984375,
+      "recall": 0.511474609375,
+      "density": 1.4554850260416667,
+      "coverage": 0.851806640625,
+      "mean_tokens": 211.108,
+      "truncated_fraction": 0.009,
+      "distinct_4gram_ratio": 0.7285329393359986,
+      "samples": "saved"
+    },
+    "unregularized/s3101/g03": {
+      "precision": 0.880615234375,
+      "recall": 0.461669921875,
+      "density": 1.5679524739583333,
+      "coverage": 0.851806640625,
+      "mean_tokens": 229.449,
+      "truncated_fraction": 0.027,
+      "distinct_4gram_ratio": 0.7089807450909075,
+      "samples": "saved"
+    },
+    "unregularized/s3101/g04": {
+      "precision": 0.86865234375,
+      "recall": 0.481201171875,
+      "density": 1.5518391927083333,
+      "coverage": 0.883056640625,
+      "mean_tokens": 225.627,
+      "truncated_fraction": 0.012,
+      "distinct_4gram_ratio": 0.7027212388382282,
+      "samples": "saved"
+    },
+    "unregularized/s3101/g05": {
+      "precision": 0.854736328125,
+      "recall": 0.51611328125,
+      "density": 1.3665364583333333,
+      "coverage": 0.85009765625,
+      "mean_tokens": 227.254,
+      "truncated_fraction": 0.032,
+      "distinct_4gram_ratio": 0.7219579492416709,
+      "samples": "saved"
+    },
+    "unregularized/s3101/g06": {
+      "precision": 0.846435546875,
+      "recall": 0.5458984375,
+      "density": 1.361328125,
+      "coverage": 0.848388671875,
+      "mean_tokens": 218.664,
+      "truncated_fraction": 0.026,
+      "distinct_4gram_ratio": 0.7223754332351955,
+      "samples": "saved"
+    },
+    "unregularized/s3101/g07": {
+      "precision": 0.82373046875,
+      "recall": 0.54052734375,
+      "density": 1.2913411458333333,
+      "coverage": 0.844970703125,
+      "mean_tokens": 215.418,
+      "truncated_fraction": 0.021,
+      "distinct_4gram_ratio": 0.7283438496249137,
+      "samples": "saved"
+    },
+    "unregularized/s3101/g08": {
+      "precision": 0.832763671875,
+      "recall": 0.52685546875,
+      "density": 1.2808430989583333,
+      "coverage": 0.837890625,
+      "mean_tokens": 210.568,
+      "truncated_fraction": 0.029,
+      "distinct_4gram_ratio": 0.702495062158708,
+      "samples": "saved"
+    },
+    "unregularized/s3101/g09": {
+      "precision": 0.853759765625,
+      "recall": 0.497314453125,
+      "density": 1.3895670572916667,
+      "coverage": 0.86865234375,
+      "mean_tokens": 214.718,
+      "truncated_fraction": 0.037,
+      "distinct_4gram_ratio": 0.7048140168376693,
+      "samples": "saved"
+    },
+    "unregularized/s3101/g10": {
+      "precision": 0.857421875,
+      "recall": 0.508544921875,
+      "density": 1.4768880208333333,
+      "coverage": 0.85888671875,
+      "mean_tokens": 220.507,
+      "truncated_fraction": 0.031,
+      "distinct_4gram_ratio": 0.7239858295574739,
+      "samples": "saved"
+    },
+    "unregularized/s3101/g11": {
+      "precision": 0.844482421875,
+      "recall": 0.520751953125,
+      "density": 1.376953125,
+      "coverage": 0.845947265625,
+      "mean_tokens": 206.356,
+      "truncated_fraction": 0.021,
+      "distinct_4gram_ratio": 0.700804522722331,
+      "samples": "saved"
+    },
+    "unregularized/s3101/g12": {
+      "precision": 0.830810546875,
+      "recall": 0.5341796875,
+      "density": 1.3173828125,
+      "coverage": 0.85791015625,
+      "mean_tokens": 211.705,
+      "truncated_fraction": 0.033,
+      "distinct_4gram_ratio": 0.7076382369225585,
+      "samples": "sampled"
+    },
+    "growing_scratch/s3100/g00": {
+      "precision": 0.795654296875,
+      "recall": 0.680908203125,
+      "density": 1.068359375,
+      "coverage": 0.82421875,
+      "mean_tokens": 212.019,
+      "truncated_fraction": 0.021,
+      "distinct_4gram_ratio": 0.7436291877184296,
+      "samples": "saved"
+    },
+    "growing_scratch/s3100/g01": {
+      "precision": 0.830322265625,
+      "recall": 0.63037109375,
+      "density": 1.1944173177083333,
+      "coverage": 0.8505859375,
+      "mean_tokens": 222.758,
+      "truncated_fraction": 0.047,
+      "distinct_4gram_ratio": 0.7278545241774015,
+      "samples": "saved"
+    },
+    "growing_scratch/s3100/g02": {
+      "precision": 0.837646484375,
+      "recall": 0.623291015625,
+      "density": 1.250732421875,
+      "coverage": 0.84912109375,
+      "mean_tokens": 214.692,
+      "truncated_fraction": 0.027,
+      "distinct_4gram_ratio": 0.7225143811820097,
+      "samples": "saved"
+    },
+    "growing_scratch/s3100/g03": {
+      "precision": 0.83935546875,
+      "recall": 0.5947265625,
+      "density": 1.2556966145833333,
+      "coverage": 0.85791015625,
+      "mean_tokens": 225.918,
+      "truncated_fraction": 0.048,
+      "distinct_4gram_ratio": 0.717246911021188,
+      "samples": "saved"
+    },
+    "growing_scratch/s3100/g04": {
+      "precision": 0.833251953125,
+      "recall": 0.60009765625,
+      "density": 1.2627766927083333,
+      "coverage": 0.83642578125,
+      "mean_tokens": 236.955,
+      "truncated_fraction": 0.072,
+      "distinct_4gram_ratio": 0.7156961644952888,
+      "samples": "saved"
+    },
+    "growing_scratch/s3100/g05": {
+      "precision": 0.83740234375,
+      "recall": 0.582763671875,
+      "density": 1.26171875,
+      "coverage": 0.83935546875,
+      "mean_tokens": 247.642,
+      "truncated_fraction": 0.103,
+      "distinct_4gram_ratio": 0.7087201713990199,
+      "samples": "saved"
+    },
+    "growing_scratch/s3100/g06": {
+      "precision": 0.83935546875,
+      "recall": 0.56005859375,
+      "density": 1.2662760416666667,
+      "coverage": 0.849609375,
+      "mean_tokens": 261.385,
+      "truncated_fraction": 0.128,
+      "distinct_4gram_ratio": 0.7017036734852459,
+      "samples": "saved"
+    },
+    "growing_scratch/s3100/g07": {
+      "precision": 0.8134765625,
+      "recall": 0.572265625,
+      "density": 1.14892578125,
+      "coverage": 0.818115234375,
+      "mean_tokens": 269.072,
+      "truncated_fraction": 0.149,
+      "distinct_4gram_ratio": 0.699342065552001,
+      "samples": "saved"
+    },
+    "growing_scratch/s3100/g08": {
+      "precision": 0.80224609375,
+      "recall": 0.5673828125,
+      "density": 1.1707356770833333,
+      "coverage": 0.808837890625,
+      "mean_tokens": 257.85,
+      "truncated_fraction": 0.147,
+      "distinct_4gram_ratio": 0.689021075438251,
+      "samples": "saved"
+    },
+    "growing_scratch/s3100/g09": {
+      "precision": 0.7783203125,
+      "recall": 0.580322265625,
+      "density": 1.07177734375,
+      "coverage": 0.781982421875,
+      "mean_tokens": 246.098,
+      "truncated_fraction": 0.115,
+      "distinct_4gram_ratio": 0.692562516005915,
+      "samples": "saved"
+    },
+    "growing_scratch/s3100/g10": {
+      "precision": 0.763427734375,
+      "recall": 0.58984375,
+      "density": 1.043701171875,
+      "coverage": 0.7734375,
+      "mean_tokens": 261.573,
+      "truncated_fraction": 0.163,
+      "distinct_4gram_ratio": 0.6700469381495732,
+      "samples": "saved"
+    },
+    "growing_scratch/s3100/g11": {
+      "precision": 0.73388671875,
+      "recall": 0.592041015625,
+      "density": 0.987060546875,
+      "coverage": 0.7587890625,
+      "mean_tokens": 269.007,
+      "truncated_fraction": 0.176,
+      "distinct_4gram_ratio": 0.6797971374341055,
+      "samples": "saved"
+    },
+    "growing_scratch/s3100/g12": {
+      "precision": 0.716796875,
+      "recall": 0.600341796875,
+      "density": 0.9075520833333334,
+      "coverage": 0.756103515625,
+      "mean_tokens": 270.474,
+      "truncated_fraction": 0.154,
+      "distinct_4gram_ratio": 0.6887463692517845,
+      "samples": "sampled"
+    },
+    "growing_scratch/s3101/g00": {
+      "precision": 0.852783203125,
+      "recall": 0.616455078125,
+      "density": 1.3004557291666667,
+      "coverage": 0.875732421875,
+      "mean_tokens": 213.03,
+      "truncated_fraction": 0.02,
+      "distinct_4gram_ratio": 0.7470219585705401,
+      "samples": "saved"
+    },
+    "growing_scratch/s3101/g01": {
+      "precision": 0.842041015625,
+      "recall": 0.641845703125,
+      "density": 1.2594401041666667,
+      "coverage": 0.859130859375,
+      "mean_tokens": 219.655,
+      "truncated_fraction": 0.042,
+      "distinct_4gram_ratio": 0.7240731724281839,
+      "samples": "saved"
+    },
+    "growing_scratch/s3101/g02": {
+      "precision": 0.827392578125,
+      "recall": 0.637939453125,
+      "density": 1.1993001302083333,
+      "coverage": 0.813720703125,
+      "mean_tokens": 212.902,
+      "truncated_fraction": 0.039,
+      "distinct_4gram_ratio": 0.7179921685766532,
+      "samples": "saved"
+    },
+    "growing_scratch/s3101/g03": {
+      "precision": 0.81640625,
+      "recall": 0.6279296875,
+      "density": 1.2093912760416667,
+      "coverage": 0.813232421875,
+      "mean_tokens": 224.587,
+      "truncated_fraction": 0.064,
+      "distinct_4gram_ratio": 0.7097018409969762,
+      "samples": "saved"
+    },
+    "growing_scratch/s3101/g04": {
+      "precision": 0.81787109375,
+      "recall": 0.6337890625,
+      "density": 1.1947428385416667,
+      "coverage": 0.78369140625,
+      "mean_tokens": 220.179,
+      "truncated_fraction": 0.06,
+      "distinct_4gram_ratio": 0.6905157300200297,
+      "samples": "saved"
+    },
+    "growing_scratch/s3101/g05": {
+      "precision": 0.8125,
+      "recall": 0.591552734375,
+      "density": 1.1954752604166667,
+      "coverage": 0.774658203125,
+      "mean_tokens": 237.579,
+      "truncated_fraction": 0.104,
+      "distinct_4gram_ratio": 0.6828482012509687,
+      "samples": "saved"
+    },
+    "growing_scratch/s3101/g06": {
+      "precision": 0.7763671875,
+      "recall": 0.634033203125,
+      "density": 1.0133463541666667,
+      "coverage": 0.74169921875,
+      "mean_tokens": 237.727,
+      "truncated_fraction": 0.117,
+      "distinct_4gram_ratio": 0.6878366641423541,
+      "samples": "saved"
+    },
+    "growing_scratch/s3101/g07": {
+      "precision": 0.756103515625,
+      "recall": 0.631103515625,
+      "density": 0.964111328125,
+      "coverage": 0.73046875,
+      "mean_tokens": 234.598,
+      "truncated_fraction": 0.103,
+      "distinct_4gram_ratio": 0.6859079436942211,
+      "samples": "saved"
+    },
+    "growing_scratch/s3101/g08": {
+      "precision": 0.761962890625,
+      "recall": 0.592529296875,
+      "density": 1.006591796875,
+      "coverage": 0.75732421875,
+      "mean_tokens": 239.601,
+      "truncated_fraction": 0.133,
+      "distinct_4gram_ratio": 0.6759776062071043,
+      "samples": "saved"
+    },
+    "growing_scratch/s3101/g09": {
+      "precision": 0.72607421875,
+      "recall": 0.627197265625,
+      "density": 0.8917643229166666,
+      "coverage": 0.6943359375,
+      "mean_tokens": 248.076,
+      "truncated_fraction": 0.154,
+      "distinct_4gram_ratio": 0.6700003277667612,
+      "samples": "saved"
+    },
+    "growing_scratch/s3101/g10": {
+      "precision": 0.73779296875,
+      "recall": 0.589111328125,
+      "density": 0.9585774739583334,
+      "coverage": 0.744384765625,
+      "mean_tokens": 248.94,
+      "truncated_fraction": 0.121,
+      "distinct_4gram_ratio": 0.6795419286355843,
+      "samples": "saved"
+    },
+    "growing_scratch/s3101/g11": {
+      "precision": 0.7294921875,
+      "recall": 0.59375,
+      "density": 0.9449055989583334,
+      "coverage": 0.741455078125,
+      "mean_tokens": 243.708,
+      "truncated_fraction": 0.129,
+      "distinct_4gram_ratio": 0.6797436881539206,
+      "samples": "saved"
+    },
+    "growing_scratch/s3101/g12": {
+      "precision": 0.71142578125,
+      "recall": 0.61962890625,
+      "density": 0.8553873697916666,
+      "coverage": 0.718505859375,
+      "mean_tokens": 241.136,
+      "truncated_fraction": 0.128,
+      "distinct_4gram_ratio": 0.6793696444234532,
+      "samples": "sampled"
+    },
+    "growing_matched/s3100/g00": {
+      "precision": 0.79736328125,
+      "recall": 0.67626953125,
+      "density": 1.0809733072916667,
+      "coverage": 0.8349609375,
+      "mean_tokens": 209.272,
+      "truncated_fraction": 0.012,
+      "distinct_4gram_ratio": 0.7417865076581317,
+      "samples": "saved"
+    },
+    "growing_matched/s3100/g01": {
+      "precision": 0.7861328125,
+      "recall": 0.692626953125,
+      "density": 1.0861002604166667,
+      "coverage": 0.851806640625,
+      "mean_tokens": 218.077,
+      "truncated_fraction": 0.037,
+      "distinct_4gram_ratio": 0.7379354157616185,
+      "samples": "saved"
+    },
+    "growing_matched/s3100/g02": {
+      "precision": 0.802734375,
+      "recall": 0.701904296875,
+      "density": 1.093017578125,
+      "coverage": 0.8515625,
+      "mean_tokens": 216.518,
+      "truncated_fraction": 0.015,
+      "distinct_4gram_ratio": 0.7384033352468967,
+      "samples": "saved"
+    },
+    "growing_matched/s3100/g03": {
+      "precision": 0.798095703125,
+      "recall": 0.717041015625,
+      "density": 1.086181640625,
+      "coverage": 0.858642578125,
+      "mean_tokens": 220.891,
+      "truncated_fraction": 0.026,
+      "distinct_4gram_ratio": 0.7395788668040628,
+      "samples": "saved"
+    },
+    "growing_matched/s3100/g04": {
+      "precision": 0.80419921875,
+      "recall": 0.72021484375,
+      "density": 1.0816243489583333,
+      "coverage": 0.86279296875,
+      "mean_tokens": 223.058,
+      "truncated_fraction": 0.03,
+      "distinct_4gram_ratio": 0.7407079403628263,
+      "samples": "saved"
+    },
+    "growing_matched/s3100/g05": {
+      "precision": 0.81005859375,
+      "recall": 0.717529296875,
+      "density": 1.1319986979166667,
+      "coverage": 0.868896484375,
+      "mean_tokens": 219.192,
+      "truncated_fraction": 0.029,
+      "distinct_4gram_ratio": 0.7362309007769806,
+      "samples": "saved"
+    },
+    "growing_matched/s3100/g06": {
+      "precision": 0.802734375,
+      "recall": 0.72802734375,
+      "density": 1.1011555989583333,
+      "coverage": 0.876708984375,
+      "mean_tokens": 216.117,
+      "truncated_fraction": 0.024,
+      "distinct_4gram_ratio": 0.742411027876125,
+      "samples": "saved"
+    },
+    "growing_matched/s3100/g07": {
+      "precision": 0.80908203125,
+      "recall": 0.739990234375,
+      "density": 1.0934244791666667,
+      "coverage": 0.860107421875,
+      "mean_tokens": 220.0,
+      "truncated_fraction": 0.027,
+      "distinct_4gram_ratio": 0.736375,
+      "samples": "saved"
+    },
+    "growing_matched/s3100/g08": {
+      "precision": 0.8017578125,
+      "recall": 0.73193359375,
+      "density": 1.09814453125,
+      "coverage": 0.865966796875,
+      "mean_tokens": 219.378,
+      "truncated_fraction": 0.033,
+      "distinct_4gram_ratio": 0.7439849938248103,
+      "samples": "saved"
+    },
+    "growing_matched/s3100/g09": {
+      "precision": 0.824951171875,
+      "recall": 0.721435546875,
+      "density": 1.1443684895833333,
+      "coverage": 0.874267578125,
+      "mean_tokens": 218.499,
+      "truncated_fraction": 0.029,
+      "distinct_4gram_ratio": 0.7386281521125972,
+      "samples": "saved"
+    },
+    "growing_matched/s3100/g10": {
+      "precision": 0.8173828125,
+      "recall": 0.7265625,
+      "density": 1.132080078125,
+      "coverage": 0.882080078125,
+      "mean_tokens": 221.655,
+      "truncated_fraction": 0.023,
+      "distinct_4gram_ratio": 0.7364912361305737,
+      "samples": "saved"
+    },
+    "growing_matched/s3100/g11": {
+      "precision": 0.8173828125,
+      "recall": 0.71875,
+      "density": 1.1381022135416667,
+      "coverage": 0.874755859375,
+      "mean_tokens": 223.075,
+      "truncated_fraction": 0.03,
+      "distinct_4gram_ratio": 0.7357343375556317,
+      "samples": "saved"
+    },
+    "growing_matched/s3100/g12": {
+      "precision": 0.819580078125,
+      "recall": 0.73583984375,
+      "density": 1.145751953125,
+      "coverage": 0.88623046875,
+      "mean_tokens": 223.81,
+      "truncated_fraction": 0.031,
+      "distinct_4gram_ratio": 0.7312178699786179,
+      "samples": "saved"
+    },
+    "growing_matched/s3100/g13": {
+      "precision": 0.829833984375,
+      "recall": 0.72216796875,
+      "density": 1.1525065104166667,
+      "coverage": 0.879150390625,
+      "mean_tokens": 219.77,
+      "truncated_fraction": 0.026,
+      "distinct_4gram_ratio": 0.742322843768828,
+      "samples": "saved"
+    },
+    "growing_matched/s3100/g14": {
+      "precision": 0.807861328125,
+      "recall": 0.739501953125,
+      "density": 1.11181640625,
+      "coverage": 0.871826171875,
+      "mean_tokens": 215.845,
+      "truncated_fraction": 0.021,
+      "distinct_4gram_ratio": 0.7467582430550639,
+      "samples": "saved"
+    },
+    "growing_matched/s3100/g15": {
+      "precision": 0.8154296875,
+      "recall": 0.719482421875,
+      "density": 1.13720703125,
+      "coverage": 0.86865234375,
+      "mean_tokens": 225.071,
+      "truncated_fraction": 0.034,
+      "distinct_4gram_ratio": 0.7391471518200036,
+      "samples": "saved"
+    },
+    "growing_matched/s3100/g16": {
+      "precision": 0.811767578125,
+      "recall": 0.74072265625,
+      "density": 1.1194661458333333,
+      "coverage": 0.882080078125,
+      "mean_tokens": 218.711,
+      "truncated_fraction": 0.025,
+      "distinct_4gram_ratio": 0.7383506201359036,
+      "samples": "saved"
+    },
+    "growing_matched/s3100/g17": {
+      "precision": 0.815673828125,
+      "recall": 0.742919921875,
+      "density": 1.1107584635416667,
+      "coverage": 0.868408203125,
+      "mean_tokens": 220.733,
+      "truncated_fraction": 0.03,
+      "distinct_4gram_ratio": 0.7374557635431614,
+      "samples": "saved"
+    },
+    "growing_matched/s3100/g18": {
+      "precision": 0.821533203125,
+      "recall": 0.73193359375,
+      "density": 1.1551106770833333,
+      "coverage": 0.884033203125,
+      "mean_tokens": 222.915,
+      "truncated_fraction": 0.031,
+      "distinct_4gram_ratio": 0.7361441655437042,
+      "samples": "saved"
+    },
+    "growing_matched/s3100/g19": {
+      "precision": 0.819580078125,
+      "recall": 0.73291015625,
+      "density": 1.1046549479166667,
+      "coverage": 0.875244140625,
+      "mean_tokens": 221.428,
+      "truncated_fraction": 0.035,
+      "distinct_4gram_ratio": 0.7340130985889581,
+      "samples": "saved"
+    },
+    "growing_matched/s3100/g20": {
+      "precision": 0.813720703125,
+      "recall": 0.719482421875,
+      "density": 1.1236979166666667,
+      "coverage": 0.875,
+      "mean_tokens": 221.142,
+      "truncated_fraction": 0.035,
+      "distinct_4gram_ratio": 0.7405614759005628,
+      "samples": "sampled"
+    },
+    "growing_matched/s3101/g00": {
+      "precision": 0.848876953125,
+      "recall": 0.6103515625,
+      "density": 1.325927734375,
+      "coverage": 0.878662109375,
+      "mean_tokens": 215.642,
+      "truncated_fraction": 0.026,
+      "distinct_4gram_ratio": 0.7428345980476465,
+      "samples": "saved"
+    },
+    "growing_matched/s3101/g01": {
+      "precision": 0.840087890625,
+      "recall": 0.648193359375,
+      "density": 1.2999674479166667,
+      "coverage": 0.878173828125,
+      "mean_tokens": 213.329,
+      "truncated_fraction": 0.02,
+      "distinct_4gram_ratio": 0.7415026107228334,
+      "samples": "saved"
+    },
+    "growing_matched/s3101/g02": {
+      "precision": 0.845703125,
+      "recall": 0.634033203125,
+      "density": 1.2967936197916667,
+      "coverage": 0.876220703125,
+      "mean_tokens": 220.569,
+      "truncated_fraction": 0.036,
+      "distinct_4gram_ratio": 0.7381019444149439,
+      "samples": "saved"
+    },
+    "growing_matched/s3101/g03": {
+      "precision": 0.843505859375,
+      "recall": 0.65771484375,
+      "density": 1.3028971354166667,
+      "coverage": 0.885986328125,
+      "mean_tokens": 221.974,
+      "truncated_fraction": 0.036,
+      "distinct_4gram_ratio": 0.7405516254232156,
+      "samples": "saved"
+    },
+    "growing_matched/s3101/g04": {
+      "precision": 0.83740234375,
+      "recall": 0.657958984375,
+      "density": 1.3102213541666667,
+      "coverage": 0.893798828125,
+      "mean_tokens": 216.858,
+      "truncated_fraction": 0.024,
+      "distinct_4gram_ratio": 0.7367916639261856,
+      "samples": "saved"
+    },
+    "growing_matched/s3101/g05": {
+      "precision": 0.8447265625,
+      "recall": 0.683837890625,
+      "density": 1.2571614583333333,
+      "coverage": 0.8798828125,
+      "mean_tokens": 221.694,
+      "truncated_fraction": 0.033,
+      "distinct_4gram_ratio": 0.73701158506895,
+      "samples": "saved"
+    },
+    "growing_matched/s3101/g06": {
+      "precision": 0.84716796875,
+      "recall": 0.67578125,
+      "density": 1.2779947916666667,
+      "coverage": 0.893798828125,
+      "mean_tokens": 220.439,
+      "truncated_fraction": 0.033,
+      "distinct_4gram_ratio": 0.7337864248125338,
+      "samples": "saved"
+    },
+    "growing_matched/s3101/g07": {
+      "precision": 0.84619140625,
+      "recall": 0.6650390625,
+      "density": 1.2821451822916667,
+      "coverage": 0.896240234375,
+      "mean_tokens": 221.526,
+      "truncated_fraction": 0.025,
+      "distinct_4gram_ratio": 0.7382887562866048,
+      "samples": "saved"
+    },
+    "growing_matched/s3101/g08": {
+      "precision": 0.84326171875,
+      "recall": 0.676513671875,
+      "density": 1.2734375,
+      "coverage": 0.88623046875,
+      "mean_tokens": 219.23,
+      "truncated_fraction": 0.028,
+      "distinct_4gram_ratio": 0.7408539701714445,
+      "samples": "saved"
+    },
+    "growing_matched/s3101/g09": {
+      "precision": 0.83984375,
+      "recall": 0.6767578125,
+      "density": 1.26318359375,
+      "coverage": 0.896484375,
+      "mean_tokens": 224.589,
+      "truncated_fraction": 0.043,
+      "distinct_4gram_ratio": 0.742394226366682,
+      "samples": "saved"
+    },
+    "growing_matched/s3101/g10": {
+      "precision": 0.836181640625,
+      "recall": 0.67138671875,
+      "density": 1.279296875,
+      "coverage": 0.891845703125,
+      "mean_tokens": 223.133,
+      "truncated_fraction": 0.038,
+      "distinct_4gram_ratio": 0.7360735261234045,
+      "samples": "saved"
+    },
+    "growing_matched/s3101/g11": {
+      "precision": 0.857666015625,
+      "recall": 0.673095703125,
+      "density": 1.3006184895833333,
+      "coverage": 0.90185546875,
+      "mean_tokens": 219.833,
+      "truncated_fraction": 0.026,
+      "distinct_4gram_ratio": 0.7380984372176637,
+      "samples": "saved"
+    },
+    "growing_matched/s3101/g12": {
+      "precision": 0.8447265625,
+      "recall": 0.683349609375,
+      "density": 1.259521484375,
+      "coverage": 0.89208984375,
+      "mean_tokens": 228.344,
+      "truncated_fraction": 0.024,
+      "distinct_4gram_ratio": 0.7391505901651035,
+      "samples": "saved"
+    },
+    "growing_matched/s3101/g13": {
+      "precision": 0.842041015625,
+      "recall": 0.69287109375,
+      "density": 1.2422688802083333,
+      "coverage": 0.888671875,
+      "mean_tokens": 218.92,
+      "truncated_fraction": 0.031,
+      "distinct_4gram_ratio": 0.7373441280476456,
+      "samples": "saved"
+    },
+    "growing_matched/s3101/g14": {
+      "precision": 0.854248046875,
+      "recall": 0.680419921875,
+      "density": 1.2757975260416667,
+      "coverage": 0.889404296875,
+      "mean_tokens": 222.382,
+      "truncated_fraction": 0.031,
+      "distinct_4gram_ratio": 0.7401296810176663,
+      "samples": "saved"
+    },
+    "growing_matched/s3101/g15": {
+      "precision": 0.84814453125,
+      "recall": 0.679931640625,
+      "density": 1.2810872395833333,
+      "coverage": 0.898193359375,
+      "mean_tokens": 221.29,
+      "truncated_fraction": 0.026,
+      "distinct_4gram_ratio": 0.7466841548161444,
+      "samples": "saved"
+    },
+    "growing_matched/s3101/g16": {
+      "precision": 0.843994140625,
+      "recall": 0.70361328125,
+      "density": 1.23681640625,
+      "coverage": 0.89404296875,
+      "mean_tokens": 220.568,
+      "truncated_fraction": 0.032,
+      "distinct_4gram_ratio": 0.744657567138266,
+      "samples": "saved"
+    },
+    "growing_matched/s3101/g17": {
+      "precision": 0.844482421875,
+      "recall": 0.695068359375,
+      "density": 1.2460123697916667,
+      "coverage": 0.890869140625,
+      "mean_tokens": 223.304,
+      "truncated_fraction": 0.032,
+      "distinct_4gram_ratio": 0.7398269069419618,
+      "samples": "saved"
+    },
+    "growing_matched/s3101/g18": {
+      "precision": 0.84814453125,
+      "recall": 0.681884765625,
+      "density": 1.2811686197916667,
+      "coverage": 0.896728515625,
+      "mean_tokens": 218.921,
+      "truncated_fraction": 0.02,
+      "distinct_4gram_ratio": 0.7404115930969984,
+      "samples": "saved"
+    },
+    "growing_matched/s3101/g19": {
+      "precision": 0.83544921875,
+      "recall": 0.69580078125,
+      "density": 1.227294921875,
+      "coverage": 0.89306640625,
+      "mean_tokens": 222.727,
+      "truncated_fraction": 0.031,
+      "distinct_4gram_ratio": 0.7414402428598207,
+      "samples": "saved"
+    },
+    "growing_matched/s3101/g20": {
+      "precision": 0.84375,
+      "recall": 0.697998046875,
+      "density": 1.248291015625,
+      "coverage": 0.902099609375,
+      "mean_tokens": 220.724,
+      "truncated_fraction": 0.029,
+      "distinct_4gram_ratio": 0.7403102563629317,
+      "samples": "sampled"
+    },
+    "growing_matched/s3102/g00": {
+      "precision": 0.830322265625,
+      "recall": 0.614501953125,
+      "density": 1.2683919270833333,
+      "coverage": 0.87548828125,
+      "mean_tokens": 220.485,
+      "truncated_fraction": 0.061,
+      "distinct_4gram_ratio": 0.7438713998660416,
+      "samples": "saved"
+    },
+    "growing_matched/s3102/g01": {
+      "precision": 0.843017578125,
+      "recall": 0.62353515625,
+      "density": 1.2830403645833333,
+      "coverage": 0.880859375,
+      "mean_tokens": 220.482,
+      "truncated_fraction": 0.055,
+      "distinct_4gram_ratio": 0.7461359373989523,
+      "samples": "saved"
+    },
+    "growing_matched/s3102/g02": {
+      "precision": 0.835693359375,
+      "recall": 0.648681640625,
+      "density": 1.2764485677083333,
+      "coverage": 0.891357421875,
+      "mean_tokens": 217.27,
+      "truncated_fraction": 0.048,
+      "distinct_4gram_ratio": 0.7446804520091902,
+      "samples": "saved"
+    },
+    "growing_matched/s3102/g03": {
+      "precision": 0.8408203125,
+      "recall": 0.650634765625,
+      "density": 1.2661946614583333,
+      "coverage": 0.885498046875,
+      "mean_tokens": 225.696,
+      "truncated_fraction": 0.061,
+      "distinct_4gram_ratio": 0.7363416570438799,
+      "samples": "saved"
+    },
+    "growing_matched/s3102/g04": {
+      "precision": 0.84521484375,
+      "recall": 0.6689453125,
+      "density": 1.281982421875,
+      "coverage": 0.895751953125,
+      "mean_tokens": 223.383,
+      "truncated_fraction": 0.054,
+      "distinct_4gram_ratio": 0.7366979209874968,
+      "samples": "saved"
+    },
+    "growing_matched/s3102/g05": {
+      "precision": 0.845458984375,
+      "recall": 0.65478515625,
+      "density": 1.2618815104166667,
+      "coverage": 0.884765625,
+      "mean_tokens": 221.6,
+      "truncated_fraction": 0.058,
+      "distinct_4gram_ratio": 0.7406893382352941,
+      "samples": "saved"
+    },
+    "growing_matched/s3102/g06": {
+      "precision": 0.830078125,
+      "recall": 0.68115234375,
+      "density": 1.2398274739583333,
+      "coverage": 0.896484375,
+      "mean_tokens": 221.291,
+      "truncated_fraction": 0.049,
+      "distinct_4gram_ratio": 0.7364640044916725,
+      "samples": "saved"
+    },
+    "growing_matched/s3102/g07": {
+      "precision": 0.84375,
+      "recall": 0.664794921875,
+      "density": 1.2735188802083333,
+      "coverage": 0.892578125,
+      "mean_tokens": 219.403,
+      "truncated_fraction": 0.04,
+      "distinct_4gram_ratio": 0.740797481929221,
+      "samples": "saved"
+    },
+    "growing_matched/s3102/g08": {
+      "precision": 0.852294921875,
+      "recall": 0.677978515625,
+      "density": 1.2779134114583333,
+      "coverage": 0.898193359375,
+      "mean_tokens": 215.318,
+      "truncated_fraction": 0.039,
+      "distinct_4gram_ratio": 0.7405332248081091,
+      "samples": "saved"
+    },
+    "growing_matched/s3102/g09": {
+      "precision": 0.83740234375,
+      "recall": 0.671142578125,
+      "density": 1.242919921875,
+      "coverage": 0.891357421875,
+      "mean_tokens": 221.687,
+      "truncated_fraction": 0.059,
+      "distinct_4gram_ratio": 0.7351518464584472,
+      "samples": "saved"
+    },
+    "growing_matched/s3102/g10": {
+      "precision": 0.850830078125,
+      "recall": 0.67431640625,
+      "density": 1.2975260416666667,
+      "coverage": 0.907470703125,
+      "mean_tokens": 223.911,
+      "truncated_fraction": 0.049,
+      "distinct_4gram_ratio": 0.7327828075903434,
+      "samples": "saved"
+    },
+    "growing_matched/s3102/g11": {
+      "precision": 0.846435546875,
+      "recall": 0.660888671875,
+      "density": 1.3025716145833333,
+      "coverage": 0.893310546875,
+      "mean_tokens": 224.415,
+      "truncated_fraction": 0.053,
+      "distinct_4gram_ratio": 0.7388562484404418,
+      "samples": "saved"
+    },
+    "growing_matched/s3102/g12": {
+      "precision": 0.859375,
+      "recall": 0.657470703125,
+      "density": 1.3216145833333333,
+      "coverage": 0.90087890625,
+      "mean_tokens": 226.246,
+      "truncated_fraction": 0.063,
+      "distinct_4gram_ratio": 0.7329310763748279,
+      "samples": "saved"
+    },
+    "growing_matched/s3102/g13": {
+      "precision": 0.84765625,
+      "recall": 0.6767578125,
+      "density": 1.2635091145833333,
+      "coverage": 0.891357421875,
+      "mean_tokens": 223.47,
+      "truncated_fraction": 0.058,
+      "distinct_4gram_ratio": 0.7276302000273386,
+      "samples": "saved"
+    },
+    "growing_matched/s3102/g14": {
+      "precision": 0.849853515625,
+      "recall": 0.68017578125,
+      "density": 1.260498046875,
+      "coverage": 0.899658203125,
+      "mean_tokens": 224.204,
+      "truncated_fraction": 0.059,
+      "distinct_4gram_ratio": 0.7388784944869303,
+      "samples": "saved"
+    },
+    "growing_matched/s3102/g15": {
+      "precision": 0.848388671875,
+      "recall": 0.683349609375,
+      "density": 1.2699381510416667,
+      "coverage": 0.898193359375,
+      "mean_tokens": 226.071,
+      "truncated_fraction": 0.058,
+      "distinct_4gram_ratio": 0.7333105178073679,
+      "samples": "saved"
+    },
+    "growing_matched/s3102/g16": {
+      "precision": 0.849853515625,
+      "recall": 0.685546875,
+      "density": 1.2902018229166667,
+      "coverage": 0.903076171875,
+      "mean_tokens": 220.452,
+      "truncated_fraction": 0.055,
+      "distinct_4gram_ratio": 0.7411989725204664,
+      "samples": "saved"
+    },
+    "growing_matched/s3102/g17": {
+      "precision": 0.846435546875,
+      "recall": 0.6826171875,
+      "density": 1.2867838541666667,
+      "coverage": 0.899169921875,
+      "mean_tokens": 224.142,
+      "truncated_fraction": 0.05,
+      "distinct_4gram_ratio": 0.7344850142180956,
+      "samples": "saved"
+    },
+    "growing_matched/s3102/g18": {
+      "precision": 0.85546875,
+      "recall": 0.680419921875,
+      "density": 1.294189453125,
+      "coverage": 0.902587890625,
+      "mean_tokens": 220.907,
+      "truncated_fraction": 0.044,
+      "distinct_4gram_ratio": 0.7383671343017976,
+      "samples": "saved"
+    },
+    "growing_matched/s3102/g19": {
+      "precision": 0.8447265625,
+      "recall": 0.677490234375,
+      "density": 1.2657877604166667,
+      "coverage": 0.8974609375,
+      "mean_tokens": 227.616,
+      "truncated_fraction": 0.061,
+      "distinct_4gram_ratio": 0.7333017315397825,
+      "samples": "saved"
+    },
+    "growing_matched/s3102/g20": {
+      "precision": 0.8466796875,
+      "recall": 0.676025390625,
+      "density": 1.2710774739583333,
+      "coverage": 0.89990234375,
+      "mean_tokens": 220.012,
+      "truncated_fraction": 0.052,
+      "distinct_4gram_ratio": 0.7383710164250135,
+      "samples": "sampled"
+    }
+  },
+  "settings": {
+    "stories": 4096,
+    "k": 3,
+    "embedder": "ts2-scratch12-f50/initial_s3100/g00",
+    "sample_seed": 271828,
+    "feature": "mean final hidden state over story tokens"
+  },
+  "learners": [
+    {
+      "key": "fresh",
+      "label": "Fresh-only (no memory)",
+      "task": "fresh_reset",
+      "color": "#168A80",
+      "seeds": [
+        3100,
+        3101
+      ]
+    },
+    {
+      "key": "unregularized",
+      "label": "Unregularized",
+      "task": "unregularized",
+      "color": "#D66545",
+      "seeds": [
+        3100,
+        3101
+      ]
+    },
+    {
+      "key": "growing_scratch",
+      "label": "Growing anchor, from scratch",
+      "task": "klgrowctx2ep2",
+      "color": "#6654A3",
+      "seeds": [
+        3100,
+        3101
+      ]
+    },
+    {
+      "key": "growing_matched",
+      "label": "Growing anchor, warm start + matched masks",
+      "task": "wm_grow",
+      "color": "#C08A1E",
+      "seeds": [
+        3100,
+        3101,
+        3102
+      ]
+    }
+  ],
+  "real_stories": {
+    "mean_tokens": 216.857,
+    "truncated_fraction": 0.028,
+    "distinct_4gram_ratio": 0.7444951305336447
+  },
+  "real_vs_real": {
+    "precision": 0.798095703125,
+    "recall": 0.80859375,
+    "density": 0.9652506510416666,
+    "coverage": 0.87158203125
+  }
+}

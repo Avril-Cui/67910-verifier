@@ -104,26 +104,26 @@ We contribute to the area of model collapse under synthetic self-recursion in fo
 \section{Setting}
 \label{sec:setup}
 
-\paragraph{Generation process.} Let $P_\star$ be a fixed target distribution and $\mathcal A$ a learning procedure. Generation~0 fits $N$ real observations. Each later generation receives $fN$ fresh real observations and fills the rest of its budget with samples from its previous model,
+\paragraph{Generation process.} Let $P_\star$ be a fixed target distribution and $\mathcal A$ a learning procedure. Generation~0 fits $N$ real observations. Each later generation receives $fN$ fresh real observations, fills the rest of its budget with samples from its previous model,
 \begin{equation}
 D_n^{\mathrm{real}}\sim P_\star^{\otimes fN},\qquad D_n^{\mathrm{syn}}\sim\widehat P_{n-1}^{\otimes(1-f)N},
 \label{eq:generation}
 \end{equation}
-and fits $\widehat P_n=\mathcal A(D_n^{\mathrm{real}}\cup D_n^{\mathrm{syn}})$. Every fit uses exactly $N$ examples, and $M_n=N(1+fn)$ real observations have arrived by generation $n$. The learner sees only the current batch, without provenance labels or the mixture ratio, discards it after fitting, and keeps only the fitted model, which generates the next synthetic batch. $P_\star$ and provenance are used only by the simulator and the evaluator.
+and fits $\widehat P_n=\mathcal A(D_n^{\mathrm{real}}\cup D_n^{\mathrm{syn}})$. Every fit uses exactly $N$ examples, and $M_n=N(1+fn)$ real observations have arrived by generation $n$. The learner sees only the current batch, without provenance labels or the mixture ratio, discards its training set after fitting, and keeps only the fitted model, which generates the next synthetic batch. $P_\star$ and provenance are used only by the simulator and the evaluator.
 
 \paragraph{Risk and effective sample size.} Following \citet{dohmatob2024tale}, we measure collapse through learning curves. Let $\mathcal R_n=\E[\KL(P_\star\|\widehat P_n)]$ be the risk at generation $n$, and $\mathcal R_{\mathrm{real}}(m)$ the risk of the same procedure fit to $m$ real observations. The \emph{effective sample size} $\meff(n)=\mathcal R_{\mathrm{real}}^{-1}(\mathcal R_n)$ is the number of real observations needed to match the current risk, and the \emph{efficiency} $\eta_n=\meff(n)/M_n$ compares it with all the real data received.
 
-\begin{definition}[Degradation, saturation and scaling collapse]
+\begin{definition}[Model collapse]
 \label{def:collapse}
-A recursive learning procedure (i)~\emph{degrades} if $\liminf_n\mathcal R_n>\mathcal R_0$; (ii)~\emph{saturates} if $\sup_n\meff(n)<\infty$; (iii)~exhibits \emph{scaling collapse} if $\eta_n\to0$.
+A recursive learning procedure (i)~\emph{degrades} if $\liminf_n\mathcal R_n>\mathcal R_0$; (ii)~\emph{saturates} if $\sup_n\meff(n)<\infty$; (iii)~exhibits \emph{vanishing efficiency} if $\eta_n\to0$.
 \end{definition}
-Each condition implies the next. Saturation is not caused by synthetic data alone: a memoryless learner refit on $N$ fresh observations every generation saturates at $\meff=N$. The question is whether a fixed-budget learner can do better.
+Each condition implies the next. Saturation is not caused by synthetic data alone: a memoryless learner refit on $N$ fresh observations every generation \emph{saturates} at $\meff=N$. The question is whether a fixed-budget learner can do better.
 
 % ===========================================================================
 \section{Method: KL-Anchored Recursion}
 \label{sec:method}
-
-Generation $n$ minimizes
+\paragraph{Anchoring to the previous model.} At generation $n$
+, we fit the current batch while penalizing changes in the model's predictions with a term anchoring to the previous generation:
 \begin{equation}
 \begin{aligned}
 \mathcal L_n(\theta)={}&\widehat{\mathcal L}(\theta;D_n)\\
