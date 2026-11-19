@@ -157,28 +157,28 @@ The factor $1-fa_n$ is the share of the previous error carried forward, and the 
 
 \begin{proposition}[Constant anchor]
 \label{prop:constant}
-For constant $\lambda\ge0$, let $\rho_\lambda=1-f/(1+\lambda)$. Then $\mathcal R_n=\rho_\lambda^{2n}\sigma^2+(1-\rho_\lambda^{2n})\mathcal R_\infty$ with $\mathcal R_\infty=\sigma^2/(f[2(1+\lambda)-f])$, and $\mathcal R^{(\lambda)}_n\le\mathcal R^{(0)}_n$ for all $n$. Hence $\meff(n)\to Nf[2(1+\lambda)-f]$.
+For constant $\lambda\ge0$, let $\rho_\lambda=1-f/(1+\lambda)$ denote the fraction of previous generation's error that survives into the next one. Then, $\mathcal R_n=\rho_\lambda^{2n}\sigma^2+(1-\rho_\lambda^{2n})\mathcal R_\infty$ with $\mathcal R_\infty=\sigma^2/(f[2(1+\lambda)-f])$, and $\mathcal R^{(\lambda)}_n\le\mathcal R^{(0)}_n$ for all $n$. Hence $\meff(n)\to Nf[2(1+\lambda)-f]$.
 \end{proposition}
-For $N=200$ and $f=0.2$, the limit is 72 effective samples without anchoring and 872 with $\lambda=10$: a twelvefold gain, but bounded while $M_n$ grows. The limit exceeds $N$ once $\lambda>(1+f^2)/(2f)-1$, so a moderate anchor prevents degradation, but every constant anchor saturates; this is the weighting error.
+For $N=200$ and $f=0.2$, the limit is 72 effective samples without anchoring and 872 with $\lambda=10$: a twelvefold gain, but bounded while $M_n$ grows. The limit exceeds $N$ once $\lambda>(1+f^2)/(2f)-1$, so a moderate anchor prevents degradation, but every constant anchor saturates; this is the weighting error: it gives the inherited model a fixed weight, although the evidence behind that model keeps growing.
 
 \begin{proposition}[Growing anchor]
 \label{prop:schedule}
-The schedule $a_n=f/(1+nf^2)$, i.e.\ $\lambda_n=(1+nf^2)/f-1$, minimizes $\mathcal R_n$ at every $n$ over all schedules, and gives $\mathcal R_n=\sigma^2/(1+nf^2)$. Hence $\meff(n)=N(1+nf^2)$ and $\eta_n=(1+nf^2)/(1+nf)\to f$.
+The schedule $a_n=f/(1+nf^2)$, i.e.\ $\lambda_n=(1+nf^2)/f-1$, minimizes $\mathcal R_n$ at every $n$ over all schedules, and gives $\mathcal R_n=\sigma^2/(1+nf^2)$. Hence, $\meff(n)=N(1+nf^2)$ and $\eta_n=(1+nf^2)/(1+nf)\to f>0$, so the learner avoids vanishing efficiency.
 \end{proposition}
-The step decays as $a_n\approx1/(fn)$, the Robbins--Monro rate. The limit $f$ is the price of the synthetic rows. A learner that knew which rows were fresh could discard the rest and average only real data; it would use every real observation, with $\meff(n)=N(1+nf)=M_n$ and $\eta_n=1$. Without provenance the synthetic rows stay in every batch and their noise cannot be removed, so each generation's $fN$ fresh rows add only $f^2N$ effective samples, a fraction $f$ of their value, and no schedule recovers the rest. The exact schedule needs $f$; what generalizes is its linear growth: any $\lambda_n\approx cn$ with $0<c<2f$ gives $\eta_n\to c(2f-c)/f>0$ (\cref{app:proofs}).
+The step decays as $a_n\approx1/(fn)$, the Robbins--Monro rate. The limit $f$ is the price of the synthetic rows. A learner that knew which rows were fresh could discard the rest and average only real data; it would use every real observation, with $\meff(n)=N(1+nf)=M_n$ and $\eta_n=1$. Without provenance, the synthetic rows stay in every batch and their noise cannot be removed, so each generation's $fN$ fresh rows add only $f^2N$ effective samples, a fraction $f$ of their value, and no schedule recovers the rest. The exact schedule needs $f$; what generalizes is its linear growth: any $\lambda_n\approx cn$ with $0<c<2f$ gives $\eta_n\to c(2f-c)/f>0$ (\cref{app:proofs}).
 
-\paragraph{Inexact copying.} The analysis assumes the penalized fit is solved exactly, so the new model inherits the old one without loss. If the previous model can only be matched approximately, each generation adds a copy loss $\tau_n^2$ before the update:
+\paragraph{Inexact copying.} The analysis assumes the penalized fit is solved exactly, so the new model inherits the old one without loss. If the previous model can only be matched approximately, as when a neural network is trained from scratch to imitate its predecessor, each generation adds a copy loss $\tau_n^2$ before the update:
 \begin{equation}
 \mathcal R_n=(1-fa_n)^2\bigl(\mathcal R_{n-1}+\tau_n^2\bigr)+a_n^2\sigma^2.
 \label{eq:inexact}
 \end{equation}
-With $f=0$ and no data term, \eqref{eq:inexact} reduces to $\mathcal R_n=\mathcal R_{n-1}+\tau_n^2$: the copy-only control measures $\tau_n^2$ directly.
+With $f=0$ and no data term, \eqref{eq:inexact} reduces to $\mathcal R_n=\mathcal R_{n-1}+\tau_n^2$, so the copy-only control measures $\tau_n^2$ directly.
 
 \begin{proposition}[Ceiling under copy loss]
 \label{prop:inexact}
-Under \eqref{eq:inexact} with $a_n$ free to vary: (i)~if $\tau_n^2\ge\tau^2>0$ for all $n$, then every schedule has $\liminf_n\mathcal R_n\ge\mathcal R^\star=\tfrac12\bigl(-\tau^2+\sqrt{\tau^4+4\sigma^2\tau^2/f^2}\bigr)$, so $\limsup_n\meff(n)/N\le\sigma^2/\mathcal R^\star\approx f\sigma/\tau$ and the learner saturates; (ii)~if $\tau_n^2=O(n^{-2})$, the schedule of \cref{prop:schedule} keeps $\mathcal R_n=O(1/n)$, so $\eta_n$ stays bounded away from zero.
+Under \eqref{eq:inexact} with $a_n$ free to vary: (i)~if $\tau_n^2\ge\tau^2>0$ for all $n$, then every schedule has $\liminf_n\mathcal R_n\ge\mathcal R^\star=\tfrac12\bigl(-\tau^2+\sqrt{\tau^4+4\sigma^2\tau^2/f^2}\bigr)$, so $\limsup_n\meff(n)/N\le\sigma^2/\mathcal R^\star\approx f\sigma/\tau$, and no schedule does better than saturate; (ii)~if $\tau_n^2=O(n^{-2})$, the schedule of \cref{prop:schedule} keeps $\mathcal R_n=O(1/n)$, so $\eta_n$ stays bounded away from zero, and the growing anchor still avoids vanishing efficiency.
 \end{proposition}
-Halving $\tau$ roughly doubles the best achievable effective sample size. A growing anchor helps only while the copy is accurate: under a constant $\tau^2$ the optimal schedule grows and then levels off, and a schedule that keeps growing piles up copy loss and turns down. Avoiding scaling collapse requires the copy to become more faithful over time, the analogue of summable errors in inexact proximal methods \citep{rockafellar1976monotone,schmidt2011inexact}. The same applies to any systematic error the fit adds every generation: for KDE, each refit adds kernel variance $h^2$, and anchoring slows the approach to the resulting smoothing bias but cannot remove it (\cref{app:kde}).
+A growing anchor helps only while the copy is accurate: under a constant $\tau^2$, the optimal schedule grows and then levels off, while a schedule that keeps growing piles up copy loss, turns down, and eventually degrades. Avoiding all three levels of model collapse requires the copy to become more faithful over time, the analogue of summable errors in inexact proximal methods \citep{rockafellar1976monotone,schmidt2011inexact}. The same applies to any systematic error the fit adds every generation: for KDE, each refit adds kernel variance $h^2$, and anchoring slows the approach to the resulting smoothing bias but cannot remove it (\cref{app:kde}).
 
 % ===========================================================================
 \section{Tractable Models}
