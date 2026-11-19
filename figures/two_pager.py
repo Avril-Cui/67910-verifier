@@ -69,7 +69,7 @@ METHODS = [('fresh_only', 'Fresh-only (200 real)', FRESH, '--'), ('mixed_unregul
 
 def tractable():
     METHODS[-1] = ('method2_growing', f'Growing KL anchor ({NAMES["p2"]})', GROW, '-')
-    fig, axes = plt.subplots(1, 3, figsize=(6.8, 2.25))
+    fig, axes = plt.subplots(1, len(CASES), figsize=(6.8, 2.25))
     fig.subplots_adjust(left=.075, right=.985, bottom=.3, top=.8, wspace=.3)
     for ax, (rel, risk, title, sub) in zip(axes, CASES):
         lam = json.loads((ROOT / rel / 'run.json').read_text())['strength']

@@ -7,8 +7,8 @@
 Writes writeup/final/fig_tractable.pdf, fig_lm.pdf, fig_lm_baselines.pdf and fig_growing_measured.pdf.
 
 fig_tractable.pdf is the two-pager figure with the final paper's result names (Props. 5.1-5.3, Eq. (5)), drawn over
-300 generations with the growing anchor in all three panels. It reads results_growing/ in logistic_regression/,
-gaussian/ and kde/, written by each family's growing_simulate.py.
+300 generations with the growing anchor, for logistic regression and the Gaussian (the final paper leaves KDE out).
+It reads results_growing/ in logistic_regression/ and gaussian/, written by each family's growing_simulate.py.
 The three TinyStories figures are drawn here from the 12-generation from-scratch runs:
   reports/tinystory_scratch12_summary.json   baselines, the four copy-only controls and six anchored learners
   figures/data/long_summary.json             lambda=5 with both copying fixes
@@ -29,9 +29,9 @@ from two_pager import (DARK, FRESH, GOLD, GREY, GROW_LAMS, GROWN, LILAC, LONG, N
 
 tp.OUT = tp.HERE.parent / 'writeup' / 'final'
 NAMES.update(p1='Prop. 5.1', p2='Prop. 5.2', p3='Prop. 5.3', eq='Eq. (5)')
-for k, folder in enumerate(('logistic_regression/results_growing/balanced', 'gaussian/results_growing',
-                            'kde/results_growing')):                 # 300 generations, four learners each
-    tp.CASES[k] = (folder,) + tp.CASES[k][1:]
+# The final paper shows logistic regression and the Gaussian (300 generations, four learners each); KDE is not in it.
+tp.CASES[:] = [(folder,) + case[1:] for folder, case in zip(
+    ('logistic_regression/results_growing/balanced', 'gaussian/results_growing'), tp.CASES)]
 tp.HORIZON = 300
 tp.RISK_LABEL = r'Risk $\mathcal{R}_n$ (nats)'      # the paper's name for the true-to-model KL
 

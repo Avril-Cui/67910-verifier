@@ -1,0 +1,45 @@
+{
+  "selected_bandwidth": 0.4,
+  "candidates": [
+    {
+      "bandwidth": 0.15,
+      "validation_nll": 1.9465302393027235,
+      "se": 0.03754166792582105
+    },
+    {
+      "bandwidth": 0.25,
+      "validation_nll": 1.862976277370024,
+      "se": 0.02246089261825627
+    },
+    {
+      "bandwidth": 0.4,
+      "validation_nll": 1.8346768169014058,
+      "se": 0.0033848553711461446
+    },
+    {
+      "bandwidth": 0.5,
+      "validation_nll": 1.8435569549148887,
+      "se": 0.0035063375217071788
+    },
+    {
+      "bandwidth": 0.6,
+      "validation_nll": 1.8596208581420535,
+      "se": 0.0036175426700510317
+    },
+    {
+      "bandwidth": 0.8,
+      "validation_nll": 1.9066648902844328,
+      "se": 0.003571525596193263
+    },
+    {
+      "bandwidth": 1.0,
+      "validation_nll": 1.9640941090162178,
+      "se": 0.003269253239984716
+    }
+  ],
+  "validation_trajectories": 30,
+  "validation_seed": 122025,
+  "rounds": 100,
+  "cells": 512,
+  "criterion": "Minimum final sampled NLL of the fresh-only learner on independent validation data."
+}
