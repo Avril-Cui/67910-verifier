@@ -60,28 +60,34 @@ def band(ax, lams, color):
 
 
 def lm_main():
-    fig, ax = plt.subplots(1, 3, figsize=(6.8, 1.95), gridspec_kw=dict(width_ratios=[1.3, 1, 1]))
-    fig.subplots_adjust(left=.065, right=.985, bottom=.21, top=.89, wspace=.33)
+    fig, ax = plt.subplots(1, 3, figsize=(6.8, 2.5), gridspec_kw=dict(width_ratios=[1.3, 1, 1]))
+    fig.subplots_adjust(left=.065, right=.985, bottom=.365, top=.912, wspace=.33)
+    # No text inside the panels: each panel's key sits below it, with every name in its line's colour (as in fig_lm_warm).
+    below = dict(loc='upper center', bbox_to_anchor=(.5, -.27), frameon=False, fontsize=6.6, labelcolor='linecolor',
+                 handlelength=2.1, columnspacing=1.2, labelspacing=.3, handletextpad=.5, borderaxespad=0)
     a = ax[0]
     n = np.arange(G + 1)
-    a.plot(n, [theory(5, k) for k in n], color=GREY, ls=':', lw=1.2)
     a.axhline(CEILING, color=INK, ls='--', lw=.8)
-    band(a, [5] * G, DARK)
-    for key, c, ls, mk in [('Mixed unregularized', UNREG, '-', 'o'), ('Fresh-only reset', FRESH, '--', 's'),
-                           ('kl5', LILAC, '-', '^'), ('kl5ctx2ep2', DARK, '-', 'D')]:
-        a.plot(n, M(key), color=c, ls=ls, marker=mk, ms=2.6, lw=1.5 if c != DARK else 1.9,
-               markeredgecolor='white', markeredgewidth=.4)
-    lab = dict(fontsize=6.6)   # direct labels, each in its line's colour
-    a.text(5.9, 2.2, f'{NAMES["p1"]} (exact)', ha='right', va='center', color=GREY, **lab)
-    a.text(G - .1, CEILING + .03, f'{NAMES["p3"]} ceiling', ha='right', va='bottom', color=INK, **lab)
-    a.text(G - .1, 1.56, f'{NAMES["eq"]} range', ha='right', va='bottom', color=DARK, **lab)
-    a.text(4.7, 1.49, 'Both fixes', ha='left', va='bottom', color=DARK, **lab)
-    a.text(5.0, 1.045, 'Reset', ha='center', va='bottom', color=FRESH, **lab)
-    a.text(8.4, .775, 'Original', ha='right', va='top', color=LILAC, **lab)
-    a.text(G - .1, .62, 'Unreg.', ha='right', va='top', color=UNREG, **lab)
+    # Eq. (5) driven by the both-fixes control's copy loss at every generation (no fitted parameters): the copy loss
+    # persists, so both anchored learners are predicted to peak early and then fall.
+    for lams, color in (([5] * G, DARK), (GROW_LAMS, GOLD)):
+        a.plot(n, lossy(lams, TAU), color=color, ls='-.', lw=.9)
+    learners = []
+    for key, name, c, ls, mk in [(None, 'Growing, both fixes', GOLD, '-', 'v'),
+                                  ('kl5ctx2ep2', 'Constant, both fixes', DARK, '-', 'D'),
+                                  ('kl5', 'Constant, no fixes', LILAC, '-', '^'),
+                                  ('Fresh-only reset', 'Fresh-only', FRESH, '--', 's'),
+                                  ('Mixed unregularized', 'Unregularized', UNREG, '-', 'o')]:
+        y = np.array(GROWN['measured_meff_over_N']) if key is None else M(key)
+        learners += a.plot(n, y, color=c, ls=ls, marker=mk, ms=2.6, lw=1.9 if c in (DARK, GOLD) else 1.5,
+                           markeredgecolor='white', markeredgewidth=.4, label=name)
     a.axhline(1, color=GREY, lw=.5, zorder=0)
+    # Filled column by column: the anchored learners and Eq. (5) on the left, the baselines and the ceiling on the right.
+    a.legend(handles=learners[:3] + [Line2D([], [], color=INK, lw=.9, ls='-.', label=f'{NAMES["eq"]} prediction')]
+             + learners[3:] + [Line2D([], [], ls='', label=' '),
+                               Line2D([], [], color=INK, lw=.8, ls='--', label=f'{NAMES["p3"]} ceiling')], ncol=2, **below)
     a.set(xlabel='Generation $n$', ylabel=r'$m_{\mathrm{eff}}/N$', title='(a) Effective sample size',
-          xlim=(0, G), ylim=(.5, 2.35))
+          xlim=(0, G), ylim=(.5, 2), yticks=[.5, 1, 1.5, 2])
     tidy(a, range(0, G + 1, 2))
 
     b = ax[1]
@@ -91,7 +97,7 @@ def lm_main():
         b.plot(range(1, G + 1), copy_loss(key), color=c, marker=m, ms=2.8, lw=1.3, label=name)
     b.axhline(0, color='#7D8793', lw=.7)
     b.set(xlabel='Generation $n$', ylabel=r'Copy loss $\tau_n^2$', title='(b) Copy-only controls', ylim=(-.09, .31))
-    b.legend(loc='lower right', frameon=False, fontsize=6.3, labelspacing=.25, handlelength=1.8)
+    b.legend(ncol=2, **below).get_texts()[3].set_color('#777777')      # the line's own grey is too light for text
     tidy(b, range(2, G + 1, 2))
 
     c = ax[2]
@@ -110,7 +116,7 @@ def lm_main():
     c.legend(handles=[Line2D([], [], marker='o', ls='', color=DARK, ms=3.5, label=rf'$\lambda=5$, {NAMES["eq"]}'),
                       Line2D([], [], marker='o', ls='', color=GOLD, ms=3.5, label=rf'$\lambda=2$, {NAMES["eq"]}'),
                       Line2D([], [], marker='x', ls='', color='#BBBBBB', ms=3.5, label=f'{NAMES["p1"]} (exact)')],
-             loc='lower right', frameon=False, fontsize=6.3, labelspacing=.25, handletextpad=.2)
+             ncol=1, **{**below, 'handletextpad': .1}).get_texts()[2].set_color('#777777')
     tidy(c)
     save(fig, 'fig_lm.pdf')
 
