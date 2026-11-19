@@ -12,6 +12,7 @@ from .analysis import Curve
 from .common import (BOS, DATA_KEYS, EOS, check_recursion, config, file_hash, growing_meff, lossy_meff,
                      read, reference_rows, rows_needed, tasks, theory_meff, variant,
                      variant_strength, write)
+from .diversity import precision_recall
 from .experiment import inputs, plan, report, submit
 from .model import GPT, fit, learning_rate, seed_all, token_losses
 from .run import run
@@ -56,6 +57,18 @@ def fixture(root, c, count=40):
 
 
 class TinyStoryV2Tests(unittest.TestCase):
+    def test_precision_recall_extremes(self):
+        g = torch.Generator().manual_seed(0)
+        real = torch.randn(200, 8, generator=g)
+        same = precision_recall(real, real.clone())
+        self.assertEqual((same['precision'], same['recall']), (1.0, 1.0))
+        far = precision_recall(real, real + 100)
+        self.assertEqual((far['precision'], far['recall']), (0.0, 0.0))
+        # Every generated point next to one real point: plausible samples (precision) with no coverage (recall).
+        collapsed = precision_recall(real, real[:1] + 1e-3 * torch.randn(200, 8, generator=g))
+        self.assertGreater(collapsed['precision'], .9)
+        self.assertLess(collapsed['recall'], .1)
+
     def test_theory_matches_proposition(self):
         self.assertAlmostEqual(theory_meff(.5, 5, 0), 1.0)
         self.assertAlmostEqual(theory_meff(.5, 5, 4), 1.707, places=3)

@@ -1,0 +1,29 @@
+{
+  "case": "gaussian",
+  "strength": 20.0,
+  "growing_schedule": "lambda_n = (1 + n f^2)/f - 1, f = fresh/batch",
+  "source": "gaussian/results_lambda_grid5",
+  "config": {
+    "batch": 200,
+    "fresh": 40,
+    "rounds": 300,
+    "d": 5,
+    "test_size": 2048,
+    "reference_size": 256,
+    "ridge": 0.0001
+  },
+  "trajectories": 200,
+  "test_seed": 112025,
+  "metrics": [
+    "excess_nll",
+    "reverse_kl",
+    "mean_squared_error",
+    "variance_ratio"
+  ],
+  "saved_learners_excess_nll": {
+    "generations_compared": 101,
+    "max_trajectory_difference": 1.7208456881689926e-15,
+    "max_mean_curve_difference": 1.6653345369377348e-16,
+    "max_relative_mean_curve_difference": 5.0593059654138046e-15
+  }
+}

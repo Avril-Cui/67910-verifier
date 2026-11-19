@@ -60,11 +60,12 @@ python3 -m kde.run --plot-only
 python3 -m kde.audit
 ```
 
-`python3 -m kde.growing_simulate` re-simulates the saved test trajectories with a fourth learner whose
-anchor grows as $\lambda_n=(1+nf^2)/f-1$ (pass `methods=METHODS + (GROWING,)` to `simulate`) and writes
-scalar metrics for all four learners to `results_growing/`. Here the growing anchor does worse than the
-constant one (grid KL $0.084$ against $0.058$ at generation 100): its strength stays below 30 for the
-first 100 generations, so it approaches the smoothing-bias fixed point sooner.
+`python3 -m kde.growing_simulate` re-simulates the saved test trajectories for 300 generations with a
+fourth learner whose anchor grows as $\lambda_n=(1+nf^2)/f-1$ (pass `methods=METHODS + (GROWING,)` to
+`simulate`) and writes scalar metrics for all four learners to `results_growing/`. Here the growing
+anchor does worse than the constant one at every generation (grid KL $0.084$ against $0.058$ at
+generation 100, $0.091$ against $0.088$ at generation 300): its strength stays below 30 for the first
+130 generations, so it approaches the smoothing-bias fixed point sooner, and both end near it.
 
 Outputs: `results/kde.png`, `results/summary.csv`, `results/run.json` (both
 validation sweeps, settings, seeds, source hash), and `results/trajectories.npz`.

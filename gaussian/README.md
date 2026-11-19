@@ -49,6 +49,13 @@ python3 -m gaussian.audit
 python3 -m unittest gaussian.tests -v
 ```
 
+## 300 generations
+
+`python3 -m gaussian.growing_simulate` extends the four learners of `results_lambda_grid5/` (constant
+$\lambda=20$ and the growing anchor $\lambda_n=(1+nf^2)/f-1$) to 300 generations and writes scalar
+metrics to `results_growing/`. `gaussian/eta_simulate.py` is the 300-generation run with constant
+$\lambda=10$ and a Monte Carlo calibration curve, used for the effective-sample-size figure.
+
 `core.py` implements both MLE baselines and the exact Method 2 update;
 `results/` contains the saved case directly, including raw means/covariances,
 shards, configuration and audits. [Result report](../reports/gaussian.md).

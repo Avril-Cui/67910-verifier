@@ -85,7 +85,7 @@ These two conditions give a testable prediction of where a learner stops improvi
 We contribute to the area of model collapse under synthetic self-recursion in four ways:
 \begin{enumerate}
 \item \textbf{Conditions for avoiding each level of collapse} (\cref{sec:analysis}). A moderate constant anchor prevents degradation but saturates. The growing anchor $\lambda_n=(1+nf^2)/f-1$ is optimal at every generation for a Gaussian mean, and to first order for regular models, and gives $\meff(n)=N(1+nf^2)$, with efficiency tending to $f$. A persistent copy loss $\tau^2$ caps $\meff/N$ at about $f\sigma/\tau$ for every schedule.
-\item \textbf{Confirmation where inheritance is exact} (\cref{sec:tractable}). In logistic regression and a 5-D Gaussian, a constant anchor reverses degradation, and the growing anchor improves on it at every generation; the recursion predicts the measured risk of both to within about 10\%. In the Gaussian, the growing anchor avoids all three levels of collapse: it tracks the linear prediction for 300 generations, with efficiency $0.215$ against a predicted $0.213$.
+\item \textbf{Confirmation where inheritance is exact} (\cref{sec:tractable}). In logistic regression and a 5-D Gaussian, a constant anchor reverses degradation but saturates, and the recursion predicts the measured risk to within about 10\%. The growing anchor avoids all three levels of collapse in both: its effective sample size tracks the linear prediction for 300 generations, with efficiency $0.215$ and $0.208$ against a predicted $0.213$.
 \item \textbf{Saturation predicted from measured copy loss} (\cref{sec:lm-scratch}). In an 8.6M-parameter GPT on TinyStories, a sufficiently faithful anchor turns degradation into improvement ($1.42N$ effective samples against $0.68N$ without an anchor), and through generation 6 the recursion, driven by the copy-only control, predicts the learner within $0.10N$ with no fitted parameters.
 \item \textbf{Beyond the plateau} (\cref{sec:lm-warm}). With a warm start and matched dropout masks, the anchor is exact (\cref{lem:matched}), and the growing anchor improves through all 20 generations on three seeds. It reaches $3.44N$, while the same learner with a small copy loss stalls at $2.0N$. Its efficiency is still falling slowly, so whether the language model avoids vanishing efficiency remains open, but up to generation 20, the model's effective sample size is still increasing.
 \end{enumerate}
@@ -94,7 +94,7 @@ We contribute to the area of model collapse under synthetic self-recursion in fo
 \section{Related Work}
 \label{sec:related}
 
-\paragraph{Model collapse.} Recursive training on model outputs loses the tails of the distribution and degrades the model \citep{shumailov2024collapse}, and mixing in fresh real data slows but does not stop this \citep{alemohammad2024mad}. \citet{dohmatob2024demystified,dohmatob2024tale,dohmatob2025strong} analyze collapse through learning curves and scaling laws, the view we adopt, and show that even a small fraction of synthetic data can change the scaling of the error. Accumulating rather than replacing data avoids collapse \citep{gerstgrasser2024inevitable,kazdan2025collapse} at a cost that grows every generation. Under a fixed mixture without provenance, the risk converges to a constant multiple of the single-generation risk \citep{bakshi2026collapse,he2025recursive}; \citet{he2025recursive} stabilize the recursion by reweighting, which requires provenance labels, and verification-based methods \citep{feng2025beyond,yi2026escaping,fu2025selfverification} use an external judge. \citet{dale2026synthetic} argue that synthetic data cannot add information beyond what it is generated from. Our setting keeps the fixed budget and the lack of provenance, and changes only how the inherited model is used.
+\paragraph{Model collapse.} \citet{shumailov2024collapse} defined model collapse: when each generation is trained only on the outputs of the one before it, so that synthetic data replace real data, the model loses the tails of the distribution and degrades with every generation. Later work asks how real data change this. \citet{gerstgrasser2024inevitable} and \citet{kazdan2025collapse} show that accumulation, which keeps the original real data and adds every generation's synthetic data to the training set, avoids collapsing to a fully-degraded distribution, and the error levels off at a bounded value. \citet{alemohammad2024mad} show that replenishing the data with fresh real samples in every generation also stops the degradation, at the cost of a continuing supply of real data and a growing training set at every generation, and leaves the model at a level set by the share of fresh data. \citet{dohmatob2024demystified,dohmatob2024tale,dohmatob2025strong} analyze collapse through learning curves and scaling laws and show that even a small fraction of synthetic data can change how the error scales with the amount of data; \citet{dale2026synthetic} argue that synthetic data cannot add information beyond what it is generated from. When trained under a fixed mixture without provenance, the risk converges to a constant multiple of the single-generation risk \citep{bakshi2026collapse,he2025recursive}. \citet{he2025recursive} stabilize the recursion by reweighting, which requires provenance labels, and verification-based methods \citep{feng2025beyond,yi2026escaping,fu2025selfverification} use an external judge. Our setting keeps the fixed budget and the lack of provenance, and changes only how the inherited model is used.
 
 \paragraph{Distillation and continual learning.} Our anchor is a distillation loss from the previous generation \citep{hinton2015distilling,kim2016sequence}. Students often fail to match their teachers' predictions even when they could \citep{stanton2021distillation}; matching improves with long training and with teacher and student seeing the same view of each input \citep{beyer2022knowledge}, which is the role our matched dropout masks play. Repeated self-distillation changes the effective regularization \citep{mobahi2020selfdistillation}, and a student of the same architecture can outperform its teacher \citep{furlanello2018born}, which we observe at the first generation. Penalties toward a previous model are standard in continual learning: Learning without Forgetting distills from the previous network \citep{li2018lwf}, elastic weight consolidation uses the Fisher-weighted quadratic \citep{kirkpatrick2017ewc} that approximates our KL to second order, and self-distillation can support continual learning \citep{shenfeld2026selfdistillation}. Replay methods store data or logits \citep{shin2017generative,buzzega2020dark}, which our setting excludes. Consistency between two dropout passes of the same network is used for regularization \citep{liang2021rdrop,tarvainen2017mean}; we use matched masks between two different networks to make an anchor exact.
 
@@ -187,29 +187,26 @@ Halving $\tau$ roughly doubles the best achievable effective sample size. A grow
 \begin{figure*}[t]
   \centering
   \includegraphics[width=0.93\textwidth]{fig_tractable.pdf}
-  \caption{Tractable models, $N=200$ per generation with 40 fresh ($f=0.2$), 100 generations, 200 trajectories ($\pm1$ SE). True-to-model KL. Without anchoring, KL rises in all three models. A constant anchor lowers KL for logistic regression and the Gaussian, and the growing anchor improves further on both. For KDE, anchoring slows the rise but leaves the smoothing bias; the growing anchor is weaker than $\lambda=30$ over these generations and slows it less.}
+  \caption{Tractable models, $N=200$ per generation with 40 fresh ($f=0.2$), 300 generations, 200 trajectories ($\pm1$ SE). True-to-model KL. Without anchoring, KL rises in all three models. A constant anchor lowers KL for logistic regression and the Gaussian, and the growing anchor improves further on both. For KDE, anchoring slows the rise but leaves the smoothing bias; the growing anchor is weaker than $\lambda=30$ for the first 130 generations and slows it less.}
   \label{fig:tractable}
 \end{figure*}
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.93\textwidth]{fig_gaussian_eta.pdf}
-  \caption{Gaussian density fitting over 300 generations ($d=5$, full covariance, $N=200$, $f=0.2$, 200 trajectories; band: 95\% interval of the mean). (a)~Effective sample size, from a Monte Carlo learning curve of plain fits on $m$ real rows. (b)~Efficiency $\eta_n=\meff/M_n$. Dotted: the exact-copy recursion \eqref{eq:risk} (\cref{prop:constant,prop:schedule}). The growing anchor grows linearly and its efficiency approaches $f$; the constant anchor saturates.}
-  \label{fig:gaussian-eta}
+  \includegraphics[width=0.93\textwidth]{fig_eta.pdf}
+  \caption{Effective sample size and efficiency $\eta_n=\meff/M_n$ over 300 generations for the Gaussian (a,~b; $d=5$, full covariance) and logistic regression (c,~d), with $N=200$, $f=0.2$, constant anchor $\lambda=10$ and 200 trajectories (band: 95\% interval of the mean). Effective sample size is read from a Monte Carlo learning curve of plain fits on $m$ real rows. Dotted: the exact-copy recursion \eqref{eq:risk} (\cref{prop:constant,prop:schedule}), the same for both models. In both, the growing anchor grows linearly and its efficiency approaches $f$; the constant anchor saturates.}
+  \label{fig:eta}
 \end{figure*}
 
-\paragraph{Protocol.} We study three settings with $N=200$, 40 fresh observations per generation ($f=0.2$), 100 generations and 200 test trajectories. (1)~\emph{Logistic regression}: $X\sim\mathcal N(0,I_5)$, $Y\mid X\sim\mathrm{Bernoulli}(\mathrm{sigmoid}(1.5X_1+b_\star))$ with $b_\star=0$ or a 10\% positive rate; synthetic examples pair fresh inputs with labels drawn from the previous model. (2)~\emph{Gaussian density}: a 5-D Gaussian with mean $(-1,-0.5,0,0.5,1)$ and a rotated covariance with eigenvalues $(0.5,0.875,1.25,1.625,2)$; mean and full covariance are fit. (3)~\emph{KDE}: the 1-D bimodal target $0.65\,\mathcal N(-2,0.7^2)+0.35\,\mathcal N(2,1)$ with bandwidth $h=0.4$ on a 512-bin grid. The \emph{fresh-only} reference fits 200 new real observations each generation without memory; it receives five times more real data per generation, so it is a benchmark rather than a lower bound. All learners share random draws, and the constant anchor strength is chosen from $\{1,5,10,20,30\}$ on 30 separate validation trajectories ($\lambda=10$ for logistic regression, 20 for the Gaussian, 30 for KDE).
+\paragraph{Protocol.} We study three settings with $N=200$, 40 fresh observations per generation ($f=0.2$), 300 generations and 200 test trajectories. (1)~\emph{Logistic regression}: $X\sim\mathcal N(0,I_5)$, $Y\mid X\sim\mathrm{Bernoulli}(\mathrm{sigmoid}(1.5X_1+b_\star))$ with $b_\star=0$ or a 10\% positive rate; synthetic examples pair fresh inputs with labels drawn from the previous model. (2)~\emph{Gaussian density}: a 5-D Gaussian with mean $(-1,-0.5,0,0.5,1)$ and a rotated covariance with eigenvalues $(0.5,0.875,1.25,1.625,2)$; mean and full covariance are fit. (3)~\emph{KDE}: the 1-D bimodal target $0.65\,\mathcal N(-2,0.7^2)+0.35\,\mathcal N(2,1)$ with bandwidth $h=0.4$ on a 512-bin grid. The \emph{fresh-only} reference fits 200 new real observations each generation without memory; it receives five times more real data per generation, so it is a benchmark rather than a lower bound. All learners share random draws, and the constant anchor strength is chosen from $\{1,5,10,20,30\}$ on 30 separate validation trajectories of 100 generations ($\lambda=10$ for logistic regression, 20 for the Gaussian, 30 for KDE).
 
 \paragraph{The baseline degrades.} Without anchoring, KL rises within about ten generations to a plateau 3--5 times the fresh-only level in all three families (\cref{fig:tractable}). At generation 100 the unregularized and fresh-only KLs are $0.051$ and $0.016$ for balanced logistic regression, $0.145$ and $0.053$ for the Gaussian, and $0.119$ and $0.026$ for KDE. For the parametric models this is an effective sample size of about 70, below the initial 200, although 40 real observations arrive every generation.
 
 \paragraph{Anchoring reverses it, as predicted.} With a constant anchor, KL at generation 100 is $0.0038\pm0.0002$ for logistic regression and $0.0124\pm0.0003$ for the Gaussian: 12--13 times lower than unregularized fitting and about 4 times lower than fresh-only, because the anchored learner accumulates information that a memoryless learner cannot. \Cref{prop:constant} assumes a known covariance and a Gaussian mean, yet it predicts both experiments within about 10\% at every checkpoint (\cref{tab:theory} in \cref{app:tractable}), for the unregularized plateau as well as the anchored trajectory. Spread recovers too: logistic label variance rises from $0.91$ to $0.99$ of the truth.
 
-\paragraph{The growing anchor avoids scaling collapse.} In both parametric models the schedule of \cref{prop:schedule} beats the constant anchor at every generation. At generation 100 its KL is $0.0097\pm0.0002$ for the Gaussian and $0.0030\pm0.0001$ for logistic regression, 22\% and 21\% below the constant anchor, and both learners have about 1{,}100 effective samples against $N(1+nf^2)=1{,}000$ predicted (\cref{tab:theory}). For the Gaussian over 300 generations (\cref{fig:gaussian-eta}), the effective sample size grows linearly to $13.1N$ against $13.0N$ predicted, and its efficiency approaches $f$ ($\eta_{300}=0.215$ against $0.213$). The constant anchor ($\lambda=10$) levels off at $4.3N$ as predicted ($4.36N$), so its efficiency falls toward zero; without anchoring the learner settles at $0.40N$ ($0.36N$ predicted).
+\paragraph{The growing anchor avoids scaling collapse.} In both parametric models the schedule of \cref{prop:schedule} beats the constant anchor at every generation, and the gap widens: its KL is 22\% lower for the Gaussian and 21\% lower for logistic regression at generation 100, and 40\% and 67\% lower at generation 300 (\cref{fig:tractable}). \Cref{fig:eta} converts KL into effective sample size with a constant anchor of $\lambda=10$ in both models. Over 300 generations the growing anchor grows linearly to $13.1N$ for the Gaussian and $12.7N$ for logistic regression against $13.0N$ predicted, and its efficiency approaches $f$ ($\eta_{300}=0.215$ and $0.208$ against $0.213$). The constant anchor levels off at $4.3N$ and $4.1N$ as predicted ($4.36N$), so its efficiency falls toward zero; without anchoring the learners settle at $0.40N$ and $0.45N$ ($0.36N$ predicted).
 
-\paragraph{Anchoring cannot remove a bias the fit reintroduces.} KDE KL at generation 100 is $0.058$, half the unregularized $0.119$ but above fresh-only and still rising. Its variance follows the population recursion within $0.002$ toward the same fixed point $1+h^2/(f\sigma_\star^2)\approx1.19$ as the unregularized run; the anchor only lengthens the approach, from a half-life of about 3 generations to about 107 (\cref{tab:theory}). The growing anchor does worse here than the constant one, with KL $0.084$ at generation 100: its strength rises from $4.2$ to $24$ over these generations and stays below the constant $\lambda=30$, so it reaches the biased fixed point sooner. The schedule is built to average out noise in unbiased fits, and it has no advantage against a bias.
-
-
-In all of these models the anchored fit is exact. We next ask what happens when it is not.
+\paragraph{Anchoring cannot remove a bias the fit reintroduces.} KDE KL at generation 100 is $0.058$, half the unregularized $0.119$ but above fresh-only and still rising; by generation 300 it is $0.088$ against $0.113$. Its variance follows the population recursion within $0.004$ toward the same fixed point $1+h^2/(f\sigma_\star^2)\approx1.19$ as the unregularized run; the anchor only lengthens the approach, from a half-life of about 3 generations to about 107 (\cref{tab:theory}). The growing anchor does worse here than the constant one at every generation, with KL $0.084$ at generation 100 and $0.091$ at generation 300: its strength starts at $4.2$ and stays below the constant $\lambda=30$ for the first 130 generations, so it reaches the biased fixed point sooner. The schedule is built to average out noise in unbiased fits, and it has no advantage against a bias.
 
 % ===========================================================================
 \section{Language Model}
@@ -293,7 +290,7 @@ By \cref{prop:inexact}, the from-scratch ceiling can only be lifted by a more fa
     \midrule
     No anchor & $\times$ & $\times$ & $\times$ & all models\\
     Constant, exact copy & \checkmark & $\times$ & $\times$ & Prop.~\ref{prop:constant}; tractable\\
-    Growing, exact copy & \checkmark & \checkmark & \checkmark & Prop.~\ref{prop:schedule}; Gaussian\\
+    Growing, exact copy & \checkmark & \checkmark & \checkmark & Prop.~\ref{prop:schedule}; Gaussian, logistic\\
     Any anchor, copy loss $\tau^2>0$ & \checkmark$^{\dagger}$ & $\times$ & $\times$ & Prop.~\ref{prop:inexact}; LM, scratch\\
     Growing, exact copy, LM & \checkmark & \checkmark$^{\ast}$ & ? & $\eta_{20}=0.31$, falling\\
     \bottomrule
@@ -301,7 +298,7 @@ By \cref{prop:inexact}, the from-scratch ceiling can only be lifted by a more fa
   \\[2pt]{\footnotesize $^{\dagger}$If $\tau^2$ is small enough. $^{\ast}$No saturation within 20 generations.}
 \end{table}
 
-\paragraph{What it takes to avoid collapse.} Preventing degradation is the easy part (\cref{tab:map}): a moderate anchor does it in every model we tested, although the language model trained from scratch also needed extra compute on the copy. Getting past saturation takes two things. The trust placed in the inherited model must grow with the evidence behind it; a constant anchor saturates even when inheritance is exact. And inheritance must be faithful; no schedule compensates for a persistent copy loss, which has to be reduced where it arises. Where both hold exactly, in the Gaussian, scaling collapse is avoided and the efficiency reaches its predicted limit. In the language model, meeting both removes the plateau for the 20 generations we ran, at about half the predicted rate.
+\paragraph{What it takes to avoid collapse.} Preventing degradation is the easy part (\cref{tab:map}): a moderate anchor does it in every model we tested, although the language model trained from scratch also needed extra compute on the copy. Getting past saturation takes two things. The trust placed in the inherited model must grow with the evidence behind it; a constant anchor saturates even when inheritance is exact. And inheritance must be faithful; no schedule compensates for a persistent copy loss, which has to be reduced where it arises. Where both hold exactly, in the Gaussian and in logistic regression, scaling collapse is avoided and the efficiency reaches its predicted limit. In the language model, meeting both removes the plateau for the 20 generations we ran, at about half the predicted rate.
 
 \paragraph{When is faithful inheritance possible?} Our exact copy requires the successor to start from its predecessor's weights, so the two must share an architecture and tokenizer. Frontier lineages usually change these between generations and train from fresh initialization \citep{schaeffer2026position}, partly because warm-started training can generalize worse \citep{ash2020warmstart,dohare2024loss}; for them the from-scratch regime applies, and \cref{prop:inexact} bounds what any anchor can retain. Reducing the copy loss then means spending more compute on the copy; \cref{prop:inexact}(ii) suggests that this compute must grow with the generation index to avoid scaling collapse. The copy-only control makes the loss measurable in any model.
 
@@ -373,31 +370,31 @@ For any mask $m$ and context $c$, $\KL(p_{\theta_{n-1},m}(\cdot\mid c)\|p_{\thet
   \label{tab:theory}
   \centering
   \small
-  \begin{tabular}{llccc}
+  \begin{tabular}{llcccc}
     \toprule
-    & & $n=10$ & $n=50$ & $n=100$\\
+    & & $n=10$ & $n=50$ & $n=100$ & $n=300$\\
     \midrule
-    \multirow{3}{*}{$\lambda=0$}  & theory   & 2.76 & 2.78 & 2.78\\
-                                  & Gaussian & 2.77 & 2.70 & 2.72\\
-                                  & logistic & 2.72 & 2.94 & 3.06\\
+    \multirow{3}{*}{$\lambda=0$}  & theory   & 2.76 & 2.78 & 2.78 & 2.78\\
+                                  & Gaussian & 2.77 & 2.70 & 2.72 & 2.74\\
+                                  & logistic & 2.72 & 2.94 & 3.06 & 2.60\\
     \midrule
-    \multirow{2}{*}{$\lambda=10$} & theory   & 0.76 & 0.35 & 0.25\\
-                                  & logistic & 0.74 & 0.33 & 0.23\\
+    \multirow{2}{*}{$\lambda=10$} & theory   & 0.76 & 0.35 & 0.25 & 0.23\\
+                                  & logistic & 0.74 & 0.33 & 0.23 & 0.22\\
     \midrule
-    \multirow{2}{*}{$\lambda=20$} & theory   & 0.85 & 0.46 & 0.25\\
-                                  & Gaussian & 0.83 & 0.44 & 0.23\\
+    \multirow{2}{*}{$\lambda=20$} & theory   & 0.85 & 0.46 & 0.25 & 0.12\\
+                                  & Gaussian & 0.83 & 0.44 & 0.23 & 0.12\\
     \midrule
-    \multirow{3}{*}{growing}      & theory   & 0.71 & 0.33 & 0.20\\
-                                  & Gaussian & 0.69 & 0.31 & 0.18\\
-                                  & logistic & 0.69 & 0.31 & 0.18\\
+    \multirow{3}{*}{growing}      & theory   & 0.71 & 0.33 & 0.20 & 0.077\\
+                                  & Gaussian & 0.69 & 0.31 & 0.18 & 0.072\\
+                                  & logistic & 0.69 & 0.31 & 0.18 & 0.072\\
     \midrule
-    \multicolumn{5}{l}{\emph{KDE variance ratio}}\\
-    \multirow{2}{*}{$\lambda=0$}  & theory   & 1.169 & 1.186 & 1.186\\
-                                  & measured & 1.158 & 1.165 & 1.194\\
-    \multirow{2}{*}{$\lambda=30$} & theory   & 1.044 & 1.077 & 1.107\\
-                                  & measured & 1.045 & 1.077 & 1.109\\
-    \multirow{2}{*}{growing}      & theory   & 1.078 & 1.135 & 1.156\\
-                                  & measured & 1.079 & 1.133 & 1.156\\
+    \multicolumn{6}{l}{\emph{KDE variance ratio}}\\
+    \multirow{2}{*}{$\lambda=0$}  & theory   & 1.169 & 1.186 & 1.186 & 1.186\\
+                                  & measured & 1.158 & 1.165 & 1.194 & 1.174\\
+    \multirow{2}{*}{$\lambda=30$} & theory   & 1.044 & 1.077 & 1.107 & 1.164\\
+                                  & measured & 1.045 & 1.077 & 1.109 & 1.163\\
+    \multirow{2}{*}{growing}      & theory   & 1.078 & 1.135 & 1.156 & 1.174\\
+                                  & measured & 1.079 & 1.133 & 1.156 & 1.174\\
     \bottomrule
   \end{tabular}
 \end{table}

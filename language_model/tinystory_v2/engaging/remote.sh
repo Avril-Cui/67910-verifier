@@ -1,10 +1,39 @@
 #!/bin/bash
 # Runs on Engaging (called by from_mac.sh through ssh; also usable directly after logging in):
-#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3]
+#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|diversity]
 set -eo pipefail
 cd ~/67910-verifier
 module load miniforge
 source activate recursive-lm
+if [ "${2:-}" = diversity ]; then
+  # Precision/recall of the saved generations of finished runs (diversity.py); one GPU job, no training.
+  export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
+  export TS_OUT="$HOME/orcd/pool/recursive-lm/ts2-diversity"
+  mkdir -p logs "$TS_OUT"
+  case "${1:-}" in
+    launch)
+      if squeue -h -u "$USER" -n story2-diversity | grep -q .; then
+        echo "A diversity job is already queued or running:"
+      else
+        sbatch --export=ALL language_model/tinystory_v2/engaging/diversity.sbatch
+      fi
+      squeue -u "$USER"
+      ;;
+    status)
+      squeue -u "$USER"
+      LOG="$(ls -t logs/diversity-*.out 2>/dev/null | head -1 || true)"
+      if [ -n "$LOG" ]; then
+        echo ">>> $LOG ($(grep -c ': precision ' "$LOG" || true) models scored in this job)"
+        grep -v 'sampled .* stories' "$LOG" | tail -n 25
+      else
+        echo "(no diversity log yet)"
+      fi
+      ls -la "$TS_OUT" | grep -E 'diversity\.(json|png)' || echo "(no results yet)"
+      ;;
+    *) echo "usage: remote.sh launch|status diversity" >&2; exit 2 ;;
+  esac
+  exit 0
+fi
 case "${2:-predict}" in
   # Learning-curve sweep (converts test NLL to m_eff for every recursion run); run it first.
   sweep)   CONFIG=language_model/tinystory_v2/config.json; RUN=ts2-sweep; STAGE=sweep ;;

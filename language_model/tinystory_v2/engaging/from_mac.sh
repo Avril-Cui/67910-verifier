@@ -3,6 +3,7 @@
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3]  # sync code, plan + submit
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3]  # progress + redraw figures
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" fetch  [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3]  # figures + summary -> reports/
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch diversity  # precision/recall of the saved generations
 # The second argument picks the run (default: predict).
 # One SSH connection is opened first, so you type your password and approve Duo once;
 # the following rsync/ssh/scp steps reuse it for 15 minutes.
@@ -20,7 +21,8 @@ case "$WHICH" in
   warmmatch) RUN="ts2-warmmatch-f50" ;;
   warmmatch2) RUN="ts2-warmmatch2-f50" ;;
   warmmatch3) RUN="ts2-warmmatch3-f50" ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3" >&2; exit 2 ;;
+  diversity) RUN="ts2-diversity" ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, diversity" >&2; exit 2 ;;
 esac
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 mkdir -p "$HOME/.ssh"
@@ -47,6 +49,13 @@ case "$ACTION" in
   fetch)
     connect
     mkdir -p "$REPO/reports"
+    if [ "$WHICH" = diversity ]; then
+      for file in diversity.json diversity.png; do
+        scp "${OPTS[@]}" -q "$HOST:orcd/pool/recursive-lm/$RUN/$file" "$REPO/reports/tinystory_$file" \
+          && echo "saved reports/tinystory_$file"
+      done
+      exit 0
+    fi
     for file in comparison.png training_curves.png summary.json; do
       # Prefer the redraw made with the current code (status writes it to current_report/), else the run's own.
       if scp "${OPTS[@]}" -q "$HOST:orcd/pool/recursive-lm/$RUN/current_report/$file" \

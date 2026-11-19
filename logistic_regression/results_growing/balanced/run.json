@@ -6,7 +6,7 @@
   "config": {
     "batch": 200,
     "fresh": 40,
-    "rounds": 100,
+    "rounds": 300,
     "d": 5,
     "test_size": 2048,
     "reference_size": 256,
@@ -22,6 +22,7 @@
     "update_value"
   ],
   "saved_learners_excess_ce": {
+    "generations_compared": 101,
     "max_trajectory_difference": 4.796129188244791e-10,
     "max_mean_curve_difference": 3.388303526641323e-12,
     "max_relative_mean_curve_difference": 3.6938005309276233e-10

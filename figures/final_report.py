@@ -6,9 +6,9 @@
 
 Writes writeup/final/fig_tractable.pdf, fig_lm.pdf, fig_lm_baselines.pdf and fig_growing_measured.pdf.
 
-fig_tractable.pdf is the two-pager figure with the final paper's result names (Props. 5.1-5.3, Eq. (5)) and with
-the growing anchor in all three panels: logistic regression and KDE are read from results_growing/, written by
-logistic_regression/growing_simulate.py and kde/growing_simulate.py.
+fig_tractable.pdf is the two-pager figure with the final paper's result names (Props. 5.1-5.3, Eq. (5)), drawn over
+300 generations with the growing anchor in all three panels. It reads results_growing/ in logistic_regression/,
+gaussian/ and kde/, written by each family's growing_simulate.py.
 The three TinyStories figures are drawn here from the 12-generation from-scratch runs:
   reports/tinystory_scratch12_summary.json   baselines, the four copy-only controls and six anchored learners
   figures/data/long_summary.json             lambda=5 with both copying fixes
@@ -29,8 +29,10 @@ from two_pager import (DARK, FRESH, GOLD, GREY, GROW_LAMS, GROWN, LILAC, LONG, N
 
 tp.OUT = tp.HERE.parent / 'writeup' / 'final'
 NAMES.update(p1='Prop. 5.1', p2='Prop. 5.2', p3='Prop. 5.3', eq='Eq. (5)')
-tp.CASES[0] = ('logistic_regression/results_growing/balanced',) + tp.CASES[0][1:]    # the saved learners + growing
-tp.CASES[2] = ('kde/results_growing',) + tp.CASES[2][1:]
+for k, folder in enumerate(('logistic_regression/results_growing/balanced', 'gaussian/results_growing',
+                            'kde/results_growing')):                 # 300 generations, four learners each
+    tp.CASES[k] = (folder,) + tp.CASES[k][1:]
+tp.HORIZON = 300
 
 RAW = json.loads((tp.HERE.parent / 'reports' / 'tinystory_scratch12_summary.json').read_text())['methods']
 S12 = {(re.search(r'\[(\w+)\]$', k).group(1) if k.endswith(']') else k): v for k, v in RAW.items()}

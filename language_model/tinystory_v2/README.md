@@ -145,6 +145,27 @@ Results (m_eff/N; summaries in `reports/tinystory_warmmatch{,2,3}_summary.json`)
 
 m_eff can be measured up to 4N, the largest sweep size.
 
+## Precision and recall of the generated stories (`diversity.py`)
+
+A read-only check of quality and diversity over generations; nothing is retrained. For every saved
+generation of the fresh-only, unregularized, from-scratch growing-anchor and warm-start matched-mask
+learners, 4,096 stories sampled from that generation's model are compared with 4,096 held-out real
+stories in the embedding space of the seed-3100 generation-0 model (mean final hidden state per story):
+
+- **precision**: share of generated stories that fall inside the real stories' neighbourhoods (quality);
+- **recall**: share of real stories that fall inside the generated stories' neighbourhoods (diversity).
+
+Both are the $k$-nearest-neighbour estimates of Kynkäänniemi et al. (2019) with $k=3$. The stories each
+generation produced for its successor are reused; only models that were never sampled are sampled.
+The dashed "real stories" line compares two disjoint sets of real stories and is the score of a
+perfect model at this sample size.
+
+```bash
+bash language_model/tinystory_v2/engaging/from_mac.sh launch diversity   # one GPU job
+bash language_model/tinystory_v2/engaging/from_mac.sh status diversity
+bash language_model/tinystory_v2/engaging/from_mac.sh fetch diversity    # reports/tinystory_diversity.{json,png}
+```
+
 ## Running on Engaging
 
 From the repository root on your Mac (one password + Duo per 15 minutes):

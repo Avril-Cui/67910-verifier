@@ -55,14 +55,19 @@ python3 -m logistic_regression.audit
 python3 -m unittest logistic_regression.tests -v
 ```
 
-## Growing anchor
+## Growing anchor, 300 generations
 
-`python3 -m logistic_regression.growing_simulate` re-simulates the saved test trajectories with a fourth
-learner whose anchor grows as $\lambda_n=(1+nf^2)/f-1$ (pass `methods=METHODS + (GROWING,)` to
-`simulate_logistic`). It checks that the three saved learners are reproduced and writes scalar metrics
-for all four to `results_growing/<case>/`. At generation 100 the growing anchor's excess CE is
-$0.0030\pm0.0001$ (balanced) and $0.0031\pm0.0001$ (minority), about 21% below the constant anchor,
-and it is lower at every generation.
+`python3 -m logistic_regression.growing_simulate` re-simulates the saved test trajectories for 300
+generations with a fourth learner whose anchor grows as $\lambda_n=(1+nf^2)/f-1$ (pass
+`methods=METHODS + (GROWING,)` to `simulate_logistic`). It checks that the first 101 generations of the
+three saved learners are reproduced and writes scalar metrics for all four to `results_growing/<case>/`.
+It also writes a Monte Carlo calibration curve for the balanced case (expected excess CE of a plain fit
+on $m$ real examples), which converts excess CE into effective sample size.
+
+The growing anchor has lower excess CE than the constant anchor at every generation: $0.0030\pm0.0001$
+against $0.0038$ at generation 100 and $0.0012$ against $0.0037$ at generation 300 (balanced). Its
+effective sample size grows linearly to $12.7N$ at generation 300 against $13.0N$ predicted, while the
+constant anchor levels off near $4.1N$ ($4.36N$ predicted).
 
 Saved cases live in `results/balanced/` and `results/minority/`; shared figures
 and CSVs live directly in `results/`. [Result report](../reports/logistic_regression.md).
