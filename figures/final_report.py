@@ -33,6 +33,7 @@ for k, folder in enumerate(('logistic_regression/results_growing/balanced', 'gau
                             'kde/results_growing')):                 # 300 generations, four learners each
     tp.CASES[k] = (folder,) + tp.CASES[k][1:]
 tp.HORIZON = 300
+tp.RISK_LABEL = r'Risk $\mathcal{R}_n$ (nats)'      # the paper's name for the true-to-model KL
 
 RAW = json.loads((tp.HERE.parent / 'reports' / 'tinystory_scratch12_summary.json').read_text())['methods']
 S12 = {(re.search(r'\[(\w+)\]$', k).group(1) if k.endswith(']') else k): v for k, v in RAW.items()}

@@ -40,7 +40,9 @@ behavior. This is a one-dimensional KDE extension; Gaussian fitting elsewhere
 is multivariate. High-dimensional KDE is not implemented.
 
 All three curves share a bandwidth selected on independent fresh-only validation
-loss from $h\in\{0.15,0.25,0.4\}$. Then select Method 2's constant
+loss. The saved study chose $h=0.4$ from $\{0.15,0.25,0.4\}$; the grid is now
+$\{0.15,0.25,0.4,0.5,0.6,0.8,1\}$, and `python3 -m kde.run --bandwidth-validation` reruns only this
+selection and writes `results/bandwidth_validation.json` ($h=0.4$ is still the minimizer). Then select Method 2's constant
 $\lambda\in\{1,10,30\}$ on mixed validation loss. Use 30 validation trajectories
 (seed 122025), 200 independent test trajectories (seed 132025), and 100 updates.
 Do not tune from test curves. Validation evaluates unsmoothed held-out observations.

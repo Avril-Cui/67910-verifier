@@ -14,7 +14,7 @@ from .core import Config, METHODS, METRICS, simulate, truth, grid
 
 ROOT = Path(__file__).resolve().parent
 VALIDATION_SEED, TEST_SEED = 122025, 132025
-BANDWIDTHS, LAMBDAS = (.15, .25, .4), (1., 5., 10., 20., 30.)
+BANDWIDTHS, LAMBDAS = (.15, .25, .4, .5, .6, .8, 1.), (1., 5., 10., 20., 30.)
 
 
 def task(args):
@@ -24,6 +24,16 @@ def task(args):
 
 def mean_se(a):
     return a.mean(axis=0), a.std(axis=0, ddof=1) / np.sqrt(len(a))
+
+
+def validate_bandwidth(c, trajectories):
+    """Fresh-only validation NLL for every candidate bandwidth; the common bandwidth is the minimizer."""
+    rows = []
+    for h in BANDWIDTHS:
+        r = simulate(replace(c, bandwidth=h), 0., VALIDATION_SEED, 0, trajectories, True)['fresh_only']['sampled_nll'][:, -1]
+        mu, se = mean_se(r)
+        rows.append(dict(bandwidth=h, validation_nll=float(mu), se=float(se)))
+    return rows, min(rows, key=lambda r: (r['validation_nll'], r['bandwidth']))['bandwidth']
 
 
 def render(out):
@@ -91,22 +101,32 @@ def main():
     parser.add_argument('--cells', type=int, default=512)
     parser.add_argument('--workers', type=int, default=4)
     parser.add_argument('--plot-only', action='store_true')
+    parser.add_argument('--bandwidth-validation', action='store_true',
+                        help='only rerun the bandwidth selection over BANDWIDTHS and write bandwidth_validation.json')
     args = parser.parse_args()
     if args.plot_only: render(args.out); return
     if min(args.trajectories, args.validation_trajectories) < 2 or args.workers < 1:
         parser.error('at least two independent trajectories and one worker required')
     c = Config(rounds=args.rounds, cells=args.cells)
     c.validate()
+    if args.bandwidth_validation:
+        # Selection only: nothing is retrained and the saved trajectories are not touched.
+        rows, h = validate_bandwidth(c, args.validation_trajectories)
+        args.out.mkdir(parents=True, exist_ok=True)
+        (args.out / 'bandwidth_validation.json').write_text(json.dumps(dict(
+            selected_bandwidth=h, candidates=rows, validation_trajectories=args.validation_trajectories,
+            validation_seed=VALIDATION_SEED, rounds=args.rounds, cells=args.cells,
+            criterion='Minimum final sampled NLL of the fresh-only learner on independent validation data.'),
+            indent=2) + '\n')
+        for row in rows:
+            print(f'h={row["bandwidth"]:g}: validation NLL {row["validation_nll"]:.4f} ± {row["se"]:.4f}', flush=True)
+        print(f'Selected bandwidth: {h}', flush=True)
+        return
     if (args.out / 'run.json').exists(): raise ValueError('use a new --out to preserve existing data')
     args.out.mkdir(parents=True, exist_ok=True)
-    bandwidth_rows, lambda_rows = [], []
+    lambda_rows = []
     # Common bandwidth is chosen using the fresh-only baseline, never test outcomes.
-    for h in BANDWIDTHS:
-        r = simulate(replace(c, bandwidth=h), 0., VALIDATION_SEED, 0,
-                     args.validation_trajectories, True)['fresh_only']['sampled_nll'][:, -1]
-        mu, se = mean_se(r)
-        bandwidth_rows.append(dict(bandwidth=h, validation_nll=float(mu), se=float(se)))
-    h = min(bandwidth_rows, key=lambda r: (r['validation_nll'], r['bandwidth']))['bandwidth']
+    bandwidth_rows, h = validate_bandwidth(c, args.validation_trajectories)
     c = replace(c, bandwidth=h)
     print(f'Common validation-selected bandwidth: {h}', flush=True)
     for lam in LAMBDAS:

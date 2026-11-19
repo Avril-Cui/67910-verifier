@@ -27,6 +27,7 @@ OUT = HERE.parent / 'writeup' / 'two_pager'
 # Names of the results in the document the figures go into; figures/final_report.py overrides them for writeup/final.
 NAMES = dict(p1='Prop. 1', p2='Prop. 2', p3='Prop. 3', eq='Eq. (3)')
 HORIZON = 100     # generations shown in fig_tractable (figures/final_report.py sets 300)
+RISK_LABEL = 'True-to-model KL (nats)'     # y-axis of fig_tractable (figures/final_report.py names it the risk)
 
 # ---------------------------------------------------------------- style
 plt.rcParams.update({
@@ -89,7 +90,7 @@ def tractable():
         ax.set_ylim(bottom=0)
         ax.set_xlabel('Generation $n$', labelpad=2)
         tidy(ax, [0, 25, 50, 75, 100] if HORIZON == 100 else range(0, HORIZON + 1, 100))
-    axes[0].set_ylabel('True-to-model KL (nats)')
+    axes[0].set_ylabel(RISK_LABEL)
     handles = [Line2D([], [], color=c, ls=l, lw=1.5, label=s) for _, s, c, l in METHODS]
     fig.legend(handles=handles, loc='lower center', bbox_to_anchor=(.53, 0), ncol=len(handles), frameon=False,
                columnspacing=1.2, handlelength=2.0)
