@@ -6,16 +6,17 @@ Writes writeup/final/fig_eta.pdf (and .png), four panels: for the Gaussian and f
 the effective sample size m_eff / N and the efficiency eta_n = m_eff / M_n with M_n = N (1 + f n).
 
 Setting: N = 200 rows per generation, fresh fraction f = 0.2, 200 trajectories per learner. Learners: growing anchor
-lambda_n = (1 + n f^2)/f - 1, constant lambda = 10, no anchor, and fresh-only (N new real rows each generation, no
-memory). m_eff inverts each model's Monte Carlo calibration curve (expected risk of a plain fit on m real rows,
+lambda_n = (1 + n f^2)/f - 1, the constant anchor each model's validation selected (lambda = 20 for the Gaussian, 10
+for logistic regression), no anchor, and fresh-only (N new real rows each generation, no memory). m_eff inverts each model's Monte Carlo calibration curve (expected risk of a plain fit on m real rows,
 m = 60 ... 24,400). Solid: mean over trajectories, band: 95% interval of the mean. Dotted: the exact-copy recursion
-V_n = (1 - f a_n)^2 V_{n-1} + a_n^2, a_n = 1 / (1 + lambda_n), m_eff / N = 1 / V_n (Props. 5.1 and 5.2); it is the
-same for both models.
+V_n = (1 - f a_n)^2 V_{n-1} + a_n^2, a_n = 1 / (1 + lambda_n), m_eff / N = 1 / V_n (Props. 5.1 and 5.2).
 
 Data, nothing is refitted:
-  gaussian/results_eta/gauss_eta.npz                          5-D Gaussian, full covariance (gaussian/eta_simulate.py)
+  gaussian/results_growing/trajectories.npz                   5-D Gaussian, full covariance (gaussian/growing_simulate.py)
+  gaussian/results_eta/gauss_eta.npz                          its calibration curve (gaussian/eta_simulate.py)
   logistic_regression/results_growing/balanced/*.npz          logistic regression (logistic_regression/growing_simulate.py)
 """
+import json
 from pathlib import Path
 
 import numpy as np
@@ -37,18 +38,23 @@ plt.rcParams.update({    # the two-pager style (figures/two_pager.py)
 })
 FRESH, UNREG, KL, GROW = '#168A80', '#D66545', '#6654A3', '#C08A1E'
 N, f, G = 200, 0.2, 300
+KEYS = ('method2_growing', 'method2', 'mixed_unregularized', 'fresh_only')
 n = np.arange(G + 1)
 M = N * (1 + f * n)
 
 
 def load():
-    """Per model: risk trajectories by learner, and the calibration curve (sizes, expected risk)."""
-    g = np.load(ROOT / 'gaussian' / 'results_eta' / 'gauss_eta.npz')
-    folder = ROOT / 'logistic_regression' / 'results_growing' / 'balanced'
-    t, c = np.load(folder / 'trajectories.npz'), np.load(folder / 'calibration.npz')
-    keys = ('method2_growing', 'method2', 'mixed_unregularized', 'fresh_only')
-    return [('Gaussian', {k: g[k] for k in keys}, g['sizes'], g['curve']),
-            ('Logistic', {k: t[f'{k}__excess_ce'] for k in keys}, c['sizes'], c['curve'])]
+    """Per model: constant anchor strength, risk trajectories by learner, and the calibration curve."""
+    out = []
+    for model, folder, risk, calibration in [
+            ('Gaussian', ROOT / 'gaussian' / 'results_growing', 'excess_nll',
+             ROOT / 'gaussian' / 'results_eta' / 'gauss_eta.npz'),
+            ('Logistic', ROOT / 'logistic_regression' / 'results_growing' / 'balanced', 'excess_ce',
+             ROOT / 'logistic_regression' / 'results_growing' / 'balanced' / 'calibration.npz')]:
+        t, c = np.load(folder / 'trajectories.npz'), np.load(calibration)
+        strength = json.loads((folder / 'run.json').read_text())['strength']      # the validated constant anchor
+        out.append((model, strength, {k: t[f'{k}__{risk}'] for k in KEYS}, c['sizes'], c['curve']))
+    return out
 
 
 def meff(risk, sizes, curve):
@@ -67,20 +73,29 @@ def theory(strengths):
     return np.array(out)
 
 
-ARMS = [('method2_growing', r'Growing anchor $\lambda_n=(1+nf^2)/f-1$', GROW,
-         theory([(1 + k * f * f) / f - 1 for k in range(1, G + 1)])),
-        ('method2', r'Constant anchor $\lambda=10$', KL, theory([10.0] * G)),
-        ('mixed_unregularized', r'No anchor $\lambda=0$', UNREG, theory([0.0] * G)),
-        ('fresh_only', 'Fresh-only (no memory)', FRESH, np.ones(G + 1))]
+MODELS = load()
+STRENGTHS = ', '.join(f'${strength:g}$ {model.lower() if model != "Gaussian" else model}' for model, strength, *_ in MODELS)
+
+
+def arms(strength):
+    """(learner, legend label, colour, exact-copy theory) for a model whose constant anchor is `strength`."""
+    return [('method2_growing', r'Growing anchor $\lambda_n=(1+nf^2)/f-1$', GROW,
+             theory([(1 + k * f * f) / f - 1 for k in range(1, G + 1)])),
+            ('method2', rf'Constant anchor ($\lambda=$' + f'{STRENGTHS})', KL, theory([strength] * G)),
+            ('mixed_unregularized', r'No anchor $\lambda=0$', UNREG, theory([0.0] * G)),
+            ('fresh_only', 'Fresh-only (no memory)', FRESH, np.ones(G + 1))]
+
+
+ARMS = arms(MODELS[0][1])       # labels and colours for the legend
 
 fig, axes = plt.subplots(1, 4, figsize=(6.8, 2.5))
 fig.subplots_adjust(left=.055, right=.955, bottom=.34, top=.9, wspace=.52)
-for j, (model, risks, sizes, curve) in enumerate(load()):
+for j, (model, strength, risks, sizes, curve) in enumerate(MODELS):
     for k in range(2):
         ax = axes[2 * j + k]
         scale = np.full(G + 1, N, float) if k == 0 else M          # m_eff / N, then m_eff / M_n
         ends = []
-        for key, label, color, th in ARMS:
+        for key, label, color, th in arms(strength):
             e = risks[key]
             mean, se = e.mean(0), e.std(0, ddof=1) / np.sqrt(len(e))
             value = meff(mean, sizes, curve) / scale
