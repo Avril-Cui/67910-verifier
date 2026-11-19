@@ -6,6 +6,7 @@
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch diversity  # precision/recall of the saved generations
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch fig4       # evalmode20 + growing20 + control20 together
 # A third argument `noreuse` (launch only, runs that continue an earlier run) trains every generation in the new run.
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" fetch warmnodrop               # results of an earlier run (fetch only)
 # The second argument picks the run (default: predict).
 # One SSH connection is opened first, so you type your password and approve Duo once;
 # the following rsync/ssh/scp steps reuse it for 15 minutes.
@@ -27,6 +28,9 @@ case "$WHICH" in
   growing20) RUN="ts2-growing-ctx2ep2-g20" ;;
   control20) RUN="ts2-scratchcontrol-g20" ;;
   fig4) RUN="" ;;   # the three runs above, handled together
+  # Fetch only: the warm start with student dropout off (seed 3100), run before the cleanup. Its configuration is
+  # config_warm_nodrop.json in the git tag pre-cleanup; the run folder is still in the pool.
+  warmnodrop) RUN="ts2-warmnodrop-f50" ;;
   diversity) RUN="ts2-diversity" ;;
   *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, diversity" >&2; exit 2 ;;
 esac

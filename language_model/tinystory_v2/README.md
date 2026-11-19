@@ -140,6 +140,9 @@ Results (m_eff/N; summaries in `reports/tinystory_warmmatch{,2,3}_summary.json`)
   start without an explicit anchor (`wf_unreg`: λ = 0, 1× epochs, no extra KL contexts, seed 3100, 24 generations;
   1.90N at generation 12, 2.20N at 20) in `reports/tinystory_warm24_summary.json`. Their configurations and the other
   warm-start experiments that led here were removed in the cleanup; they are in the git tag `pre-cleanup`.
+* Student dropout off with the standard teacher (`wndcp`, `wnd_grow`; seed 3100, 8 generations): the copy-only control
+  stays at 1.00N but the anchored learner overfits and falls to 0.74N. Summary in
+  `reports/tinystory_warmnodrop_summary.json` (`from_mac.sh fetch warmnodrop`; the appendix table of the report).
 * The original `warmmatch` run also had a grow-then-cap learner (`wm_cap`, λ capped at 4), identical to `wm_grow` within
   0.001 in test NLL; it was removed from the configuration.
 

@@ -248,11 +248,11 @@ This is the trend \cref{sec:analysis} predicts when a copy loss persists. Even w
 
 By \cref{prop:inexact}, the from-scratch ceiling can only be lifted by a more faithful copy. The most direct way is to start each generation from its predecessor's weights. The anchor then no longer has to rebuild the previous model; it only controls how far the model moves toward the new batch, which is the setting of \cref{prop:schedule}. From generation 1 on, each learner starts from the previous generation's weights and carries its AdamW state, and fine-tunes with learning rate $10^{-4}$ (50 warmup steps, cosine decay to 0) and no weight decay, for $2E^\star$ epochs with $2N$ extra KL contexts. Generation 0 and the learning-curve sweep are unchanged.
 
-\paragraph{With the standard teacher, the learner saturates.} Run with the standard setup, in which the frozen teacher is evaluated without dropout, the warm-started growing anchor improves faster than from scratch but levels off at $2.0N$ by generations 9--11 (\cref{fig:lm-warm}a, blue). Its copy-only control, which starts at an exact copy, loses effective samples every generation, from $1.05N$ at generation 1 to $0.58N$ at generation 12 (\cref{fig:lm-warm}c), and its measured copy loss grows from $0.02$ to $0.11$ per generation. This is the mismatch of \cref{lem:matched}: the dropout-perturbed student is pulled toward a network it is not. Driven by this measured copy loss, \eqref{eq:inexact} predicts the warm learner within $0.07N$ through generation 7. Turning dropout off removes the drift but not the problem: in a separate run (not shown), the fit to fresh data then overfit and the anchored learner fell below generation~0.
+\paragraph{With the standard teacher, the learner saturates.} Run with the standard setup, in which the frozen teacher is evaluated without dropout, the warm-started growing anchor improves faster than from scratch but levels off at $2.0N$ by generations 9--11 (\cref{fig:lm-warm}a, blue). Its copy-only control, which starts at an exact copy, loses effective samples every generation, from $1.05N$ at generation 1 to $0.58N$ at generation 12 (\cref{fig:lm-warm}c), and its measured copy loss grows from $0.02$ to $0.11$ per generation. This is the mismatch of \cref{lem:matched}: the dropout-perturbed student is pulled toward a network it is not. Driven by this measured copy loss, \eqref{eq:inexact} predicts the warm learner within $0.07N$ through generation 7. Turning dropout off removes the drift but not the problem: the copy-only control then stays at $1.00N$, but the fit to fresh data overfits and the anchored learner falls below generation~0, to $0.74N$ (\cref{tab:nodrop} in \cref{app:lm}).
 
 \paragraph{With exact inheritance, the learner does not saturate.} Running the teacher with the student's dropout masks changes nothing else. At every warm start the anchor's KL per token is below $10^{-4}$, as \cref{lem:matched} requires. The copy-only control is now flat: test cross-entropy moves from 2.2111 to 2.2105 over 20 generations, a measured copy loss below $0.001$ per generation. The growing anchor then keeps improving through all 20 generations on all three seeds (\cref{fig:lm-warm}a, gold; \cref{tab:warm}). It reaches $2.75N$ at generation 12, against $2.0N$ with the eval-mode teacher and $1.39N$ from scratch, and $3.44\pm0.02N$ at generation 20 (mean $\pm1$ SE; seeds $3.40$--$3.47N$; test cross-entropy $1.796$ against $2.211$ at generation 0), still gaining about $0.09N$ per generation. Story length and diversity stay near their generation-0 values (210--225 tokens, distinct 4-grams 0.73--0.75), unlike the from-scratch learners.
 
-\paragraph{The warm start alone does not explain the gain.} A warm-started learner with no explicit anchor ($\lambda=0$, trained for $E^\star$ epochs with no extra contexts) also improves steadily, since a short fine-tune from $\theta_{n-1}$ acts as an implicit anchor, but it reaches only $1.90N$ at generation 12 and $2.20N$ at generation 20, against $2.75N$ and $3.44N$ with the matched-mask anchor (\cref{fig:lm-warm}a, red), and its samples lose diversity (distinct 4-grams 0.74 to 0.67 by generation 20). It uses less computation than the anchored learner.
+\paragraph{The warm start alone does not explain the gain.} A warm-started learner with no explicit anchor ($\lambda=0$, trained for $E^\star$ epochs with no extra contexts) also improves steadily, since a short fine-tune from $\theta_{n-1}$ acts as an implicit anchor, but it reaches only $1.90N$ at generation 12 and $2.20N$ at generation 20, against $2.75N$ and $3.44N$ with the matched-mask anchor (\cref{fig:lm-warm}a, red), and its samples lose diversity (distinct 4-grams 0.74 to 0.67 by generation 20).
 
 \begin{table}[t]
   \caption{Growing anchor on TinyStories: effective sample size $\meff/N$ by generation. Matched masks: mean over 3 seeds (lowest--highest at $n=20$: 3.40--3.47). Eval-mode teacher: 2 seeds, last reported at $n=11$. No anchor: 1 seed. From scratch: 2 seeds, 12 generations. Theory: \cref{prop:schedule} with an exact copy.}
@@ -274,21 +274,21 @@ By \cref{prop:inexact}, the from-scratch ceiling can only be lifted by a more fa
   \\[2pt]{\footnotesize $^{\dagger}$At $n=11$.}
 \end{table}
 
-\paragraph{Is scaling collapse avoided?} Not yet established. The efficiency of the matched-mask learner is $\eta_{20}=0.31$ against the predicted $0.55$ and is still falling slowly (\cref{fig:lm-warm}b): its gain per generation shrinks from about $0.13N$ over generations 5--10 to $0.09N$ over generations 10--20, and it is at 57\% of the exact-copy prediction at generation 20. The copy is not the cause, since its control is flat. The most likely cause is the fit itself. The theory assumes each generation reaches the optimum of \eqref{eq:method}; a short, low-learning-rate fine-tune from $\theta_{n-1}$ stops short of it, which acts as an additional, implicit anchor, so new data enter more slowly than intended. Consistent with this, capping the growing anchor at $\lambda=4$ from generation 6 on left test cross-entropy unchanged within $0.001$ through generation 20 (one seed).
+\paragraph{Is vanishing efficiency avoided?} We can not yet established this claim from our experiment that ran for 20 generations. The efficiency of the matched-mask learner is $\eta_{20}=0.31$ against the predicted $0.55$ and is still falling slowly (\cref{fig:lm-warm}b): its gain per generation shrinks from about $0.13N$ over generations 5--10 to $0.09N$ over generations 10--20, and it is at 57\% of the exact-copy prediction at generation 20. The copy is not the cause, since its control is flat. The most likely cause is the fit itself. The theory assumes each generation reaches the optimum of \eqref{eq:method}; a short, low-learning-rate fine-tune from $\theta_{n-1}$ stops short of it, which acts as an additional, implicit anchor, so new data enter more slowly than intended. Consistent with this, a run whose anchor stops growing at $\lambda=4$ (generation 6) matches the growing anchor within $0.001$ in test cross-entropy at every generation through 20 (one seed): strengthening the anchor further changes nothing.
 
 % ===========================================================================
 \section{Discussion}
 \label{sec:discussion}
 
 \begin{table}[t]
-  \caption{Which level of collapse (\cref{def:collapse}) each design avoids. D: degradation, S: saturation, SC: scaling collapse; \checkmark\ avoided, $\times$ not avoided, ? open. Anchors are at least moderate, $\lambda>(1+f^2)/(2f)-1$.}
+  \caption{Which level of collapse (\cref{def:collapse}) each design avoids. D: degradation, S: saturation, VE: vanishing efficiency; \checkmark\ avoided, $\times$ not avoided, ? open. Anchors are at least moderate, $\lambda>(1+f^2)/(2f)-1$.}
   \label{tab:map}
   \centering
   \footnotesize
   \setlength{\tabcolsep}{3pt}
   \begin{tabular}{p{2.75cm}cccp{2.75cm}}
     \toprule
-    Design & D & S & SC & Evidence\\
+    Design & D & S & VE & Evidence\\
     \midrule
     No anchor & $\times$ & $\times$ & $\times$ & all models\\
     Constant, exact copy & \checkmark & $\times$ & $\times$ & Prop.~\ref{prop:constant}; tractable\\
@@ -445,5 +445,26 @@ For any mask $m$ and context $c$, $\KL(p_{\theta_{n-1},m}(\cdot\mid c)\|p_{\thet
 \end{figure}
 
 \paragraph{Warm-start runs.} Learners: the growing anchor $\lambda_n=1+n/2$ (seeds 3100, 3101, 3102) and a copy-only control (seed 3100), each with matched masks, for 20 generations; the eval-mode comparison uses the same settings with the standard teacher (growing anchor, seeds 3100 and 3101; copy-only control, seed 3100). Matched masks are implemented by running the teacher in training mode inside a forked copy of the random-number generator state, so that the student's forward pass that follows draws the same dropout masks; at the first step of every warm generation the run checks that the anchor's KL per token is below $10^{-4}$ and stops otherwise. At generation 20 the three seeds of the matched-mask learner have test cross-entropy 1.795, 1.793 and 1.799 and $\meff/N$ of 3.45, 3.47 and 3.40; their generation-0 models score 2.211, 2.206 and 2.218.
+
+\paragraph{Dropout off.} One further run turns the student's dropout off from generation 1 on, keeping the standard teacher and every other setting of the eval-mode run (seed 3100, 8 generations; \cref{tab:nodrop}). Each warm start is then exactly the minimizer of the copy objective, and the copy-only control stays at $1.00N$ (test cross-entropy 2.2116 to 2.2102), so the drift of the eval-mode control comes from the dropout mismatch. The anchored learner, however, falls below generation~0, to $0.74N$ at generations 5--6: without dropout the fit to the fresh stories overfits (at generation 1, cross-entropy 1.33 on its fresh training stories against 2.23 on test). Matched masks remove the mismatch and keep dropout.
+
+\begin{table}[h]
+  \caption{Warm start with the standard (eval-mode) teacher, with the student's dropout off or at 0.1: effective sample size $\meff/N$ by generation for the copy-only control and the growing-anchor learner. Dropout off: seed 3100. Dropout 0.1: the eval-mode run of \cref{fig:lm-warm} (anchored learner, 2 seeds; control, seed 3100).}
+  \label{tab:nodrop}
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lcccccccc}
+    \toprule
+    $n$ & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8\\
+    \midrule
+    Dropout off, copy-only control & 1.00 & 1.00 & 1.00 & 1.00 & 1.00 & 1.00 & 1.00 & 1.00\\
+    Dropout off, anchored learner  & 0.96 & 0.86 & 0.78 & 0.75 & 0.74 & 0.74 & 0.75 & 0.77\\
+    \midrule
+    Dropout 0.1, copy-only control & 1.05 & 1.03 & 0.99 & 0.94 & 0.89 & 0.84 & 0.79 & 0.74\\
+    Dropout 0.1, anchored learner  & 1.30 & 1.48 & 1.62 & 1.73 & 1.80 & 1.87 & 1.92 & 1.96\\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
 \end{document}
