@@ -145,6 +145,32 @@ Results (m_eff/N; summaries in `reports/tinystory_warmmatch{,2,3}_summary.json`)
 
 m_eff can be measured up to 4N, the largest sweep size.
 
+## Every learner of Fig. 4 at 20 generations (`fig4`)
+
+The matched-mask learner and the warm start without an anchor ran for 20 generations; the other curves of the
+report's Fig. 4 stopped earlier. Three runs continue them to 20. Each one copies the generations an earlier run
+finished (`engaging/reuse.py`) and trains only the missing ones, so the existing points do not change.
+
+| Launch name | Learners | Continues | Trains |
+|---|---|---|---|
+| `evalmode20` | `wf_grow` (warm start, eval-mode teacher; seeds 3100, 3101) and its copy-only control `wcp` (3100) | `ts2-warm12-f50` | generations 13–20 |
+| `growing20` | `klgrowctx2ep2` (growing anchor from scratch, both copying fixes; seeds 3100, 3101) | `growing` | generations 13–20 |
+| `control20` | `distillctx2ep2` (from-scratch copy-only control, both fixes; seed 3100) | `scratch12` | generations 13–20 |
+
+```bash
+bash language_model/tinystory_v2/engaging/from_mac.sh launch fig4   # all three; or one launch name
+bash language_model/tinystory_v2/engaging/from_mac.sh status fig4
+bash language_model/tinystory_v2/engaging/from_mac.sh fetch fig4    # reports/tinystory_{evalmode20,growing20,control20}_*
+```
+
+`reuse.py` refuses unless the copied generations are what the new run would have trained: equal shared settings,
+equal training keys of each variant, and the strength, epochs, initialization and optimizer recorded by every copied
+generation. `ts2-warm12-f50` and `growing` were trained before the matched-mask option and the cleanup. Those changes
+do not touch the code path of these learners, so the two runs are reused with `--allow-code-change`; the files that
+differ are listed at launch and recorded in `OUT/reuse.json`. `launch NAME noreuse` trains every generation in the new
+run instead. The three runs are separate because each learner must continue from the generation 0 it started from, and
+the three earlier runs have different ones.
+
 ## Precision and recall of the generated stories (`diversity.py`)
 
 A read-only check of quality and diversity over generations; nothing is retrained. For every saved
@@ -176,7 +202,8 @@ bash language_model/tinystory_v2/engaging/from_mac.sh status RUN   # progress, t
 bash language_model/tinystory_v2/engaging/from_mac.sh fetch RUN    # comparison.png, training_curves.png, summary.json -> reports/
 ```
 
-RUN is one of `sweep`, `predict`, `long`, `growing`, `baselines`, `scratch12`, `warmmatch`, `warmmatch2`, `warmmatch3` (see
+RUN is one of `sweep`, `predict`, `long`, `growing`, `baselines`, `scratch12`, `warmmatch`, `warmmatch2`, `warmmatch3`,
+`evalmode20`, `growing20`, `control20` or `fig4` for those three (see
 `engaging/remote.sh` for the configuration and output folder of each). Run `sweep` first: every recursion run reads its
 learning curve. `python -m language_model.tinystory_v2.analysis --out OUT` redraws a run with the current code into
 `OUT/current_report/`.

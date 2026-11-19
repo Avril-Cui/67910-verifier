@@ -1,9 +1,11 @@
 #!/bin/bash
 # Run on your Mac from anywhere:
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3]  # sync code, plan + submit
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3]  # progress + redraw figures
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" fetch  [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3]  # figures + summary -> reports/
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4]  # sync code, plan + submit
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4]  # progress + redraw figures
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" fetch  [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4]  # figures + summary -> reports/
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch diversity  # precision/recall of the saved generations
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch fig4       # evalmode20 + growing20 + control20 together
+# A third argument `noreuse` (launch only, runs that continue an earlier run) trains every generation in the new run.
 # The second argument picks the run (default: predict).
 # One SSH connection is opened first, so you type your password and approve Duo once;
 # the following rsync/ssh/scp steps reuse it for 15 minutes.
@@ -21,8 +23,12 @@ case "$WHICH" in
   warmmatch) RUN="ts2-warmmatch-f50" ;;
   warmmatch2) RUN="ts2-warmmatch2-f50" ;;
   warmmatch3) RUN="ts2-warmmatch3-f50" ;;
+  evalmode20) RUN="ts2-warmeval-g20-f50" ;;
+  growing20) RUN="ts2-growing-ctx2ep2-g20" ;;
+  control20) RUN="ts2-scratchcontrol-g20" ;;
+  fig4) RUN="" ;;   # the three runs above, handled together
   diversity) RUN="ts2-diversity" ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, diversity" >&2; exit 2 ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, diversity" >&2; exit 2 ;;
 esac
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 mkdir -p "$HOME/.ssh"
@@ -40,7 +46,7 @@ case "$ACTION" in
     rsync -a --exclude='__pycache__/' --exclude='data/' --exclude='results/' \
       -e "ssh ${OPTS[*]}" "$REPO/language_model/" "$HOST:~/67910-verifier/language_model/"
     echo ">>> Planning and submitting on Engaging"
-    ssh "${OPTS[@]}" -t "$HOST" "bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch $WHICH"
+    ssh "${OPTS[@]}" -t "$HOST" "bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch $WHICH ${3:-}"
     ;;
   status)
     connect
@@ -56,18 +62,26 @@ case "$ACTION" in
       done
       exit 0
     fi
-    for file in comparison.png training_curves.png summary.json; do
-      # Prefer the redraw made with the current code (status writes it to current_report/), else the run's own.
-      if scp "${OPTS[@]}" -q "$HOST:orcd/pool/recursive-lm/$RUN/current_report/$file" \
-          "$REPO/reports/tinystory_${WHICH}_$file" 2>/dev/null; then
-        echo "saved reports/tinystory_${WHICH}_$file (current code)"
-      elif scp "${OPTS[@]}" -q "$HOST:orcd/pool/recursive-lm/$RUN/$file" "$REPO/reports/tinystory_${WHICH}_$file"; then
-        echo "saved reports/tinystory_${WHICH}_$file"
-      fi
+    if [ "$WHICH" = fig4 ]; then
+      PAIRS=("evalmode20 ts2-warmeval-g20-f50" "growing20 ts2-growing-ctx2ep2-g20" "control20 ts2-scratchcontrol-g20")
+    else
+      PAIRS=("$WHICH $RUN")
+    fi
+    for pair in "${PAIRS[@]}"; do
+      read -r NAME FOLDER <<< "$pair"
+      for file in comparison.png training_curves.png summary.json; do
+        # Prefer the redraw made with the current code (status writes it to current_report/), else the run's own.
+        if scp "${OPTS[@]}" -q "$HOST:orcd/pool/recursive-lm/$FOLDER/current_report/$file" \
+            "$REPO/reports/tinystory_${NAME}_$file" 2>/dev/null; then
+          echo "saved reports/tinystory_${NAME}_$file (current code)"
+        elif scp "${OPTS[@]}" -q "$HOST:orcd/pool/recursive-lm/$FOLDER/$file" "$REPO/reports/tinystory_${NAME}_$file"; then
+          echo "saved reports/tinystory_${NAME}_$file"
+        fi
+      done
     done
     ;;
   *)
-    echo "usage: bash from_mac.sh launch|status|fetch [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3]" >&2
+    echo "usage: bash from_mac.sh launch|status|fetch [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4]" >&2
     exit 2
     ;;
 esac

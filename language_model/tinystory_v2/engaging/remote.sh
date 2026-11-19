@@ -1,8 +1,24 @@
 #!/bin/bash
 # Runs on Engaging (called by from_mac.sh through ssh; also usable directly after logging in):
-#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|diversity]
+#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|diversity] [noreuse]
 set -eo pipefail
 cd ~/67910-verifier
+if [ "${2:-}" = fig4 ]; then
+  # The three runs that bring every learner of the report's Fig. 4 to 20 generations (see the cases below).
+  failed=""
+  for run in evalmode20 growing20 control20; do
+    echo
+    echo "================ $run ================"
+    bash -l "$0" "${1:-}" "$run" "${3:-}" || failed="$failed $run"
+    export TS_TESTS_DONE=1   # the unit tests ran with the first run; the code is the same for the next two
+  done
+  if [ -n "$failed" ]; then
+    echo
+    echo "FAILED:$failed (see the messages above); the other runs were handled." >&2
+    exit 1
+  fi
+  exit 0
+fi
 module load miniforge
 source activate recursive-lm
 if [ "${2:-}" = diversity ]; then
@@ -48,7 +64,20 @@ case "${2:-predict}" in
   warmmatch)  CONFIG=language_model/tinystory_v2/config_warm_matched.json; RUN=ts2-warmmatch-f50 ;;
   warmmatch2) CONFIG=language_model/tinystory_v2/config_warm_matched_s2.json; RUN=ts2-warmmatch2-f50 ;;
   warmmatch3) CONFIG=language_model/tinystory_v2/config_warm_matched_s3.json; RUN=ts2-warmmatch3-f50 ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3" >&2; exit 2 ;;
+  # Fig. 4 of the report with every learner at 20 generations (`fig4` handles all three). Each run continues an
+  # earlier run from its saved generations (engaging/reuse.py) and trains only the missing ones:
+  #   evalmode20  warm start with an eval-mode teacher (wf_grow, seeds 3100 and 3101) and its copy-only control (wcp)
+  #   growing20   growing anchor from scratch with both copying fixes (klgrowctx2ep2, seeds 3100 and 3101)
+  #   control20   the from-scratch copy-only control with both copying fixes (distillctx2ep2, seed 3100)
+  # --allow-code-change: those two earlier runs predate the matched-mask option and the cleanup, which do not change
+  # the code path of these learners; reuse.py lists the files that differ and records them in OUT/reuse.json.
+  evalmode20) CONFIG=language_model/tinystory_v2/config_warm_eval20.json; RUN=ts2-warmeval-g20-f50; PARALLEL=3
+              REUSE_FROM=ts2-warm12-f50; REUSE_VARIANTS='wcp wf_grow'; REUSE_FLAGS='--allow-code-change' ;;
+  growing20)  CONFIG=language_model/tinystory_v2/config_growing20.json; RUN=ts2-growing-ctx2ep2-g20
+              REUSE_FROM=ts2-growing-ctx2ep2-g12; REUSE_VARIANTS='klgrowctx2ep2'; REUSE_FLAGS='--allow-code-change' ;;
+  control20)  CONFIG=language_model/tinystory_v2/config_scratch_control20.json; RUN=ts2-scratchcontrol-g20
+              REUSE_FROM=ts2-scratch12-f50; REUSE_VARIANTS='distillctx2ep2' ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4" >&2; exit 2 ;;
 esac
 STAGE="${STAGE:-recursion}"
 export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
@@ -58,8 +87,10 @@ export TOKENIZERS_PARALLELISM=false
 mkdir -p logs
 case "${1:-}" in
   launch)
-    echo ">>> Unit tests"
-    python -m unittest language_model.tinystory_v2.tests
+    if [ -z "${TS_TESTS_DONE:-}" ]; then
+      echo ">>> Unit tests"
+      python -m unittest language_model.tinystory_v2.tests
+    fi
     echo ">>> Plan ($CONFIG -> $OUT)"
     if [ "$STAGE" = sweep ]; then
       python -m language_model.tinystory_v2.experiment plan --stage sweep \
@@ -117,8 +148,21 @@ for seed in b['seeds']:
         print(f'  copied initial_s{seed}/g00')
 PY
     fi
+    if [ -n "${REUSE_FROM:-}" ]; then
+      if [ "${3:-}" = noreuse ]; then
+        echo ">>> noreuse: every generation of this run will be trained here"
+      elif [ -f "$HOME/orcd/pool/recursive-lm/$REUSE_FROM/config.json" ]; then
+        echo ">>> Reusing the finished generations of $REUSE_FROM"
+        python language_model/tinystory_v2/engaging/reuse.py "$HOME/orcd/pool/recursive-lm/$REUSE_FROM" "$OUT" \
+          --variants $REUSE_VARIANTS ${REUSE_FLAGS:-}
+      else
+        echo "The run $REUSE_FROM is not in ~/orcd/pool/recursive-lm, so its generations cannot be continued." >&2
+        echo "Nothing was submitted. To train every generation here instead: launch $2 noreuse" >&2
+        exit 1
+      fi
+    fi
     echo ">>> Submit"
-    python -m language_model.tinystory_v2.experiment submit --out "$OUT" --parallel 2
+    python -m language_model.tinystory_v2.experiment submit --out "$OUT" --parallel "${PARALLEL:-2}"
     squeue -u "$USER"
     ;;
   status)
@@ -142,7 +186,7 @@ for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
 PY
     ;;
   *)
-    echo "usage: remote.sh launch|status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3]" >&2
+    echo "usage: remote.sh launch|status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4] [noreuse]" >&2
     exit 2
     ;;
 esac

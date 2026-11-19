@@ -13,6 +13,7 @@ from .common import (BOS, DATA_KEYS, EOS, check_recursion, config, file_hash, gr
                      read, reference_rows, rows_needed, tasks, theory_meff, variant,
                      variant_strength, write)
 from .diversity import precision_recall
+from .engaging.reuse import reuse
 from .experiment import inputs, plan, report, submit
 from .model import GPT, fit, learning_rate, seed_all, token_losses
 from .run import run
@@ -302,6 +303,59 @@ class TinyStoryV2Tests(unittest.TestCase):
             self.assertTrue(all(m['optimizer']['matched_masks'] for m in matched))
             self.assertNotIn('matched_masks', kl['optimizer'])  # recorded only when set
             self.assertIn('matched dropout masks', next(k for k in summary['methods'] if k.endswith('[wmgrow]')))
+
+    def test_reuse_continues_an_earlier_run(self):
+        """A longer run that reuses an earlier run's generations trains only the generations that run did not finish."""
+        c = dict(tiny_config(), epochs=2, baselines=[])
+        keep = {v['name']: {k: x for k, x in v.items() if k != 'control'} for v in c['variants']}
+        c['variants'] = [keep['wcarry'], keep['klgrow']]
+        longer = dict(c, generations=3)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data, first, second = root / 'data', root / 'first', root / 'second'
+            fixture(data, c)
+            with patch('language_model.tinystory_v2.run.signal.signal'), \
+                 patch('torch.cuda.is_available', return_value=False), patch('builtins.print'):
+                plan(c, 'recursion', data, first)
+                for task in tasks(c, 'recursion'):
+                    self.assertTrue(run(c, 'recursion', data, first, task, 9999, allow_cpu=True))
+                (first / 'klgrow_s3100/g02/model.pt').unlink()       # an unfinished generation is not reused
+                plan(longer, 'recursion', data, second)
+                self.assertEqual(reuse(first, second, ['wcarry', 'klgrow']), dict(wcarry_s3100=2, klgrow_s3100=1))
+                self.assertEqual(reuse(first, second, ['wcarry', 'klgrow']), dict(wcarry_s3100=2, klgrow_s3100=1))
+                from . import run as run_module
+                original, fits = run_module.fit, []
+
+                def counting(*args, **kwargs):
+                    fits.append(1)
+                    return original(*args, **kwargs)
+
+                with patch('language_model.tinystory_v2.run.fit', counting):
+                    for task in tasks(longer, 'recursion'):
+                        self.assertTrue(run(longer, 'recursion', data, second, task, 9999, allow_cpu=True))
+                self.assertEqual(len(fits), 3)                        # wcarry g03; klgrow g02 and g03
+                # Refusals: changed training code (unless allowed and recorded), a variant that trains differently.
+                model = first / 'code/language_model/tinystory_v2/model.py'
+                model.write_text(model.read_text() + '# changed\n')
+                third = root / 'third'
+                plan(longer, 'recursion', data, third)
+                with self.assertRaises(SystemExit):
+                    reuse(first, third, ['wcarry'])
+                self.assertEqual(reuse(first, third, ['wcarry'], allow_code_change=True), dict(wcarry_s3100=2))
+                self.assertEqual(list(read(third / 'reuse.json')['training_code_changed']), ['model.py'])
+                other = dict(longer, variants=[dict(keep['wcarry'], learning_rate=2e-3), keep['klgrow']])
+                fourth = root / 'fourth'
+                plan(other, 'recursion', data, fourth)
+                with self.assertRaises(SystemExit):
+                    reuse(first, fourth, ['wcarry'], allow_code_change=True)
+            for g in (0, 1, 2):
+                name = 'initial_s3100/g00' if g == 0 else f'wcarry_s3100/g0{g}'
+                self.assertEqual(read(second / name / 'metrics.json'), read(first / name / 'metrics.json'))
+            self.assertEqual(file_hash(second / 'wcarry_s3100/g02/optimizer.pt'), file_hash(first / 'wcarry_s3100/g02/optimizer.pt'))
+            last = read(second / 'wcarry_s3100/g03/metrics.json')
+            self.assertEqual((last['initialization'], last['strength']), ('previous', 2.5))
+            self.assertTrue((second / 'klgrow_s3100/done.json').is_file())
+            self.assertEqual(read(second / 'reuse.json')['reused_through_generation'], dict(wcarry_s3100=2, klgrow_s3100=1))
 
     def test_matched_dropout_masks(self):
         """matched_masks: the teacher draws the student's dropout masks, so an exact copy has zero KL and zero gradient
