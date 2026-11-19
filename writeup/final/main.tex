@@ -84,10 +84,10 @@ These two conditions give a testable prediction of where a learner stops improvi
 \paragraph{Contributions.}
 We contribute to the area of model collapse under synthetic self-recursion in four ways:
 \begin{enumerate}
-\item \textbf{Conditions for avoiding each level of collapse} (\cref{sec:analysis}). A moderate constant anchor prevents degradation but saturates. The growing anchor $\lambda_n=(1+nf^2)/f-1$ is optimal at every generation and gives $\meff(n)=N(1+nf^2)$, with efficiency tending to $f$. A persistent copy loss $\tau^2$ caps $\meff/N$ at about $f\sigma/\tau$ for every schedule.
-\item \textbf{Confirmation where inheritance is exact} (\cref{sec:tractable}). In logistic regression and a 5-D Gaussian, anchoring reverses degradation, and the recursion predicts the measured risk to within about 10\%. In the Gaussian, the growing anchor tracks the linear prediction for 300 generations, with efficiency $0.215$ against a predicted $0.213$.
+\item \textbf{Conditions for avoiding each level of collapse} (\cref{sec:analysis}). A moderate constant anchor prevents degradation but saturates. The growing anchor $\lambda_n=(1+nf^2)/f-1$ is optimal at every generation for a Gaussian mean, and to first order for regular models, and gives $\meff(n)=N(1+nf^2)$, with efficiency tending to $f$. A persistent copy loss $\tau^2$ caps $\meff/N$ at about $f\sigma/\tau$ for every schedule.
+\item \textbf{Confirmation where inheritance is exact} (\cref{sec:tractable}). In logistic regression and a 5-D Gaussian, a constant anchor reverses degradation, and the growing anchor improves on it at every generation; the recursion predicts the measured risk of both to within about 10\%. In the Gaussian, the growing anchor avoids all three levels of collapse: it tracks the linear prediction for 300 generations, with efficiency $0.215$ against a predicted $0.213$.
 \item \textbf{Saturation predicted from measured copy loss} (\cref{sec:lm-scratch}). In an 8.6M-parameter GPT on TinyStories, a sufficiently faithful anchor turns degradation into improvement ($1.42N$ effective samples against $0.68N$ without an anchor), and through generation 6 the recursion, driven by the copy-only control, predicts the learner within $0.10N$ with no fitted parameters.
-\item \textbf{Beyond the plateau} (\cref{sec:lm-warm}). With a warm start and matched dropout masks, the anchor is exact (\cref{lem:matched}), and the growing anchor improves through all 20 generations on three seeds. It reaches $3.44N$, while the same learner with a small copy loss stalls at $2.0N$. Its efficiency is still falling slowly, so whether the language model avoids scaling collapse remains open.
+\item \textbf{Beyond the plateau} (\cref{sec:lm-warm}). With a warm start and matched dropout masks, the anchor is exact (\cref{lem:matched}), and the growing anchor improves through all 20 generations on three seeds. It reaches $3.44N$, while the same learner with a small copy loss stalls at $2.0N$. Its efficiency is still falling slowly, so whether the language model avoids vanishing efficiency remains open, but up to generation 20, the model's effective sample size is still increasing.
 \end{enumerate}
 
 % ===========================================================================
@@ -187,7 +187,7 @@ Halving $\tau$ roughly doubles the best achievable effective sample size. A grow
 \begin{figure*}[t]
   \centering
   \includegraphics[width=0.93\textwidth]{fig_tractable.pdf}
-  \caption{Tractable models, $N=200$ per generation with 40 fresh ($f=0.2$), 100 generations, 200 trajectories ($\pm1$ SE). True-to-model KL. Without anchoring, KL rises in all three models. A constant anchor lowers KL for logistic regression and the Gaussian; a growing anchor improves further on the Gaussian (middle). For KDE, anchoring slows the rise but leaves the smoothing bias.}
+  \caption{Tractable models, $N=200$ per generation with 40 fresh ($f=0.2$), 100 generations, 200 trajectories ($\pm1$ SE). True-to-model KL. Without anchoring, KL rises in all three models. A constant anchor lowers KL for logistic regression and the Gaussian, and the growing anchor improves further on both. For KDE, anchoring slows the rise but leaves the smoothing bias; the growing anchor is weaker than $\lambda=30$ over these generations and slows it less.}
   \label{fig:tractable}
 \end{figure*}
 
@@ -204,9 +204,9 @@ Halving $\tau$ roughly doubles the best achievable effective sample size. A grow
 
 \paragraph{Anchoring reverses it, as predicted.} With a constant anchor, KL at generation 100 is $0.0038\pm0.0002$ for logistic regression and $0.0124\pm0.0003$ for the Gaussian: 12--13 times lower than unregularized fitting and about 4 times lower than fresh-only, because the anchored learner accumulates information that a memoryless learner cannot. \Cref{prop:constant} assumes a known covariance and a Gaussian mean, yet it predicts both experiments within about 10\% at every checkpoint (\cref{tab:theory} in \cref{app:tractable}), for the unregularized plateau as well as the anchored trajectory. Spread recovers too: logistic label variance rises from $0.91$ to $0.99$ of the truth.
 
-\paragraph{The growing anchor avoids scaling collapse.} For the Gaussian, the schedule of \cref{prop:schedule} beats the constant anchor at every generation; at generation 100 its KL is $0.0097\pm0.0002$, 22\% below the constant anchor, with about 1{,}100 effective samples against $N(1+nf^2)=1{,}000$ predicted. Over 300 generations (\cref{fig:gaussian-eta}), its effective sample size grows linearly to $13.1N$ against $13.0N$ predicted, and its efficiency approaches $f$ ($\eta_{300}=0.215$ against $0.213$). The constant anchor ($\lambda=10$) levels off at $4.3N$ as predicted ($4.36N$), so its efficiency falls toward zero; without anchoring the learner settles at $0.40N$ ($0.36N$ predicted).
+\paragraph{The growing anchor avoids scaling collapse.} In both parametric models the schedule of \cref{prop:schedule} beats the constant anchor at every generation. At generation 100 its KL is $0.0097\pm0.0002$ for the Gaussian and $0.0030\pm0.0001$ for logistic regression, 22\% and 21\% below the constant anchor, and both learners have about 1{,}100 effective samples against $N(1+nf^2)=1{,}000$ predicted (\cref{tab:theory}). For the Gaussian over 300 generations (\cref{fig:gaussian-eta}), the effective sample size grows linearly to $13.1N$ against $13.0N$ predicted, and its efficiency approaches $f$ ($\eta_{300}=0.215$ against $0.213$). The constant anchor ($\lambda=10$) levels off at $4.3N$ as predicted ($4.36N$), so its efficiency falls toward zero; without anchoring the learner settles at $0.40N$ ($0.36N$ predicted).
 
-\paragraph{Anchoring cannot remove a bias the fit reintroduces.} KDE KL at generation 100 is $0.058$, half the unregularized $0.119$ but above fresh-only and still rising. Its variance follows the population recursion within $0.002$ toward the same fixed point $1+h^2/(f\sigma_\star^2)\approx1.19$ as the unregularized run; the anchor only lengthens the approach, from a half-life of about 3 generations to about 107 (\cref{tab:theory}).
+\paragraph{Anchoring cannot remove a bias the fit reintroduces.} KDE KL at generation 100 is $0.058$, half the unregularized $0.119$ but above fresh-only and still rising. Its variance follows the population recursion within $0.002$ toward the same fixed point $1+h^2/(f\sigma_\star^2)\approx1.19$ as the unregularized run; the anchor only lengthens the approach, from a half-life of about 3 generations to about 107 (\cref{tab:theory}). The growing anchor does worse here than the constant one, with KL $0.084$ at generation 100: its strength rises from $4.2$ to $24$ over these generations and stays below the constant $\lambda=30$, so it reaches the biased fixed point sooner. The schedule is built to average out noise in unbiased fits, and it has no advantage against a bias.
 
 
 In all of these models the anchored fit is exact. We next ask what happens when it is not.
@@ -387,21 +387,24 @@ For any mask $m$ and context $c$, $\KL(p_{\theta_{n-1},m}(\cdot\mid c)\|p_{\thet
     \multirow{2}{*}{$\lambda=20$} & theory   & 0.85 & 0.46 & 0.25\\
                                   & Gaussian & 0.83 & 0.44 & 0.23\\
     \midrule
-    \multirow{2}{*}{growing}      & theory   & 0.71 & 0.33 & 0.20\\
+    \multirow{3}{*}{growing}      & theory   & 0.71 & 0.33 & 0.20\\
                                   & Gaussian & 0.69 & 0.31 & 0.18\\
+                                  & logistic & 0.69 & 0.31 & 0.18\\
     \midrule
     \multicolumn{5}{l}{\emph{KDE variance ratio}}\\
     \multirow{2}{*}{$\lambda=0$}  & theory   & 1.169 & 1.186 & 1.186\\
                                   & measured & 1.158 & 1.165 & 1.194\\
     \multirow{2}{*}{$\lambda=30$} & theory   & 1.044 & 1.077 & 1.107\\
                                   & measured & 1.045 & 1.077 & 1.109\\
+    \multirow{2}{*}{growing}      & theory   & 1.078 & 1.135 & 1.156\\
+                                  & measured & 1.079 & 1.133 & 1.156\\
     \bottomrule
   \end{tabular}
 \end{table}
 
 \section{KDE fixed point}
 \label{app:kde}
-In the population limit the anchored KDE update is $p_n=(1-a)p_{n-1}+aK_h*(fp_\star+(1-f)p_{n-1})$, whose fixed point $p_\infty=K_h*(fp_\star+(1-f)p_\infty)$ does not depend on $\lambda$. Its variance is $\sigma_\star^2+h^2/f$, so with $\sigma_\star^2\approx4.31$ and $h=0.4$ the variance ratio tends to $1+h^2/(f\sigma_\star^2)\approx1.19$. The variance follows $v_n=v_\infty-(1-af)^n(v_\infty-v_0)$: anchoring changes how fast the model approaches the smoothing bias but not the bias itself, and it can still reduce finite-sample variance.
+In the population limit the anchored KDE update is $p_n=(1-a)p_{n-1}+aK_h*(fp_\star+(1-f)p_{n-1})$, whose fixed point $p_\infty=K_h*(fp_\star+(1-f)p_\infty)$ does not depend on $\lambda$. Its variance is $\sigma_\star^2+h^2/f$, so with $\sigma_\star^2\approx4.31$ and $h=0.4$ the variance ratio tends to $1+h^2/(f\sigma_\star^2)\approx1.19$. The variance follows $v_n=v_\infty-(1-af)^n(v_\infty-v_0)$ for a constant anchor and $v_n=v_\infty-(v_\infty-v_0)/(1+nf^2)$ for the growing schedule: anchoring changes how fast the model approaches the smoothing bias but not the bias itself, and it can still reduce finite-sample variance.
 
 \section{TinyStories details}
 \label{app:lm}

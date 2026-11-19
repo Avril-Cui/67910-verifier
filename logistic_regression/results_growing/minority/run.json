@@ -1,0 +1,29 @@
+{
+  "case": "minority",
+  "strength": 10.0,
+  "growing_schedule": "lambda_n = (1 + n f^2)/f - 1, f = fresh/batch",
+  "source": "logistic_regression/results/minority",
+  "config": {
+    "batch": 200,
+    "fresh": 40,
+    "rounds": 100,
+    "d": 5,
+    "test_size": 2048,
+    "reference_size": 256,
+    "ridge": 0.0001
+  },
+  "trajectories": 200,
+  "test_seed": 112025,
+  "metrics": [
+    "excess_ce",
+    "reverse_kl",
+    "tv",
+    "conditional_variance",
+    "update_value"
+  ],
+  "saved_learners_excess_ce": {
+    "max_trajectory_difference": 7.771561172376096e-16,
+    "max_mean_curve_difference": 6.245004513516506e-17,
+    "max_relative_mean_curve_difference": 1.2929555365559907e-15
+  }
+}

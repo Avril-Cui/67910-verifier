@@ -1,4 +1,4 @@
-"""Exactly N rows per generation: fresh-only, mixed MLE, and mixed Method 2.
+"""Exactly N rows per generation: fresh-only, mixed MLE, and mixed Method 2 (constant or growing anchor).
 
 The simulator owns provenance; neither fitting routine receives row origins or
 the mixture fraction. Stream IDs and summation order preserve the saved study.
@@ -11,19 +11,29 @@ from .metrics import metric_values
 from ._schema import SCALARS
 
 METHODS = ('fresh_only', 'mixed_unregularized', 'method2')
+GROWING = 'method2_growing'     # optional fourth learner; pass methods=METHODS + (GROWING,)
+
+
+def growing_strength(c, n):
+    """Growing anchor lambda_n = (1 + n f^2)/f - 1 with f = fresh/batch (optimal for a Gaussian mean).
+
+    The schedule uses the fresh fraction f, which a learner would not know in practice.
+    """
+    f = c.fresh / c.batch
+    return (1 + n * f * f) / f - 1
 
 
 def augment(X):
     return np.column_stack((X, np.ones(len(X))))
 
 
-def simulate_logistic(c, strength, prevalence, seed, start, count, final_only=False):
+def simulate_logistic(c, strength, prevalence, seed, start, count, final_only=False, methods=METHODS):
     c.validate()
     if not np.isfinite(strength) or strength < 0 or not 0 < prevalence < 1:
         raise ValueError('invalid KL strength or prevalence')
     shape = (count, c.rounds + 1)
-    result = {m: {k: np.full(shape, np.nan) for k in SCALARS} for m in METHODS}
-    for m in METHODS:
+    result = {m: {k: np.full(shape, np.nan) for k in SCALARS} for m in methods}
+    for m in methods:
         result[m]['parameters'] = np.empty(shape + (c.d + 1,))
     truth = np.r_[1.5, np.zeros(c.d - 1), prevalence_intercept(prevalence, 1.5)]
     for local, s in enumerate(range(start, start + count)):
@@ -34,7 +44,7 @@ def simulate_logistic(c, strength, prevalence, seed, start, count, final_only=Fa
         reference = augment(rr.normal(size=(c.reference_size, c.d)))
         test = augment(rt.normal(size=(c.test_size, c.d)))
         test_y = (rt.random(c.test_size) < sigmoid(test @ truth)).astype(float)
-        state = {m: initial.copy() for m in METHODS}
+        state = {m: initial.copy() for m in methods}
         for n in range(c.rounds + 1):
             if not n:
                 Z, real_y = Z0, y0
@@ -46,7 +56,7 @@ def simulate_logistic(c, strength, prevalence, seed, start, count, final_only=Fa
                 uniform = ra.random(c.batch)
                 # A permutation of ALL N rows, retained for numerical continuity.
                 indices = np.argsort(rp.random(c.batch), kind='stable')
-            for m in METHODS:
+            for m in methods:
                 previous = state[m]
                 r = result[m]
                 if m == 'fresh_only':
@@ -61,13 +71,14 @@ def simulate_logistic(c, strength, prevalence, seed, start, count, final_only=Fa
                         y = (uniform < sigmoid(Z @ previous)).astype(float)
                         y[origin] = real_y[origin]
                         A, labels = Z[indices], y[indices]
-                        if m == 'method2':
+                        if m in ('method2', GROWING):
+                            lam = strength if m == 'method2' else growing_strength(c, n)
                             fitted = fit_regularized(A, np.ones(c.batch), labels, reference,
-                                sigmoid(reference @ previous), strength, c.ridge, previous)
+                                sigmoid(reference @ previous), lam, c.ridge, previous)
                             _, gradient, _ = objective_gradient_hessian(fitted.theta, A,
                                 np.ones(c.batch), labels, reference, sigmoid(reference @ previous),
-                                strength, c.ridge)
-                            stats['update_value'] = strength
+                                lam, c.ridge)
+                            stats['update_value'] = lam
                         else:
                             fitted = fit(A, np.ones(c.batch), labels, c.ridge, previous)
                             gradient = A.T @ (sigmoid(A @ fitted.theta) - labels) / c.batch + c.ridge * fitted.theta
@@ -83,11 +94,11 @@ def simulate_logistic(c, strength, prevalence, seed, start, count, final_only=Fa
                 r['parameters'][local, n] = theta
                 for key, value in stats.items():
                     r[key][local, n] = value
-        for m in METHODS:
+        for m in methods:
             for n in ([c.rounds] if final_only else range(c.rounds + 1)):
                 for key, value in metric_values(result[m]['parameters'][local, n], test, truth, test_y).items():
                     result[m][key][local, n] = value
-    for m in METHODS:
+    for m in methods:
         np.testing.assert_allclose(result[m]['parameters'][:, 0], result['fresh_only']['parameters'][:, 0], atol=1e-13)
         np.testing.assert_array_equal(result[m]['selected_count'], c.batch)
     return result

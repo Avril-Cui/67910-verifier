@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import numpy as np
 
 METHODS = ('fresh_only', 'mixed_unregularized', 'method2')
+GROWING = 'method2_growing'     # optional fourth learner; pass methods=METHODS + (GROWING,)
 METRICS = ('grid_kl', 'reverse_kl', 'tv', 'hellinger_squared', 'js',
            'wasserstein_1', 'mean_error_squared', 'variance_ratio',
            'sampled_nll', 'boundary_mass', 'training_count')
@@ -86,6 +87,12 @@ def gaussian_kde(data, c):
     return mass / mass.sum(axis=-1, keepdims=True)
 
 
+def growing_strength(c, n):
+    """Growing anchor lambda_n = (1 + n f^2)/f - 1 with f = fresh/batch (optimal for a Gaussian mean)."""
+    f = c.fresh / c.batch
+    return (1 + n * f * f) / f - 1
+
+
 def regularize(target, previous, strength):
     """Exact simplex minimizer of CE(target,p) + lambda KL(previous||p)."""
     if not np.isfinite(strength) or strength < 0:
@@ -121,7 +128,7 @@ def metrics(prob, target, test_indices, c):
         training_count=np.full(len(prob), c.batch))
 
 
-def simulate(c, strength, seed, start, count, final_only=False):
+def simulate(c, strength, seed, start, count, final_only=False, methods=METHODS):
     c.validate()
     target = truth(c)
     initial_rng = [np.random.default_rng([seed, s, 0]) for s in range(start, start + count)]
@@ -131,16 +138,16 @@ def simulate(c, strength, seed, start, count, final_only=False):
     test_values = np.array([sample(target, r.random(c.test_size), c) for r in test_rng])
     test_ids = np.floor((test_values + c.half_width) * c.cells / (2 * c.half_width)).astype(int)
     initial = gaussian_kde(X0, c)
-    state = {m: initial.copy() for m in METHODS}
+    state = {m: initial.copy() for m in methods}
     shape = (count, 1 if final_only else c.rounds + 1)
-    result = {m: {k: np.empty(shape) for k in METRICS} for m in METHODS}
-    for m in METHODS:
+    result = {m: {k: np.empty(shape) for k in METRICS} for m in methods}
+    for m in methods:
         result[m]['density_mass'] = np.empty(shape + (c.cells,), dtype=np.float32)
     for n in range(c.rounds + 1):
         if n:
             real = np.array([sample(target, r.random(c.batch), c) for r in arrival_rng])
             u = np.array([r.random(c.batch - c.fresh) for r in arrival_rng])
-            for m in METHODS:
+            for m in methods:
                 previous = state[m]
                 if m == 'fresh_only':
                     batch = real
@@ -150,10 +157,11 @@ def simulate(c, strength, seed, start, count, final_only=False):
                 if batch.shape != (count, c.batch):
                     raise AssertionError('training budget changed')
                 fitted = gaussian_kde(batch, c)
-                state[m] = regularize(fitted, previous, strength) if m == 'method2' else fitted
+                lam = strength if m == 'method2' else growing_strength(c, n) if m == GROWING else 0.
+                state[m] = regularize(fitted, previous, lam) if lam else fitted
         if not final_only or n == c.rounds:
             index = 0 if final_only else n
-            for m in METHODS:
+            for m in methods:
                 for key, value in metrics(state[m], target, test_ids, c).items():
                     result[m][key][:, index] = value
                 result[m]['density_mass'][:, index] = state[m]

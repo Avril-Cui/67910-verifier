@@ -1,0 +1,29 @@
+{
+  "strength": 30.0,
+  "growing_schedule": "lambda_n = (1 + n f^2)/f - 1, f = fresh/batch",
+  "source": "kde/results",
+  "config": {
+    "batch": 200,
+    "fresh": 40,
+    "rounds": 100,
+    "cells": 512,
+    "half_width": 16.0,
+    "bandwidth": 0.4,
+    "test_size": 2048
+  },
+  "trajectories": 200,
+  "test_seed": 132025,
+  "metrics": [
+    "grid_kl",
+    "reverse_kl",
+    "tv",
+    "wasserstein_1",
+    "variance_ratio",
+    "mean_error_squared"
+  ],
+  "saved_learners_grid_kl": {
+    "max_trajectory_difference": 0.0014570462672395257,
+    "max_mean_curve_difference": 1.1402602942439666e-05,
+    "max_relative_mean_curve_difference": 0.0003920670277443884
+  }
+}

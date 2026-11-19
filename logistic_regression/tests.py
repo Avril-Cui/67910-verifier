@@ -2,7 +2,7 @@ import unittest
 from dataclasses import replace
 import numpy as np
 from _shared.config import Budget
-from .core import simulate_logistic
+from .core import GROWING, METHODS, growing_strength, simulate_logistic
 from .model import fit, sigmoid
 from .method2 import fit_regularized, objective_gradient_hessian
 
@@ -24,6 +24,17 @@ class FixedBudgetTests(unittest.TestCase):
         for m in a:
             np.testing.assert_array_equal(a[m]['parameters'][1:, :4], b[m]['parameters'][:, :4])
 
+    def test_growing_anchor_follows_its_schedule_and_leaves_the_other_learners_unchanged(self):
+        c = self.config()
+        a = simulate_logistic(c, 10.0, 0.5, 4, 0, 2)
+        b = simulate_logistic(c, 10.0, 0.5, 4, 0, 2, methods=METHODS + (GROWING,))
+        for m in METHODS:
+            np.testing.assert_array_equal(a[m]['parameters'], b[m]['parameters'])
+        for n in range(1, c.rounds + 1):
+            f = c.fresh / c.batch
+            self.assertAlmostEqual(growing_strength(c, n), (1 + n * f * f) / f - 1)
+            np.testing.assert_array_equal(b[GROWING]['update_value'][:, n], growing_strength(c, n))
+        self.assertFalse(np.array_equal(b[GROWING]['parameters'], b['method2']['parameters']))
 
 
 class Method2SolverTests(unittest.TestCase):

@@ -55,5 +55,14 @@ python3 -m logistic_regression.audit
 python3 -m unittest logistic_regression.tests -v
 ```
 
+## Growing anchor
+
+`python3 -m logistic_regression.growing_simulate` re-simulates the saved test trajectories with a fourth
+learner whose anchor grows as $\lambda_n=(1+nf^2)/f-1$ (pass `methods=METHODS + (GROWING,)` to
+`simulate_logistic`). It checks that the three saved learners are reproduced and writes scalar metrics
+for all four to `results_growing/<case>/`. At generation 100 the growing anchor's excess CE is
+$0.0030\pm0.0001$ (balanced) and $0.0031\pm0.0001$ (minority), about 21% below the constant anchor,
+and it is lower at every generation.
+
 Saved cases live in `results/balanced/` and `results/minority/`; shared figures
 and CSVs live directly in `results/`. [Result report](../reports/logistic_regression.md).

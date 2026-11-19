@@ -2,10 +2,13 @@
 
   python3 figures/final_report.py              # all four figures
   python3 figures/final_report.py --lm-only    # skip fig_tractable.pdf (needs the tractable trajectories)
+  python3 figures/final_report.py --tractable-only
 
 Writes writeup/final/fig_tractable.pdf, fig_lm.pdf, fig_lm_baselines.pdf and fig_growing_measured.pdf.
 
-fig_tractable.pdf is the two-pager figure with the final paper's result names (Props. 5.1-5.3, Eq. (5)).
+fig_tractable.pdf is the two-pager figure with the final paper's result names (Props. 5.1-5.3, Eq. (5)) and with
+the growing anchor in all three panels: logistic regression and KDE are read from results_growing/, written by
+logistic_regression/growing_simulate.py and kde/growing_simulate.py.
 The three TinyStories figures are drawn here from the 12-generation from-scratch runs:
   reports/tinystory_scratch12_summary.json   baselines, the four copy-only controls and six anchored learners
   figures/data/long_summary.json             lambda=5 with both copying fixes
@@ -17,8 +20,8 @@ import re
 import sys
 from pathlib import Path
 
-LM_ONLY = '--lm-only' in sys.argv
-sys.argv = [a for a in sys.argv if a != '--lm-only']      # two_pager reads argv[1] as the repository root
+LM_ONLY, TRACTABLE_ONLY = '--lm-only' in sys.argv, '--tractable-only' in sys.argv
+sys.argv = [a for a in sys.argv if not a.startswith('--')]      # two_pager reads argv[1] as the repository root
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import two_pager as tp  # noqa: E402
 from two_pager import (DARK, FRESH, GOLD, GREY, GROW_LAMS, GROWN, LILAC, LONG, NAMES, UNREG, G, Line2D, f, lossy,  # noqa: E402
@@ -26,6 +29,8 @@ from two_pager import (DARK, FRESH, GOLD, GREY, GROW_LAMS, GROWN, LILAC, LONG, N
 
 tp.OUT = tp.HERE.parent / 'writeup' / 'final'
 NAMES.update(p1='Prop. 5.1', p2='Prop. 5.2', p3='Prop. 5.3', eq='Eq. (5)')
+tp.CASES[0] = ('logistic_regression/results_growing/balanced',) + tp.CASES[0][1:]    # the saved learners + growing
+tp.CASES[2] = ('kde/results_growing',) + tp.CASES[2][1:]
 
 RAW = json.loads((tp.HERE.parent / 'reports' / 'tinystory_scratch12_summary.json').read_text())['methods']
 S12 = {(re.search(r'\[(\w+)\]$', k).group(1) if k.endswith(']') else k): v for k, v in RAW.items()}
@@ -159,8 +164,9 @@ def growing_measured():
 if __name__ == '__main__':
     if not LM_ONLY:
         tp.tractable()
-    lm_main()
-    lm_baselines()
-    growing_measured()
+    if not TRACTABLE_ONLY:
+        lm_main()
+        lm_baselines()
+        growing_measured()
     print(tp.OUT)
     print(f'early copy loss {EARLY:.3f}, ceiling {CEILING:.2f}N')

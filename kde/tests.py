@@ -1,7 +1,8 @@
 import unittest
 from dataclasses import replace
 import numpy as np
-from .core import Config, METHODS, gaussian_kde, regularize, simulate, truth, sample, grid, metrics
+from .core import (Config, GROWING, METHODS, gaussian_kde, growing_strength, regularize, simulate, truth, sample, grid,
+                   metrics)
 
 
 class KDETests(unittest.TestCase):
@@ -58,6 +59,17 @@ class KDETests(unittest.TestCase):
         for m in METHODS:
             np.testing.assert_array_equal(a[m]['density_mass'][1:, :4], b[m]['density_mass'][:, :4])
             np.testing.assert_array_equal(a[m]['density_mass'][:, 0], a['fresh_only']['density_mass'][:, 0])
+
+    def test_growing_anchor_follows_its_schedule_and_leaves_the_other_learners_unchanged(self):
+        c = Config(batch=30, fresh=6, rounds=3, cells=128, test_size=32)
+        a = simulate(c, 10, 6, 0, 2)
+        b = simulate(c, 10, 6, 0, 2, methods=METHODS + (GROWING,))
+        for m in METHODS:
+            np.testing.assert_array_equal(a[m]['density_mass'], b[m]['density_mass'])
+        f = c.fresh / c.batch
+        self.assertAlmostEqual(growing_strength(c, 3), (1 + 3 * f * f) / f - 1)
+        np.testing.assert_array_equal(b[GROWING]['density_mass'][:, 0], b['fresh_only']['density_mass'][:, 0])
+        self.assertFalse(np.array_equal(b[GROWING]['density_mass'], b['method2']['density_mass']))
 
 
 if __name__ == '__main__': unittest.main()
