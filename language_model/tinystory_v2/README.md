@@ -148,6 +148,26 @@ Results (m_eff/N; summaries in `reports/tinystory_warmmatch{,2,3}_summary.json`)
 
 m_eff can be measured up to 4N, the largest sweep size.
 
+## Optimizer pilot for the matched-mask learner (`warmtune`, `config_warm_tune.json`)
+
+`wm_grow` gains about a third of what the exact-copy theory predicts late in the run, although its copy is exact. One
+explanation is that the fine-tune (2x epochs, peak learning rate 1e-4 with cosine decay) stops short of the optimum of
+the anchored objective, which keeps the model closer to its predecessor than the schedule intends. The pilot tests it
+with four variants of `wm_grow` that differ only in the optimizer (seed 3100, 8 generations, matched masks):
+
+| Variant | Peak learning rate | Epochs |
+|---|---|---|
+| `wm_grow` (existing run, the reference) | 1e-4 | 2x |
+| `wt_lr2` | 2e-4 | 2x |
+| `wt_lr3` | 3e-4 | 2x |
+| `wt_ep4` | 1e-4 | 4x |
+| `wt_lr2ep4` | 2e-4 | 4x |
+
+Generation 0 is copied from the `warmmatch` run, so every variant starts from the model `wm_grow` (seed 3100) started
+from. Reference values of `wm_grow`, m_eff/N at generations 1-8: 1.27, 1.47, 1.64, 1.79, 1.92, 2.06, 2.20, 2.32; theory
+1.25 to 3.00. `status warmtune` prints validation NLL as well as test NLL: compare the settings on validation and report
+test. A setting chosen here still needs its own copy-only control and more seeds before it replaces `wm_grow`.
+
 ## Every learner of Fig. 4 at 20 generations (`fig4`)
 
 The matched-mask learner and the warm start without an anchor ran for 20 generations; the other curves of the
@@ -206,7 +226,7 @@ bash language_model/tinystory_v2/engaging/from_mac.sh fetch RUN    # comparison.
 ```
 
 RUN is one of `sweep`, `predict`, `long`, `growing`, `baselines`, `scratch12`, `warmmatch`, `warmmatch2`, `warmmatch3`,
-`evalmode20`, `growing20`, `control20` or `fig4` for those three (see
+`evalmode20`, `growing20`, `control20`, `fig4` for those three, or `warmtune` (see
 `engaging/remote.sh` for the configuration and output folder of each). Run `sweep` first: every recursion run reads its
 learning curve. `python -m language_model.tinystory_v2.analysis --out OUT` redraws a run with the current code into
 `OUT/current_report/`.

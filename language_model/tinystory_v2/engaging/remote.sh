@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs on Engaging (called by from_mac.sh through ssh; also usable directly after logging in):
-#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|diversity] [noreuse]
+#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|diversity] [noreuse]
 set -eo pipefail
 cd ~/67910-verifier
 if [ "${2:-}" = fig4 ]; then
@@ -77,7 +77,12 @@ case "${2:-predict}" in
               REUSE_FROM=ts2-growing-ctx2ep2-g12; REUSE_VARIANTS='klgrowctx2ep2'; REUSE_FLAGS='--allow-code-change' ;;
   control20)  CONFIG=language_model/tinystory_v2/config_scratch_control20.json; RUN=ts2-scratchcontrol-g20
               REUSE_FROM=ts2-scratch12-f50; REUSE_VARIANTS='distillctx2ep2' ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4" >&2; exit 2 ;;
+  # Optimizer pilot for the matched-mask growing anchor (README: optimizer pilot): peak learning rate 2e-4 or 3e-4, and
+  # 4x epochs, against wm_grow's 1e-4 and 2x (seed 3100, 8 generations). Generation 0 is copied from the warmmatch run, so
+  # each variant is compared with wm_grow from the same starting model (its training path is unchanged since then).
+  warmtune)   CONFIG=language_model/tinystory_v2/config_warm_tune.json; RUN=ts2-warmtune-f50; PARALLEL=4
+              REUSE_FROM=ts2-warmmatch-f50; REUSE_VARIANTS=''; REUSE_FLAGS='--allow-code-change' ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune" >&2; exit 2 ;;
 esac
 STAGE="${STAGE:-recursion}"
 export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
@@ -183,10 +188,17 @@ for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
     if rows:
         values = '  '.join(f"{json.load(open(r))['test_nll']:.3f}" for r in rows)
         print(f'{os.path.basename(folder):24s} {values}')
+print()
+print('>>> Validation NLL, same layout (compare settings on this split; the test split is for reporting)')
+for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
+    rows = sorted(glob.glob(os.path.join(folder, 'g*', 'metrics.json')))
+    if rows:
+        values = '  '.join(f"{json.load(open(r))['validation_nll']:.3f}" for r in rows)
+        print(f'{os.path.basename(folder):24s} {values}')
 PY
     ;;
   *)
-    echo "usage: remote.sh launch|status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4] [noreuse]" >&2
+    echo "usage: remote.sh launch|status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune] [noreuse]" >&2
     exit 2
     ;;
 esac

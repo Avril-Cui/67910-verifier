@@ -348,6 +348,10 @@ class TinyStoryV2Tests(unittest.TestCase):
                 plan(other, 'recursion', data, fourth)
                 with self.assertRaises(SystemExit):
                     reuse(first, fourth, ['wcarry'], allow_code_change=True)
+                self.assertEqual(reuse(first, fourth, [], allow_code_change=True), {})   # generation 0 alone
+                self.assertEqual(read(fourth / 'initial_s3100/g00/metrics.json'),
+                                 read(first / 'initial_s3100/g00/metrics.json'))
+                self.assertFalse((fourth / 'wcarry_s3100').exists())
             for g in (0, 1, 2):
                 name = 'initial_s3100/g00' if g == 0 else f'wcarry_s3100/g0{g}'
                 self.assertEqual(read(second / name / 'metrics.json'), read(first / name / 'metrics.json'))

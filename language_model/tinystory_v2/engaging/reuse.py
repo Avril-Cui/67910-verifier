@@ -1,12 +1,13 @@
 """Copy the finished generations of an earlier run into a newly planned run, so the new run continues from them.
 
-  python language_model/tinystory_v2/engaging/reuse.py SRC OUT --variants NAME ... [--allow-code-change]
+  python language_model/tinystory_v2/engaging/reuse.py SRC OUT [--variants NAME ...] [--allow-code-change]
 
 Run it after `experiment plan` (so OUT/config.json and OUT/code exist) and before `experiment submit`.
 For every seed the two runs share it copies SRC's generation 0 and, for each listed variant, the generations SRC has
 finished (g01, g02, ... up to the first unfinished one, at most OUT's generation count). A learner whose generation
 has a metrics.json is not retrained, so OUT trains from the next generation on. Existing targets are kept, so
 rerunning is safe. A mixed learner's data at generation n does not depend on the run's generation count.
+Without --variants only generation 0 is copied: new learners then start from the same model as SRC's learners.
 
 It refuses unless the copied fits are what OUT would have trained:
   * every shared setting is equal (all keys except generations, seeds, baselines, variants);
@@ -125,7 +126,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('src', type=Path)
     parser.add_argument('out', type=Path)
-    parser.add_argument('--variants', nargs='+', required=True)
+    parser.add_argument('--variants', nargs='*', default=[])
     parser.add_argument('--allow-code-change', action='store_true')
     args = parser.parse_args()
     reuse(args.src.expanduser().resolve(), args.out.expanduser().resolve(), args.variants, args.allow_code_change)
