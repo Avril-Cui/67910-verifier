@@ -128,7 +128,7 @@ Results (m_eff/N; summaries in `reports/tinystory_warmmatch{,2,3}_summary.json`)
 | Generation | 1 | 3 | 6 | 12 | 20 |
 |---|---|---|---|---|---|
 | `wm_grow`, mean of 3 seeds | 1.26 | 1.63 | 2.05 | 2.76 | 3.44 |
-| Eval-mode teacher, otherwise identical (`wf_grow`, 2 seeds) | 1.30 | 1.62 | 1.87 | 2.05 | – |
+| Eval-mode teacher, otherwise identical (`wf_grow`, 2 seeds) | 1.30 | 1.62 | 1.87 | 2.05 | 1.96 |
 | Exact-copy theory 1 + nf² | 1.25 | 1.75 | 2.50 | 4.00 | 6.00 |
 
 * `wmcp` stays at test NLL 2.211 for 20 generations: measured copy loss 0.000. With an eval-mode teacher the same
@@ -193,6 +193,12 @@ do not touch the code path of these learners, so the two runs are reused with `-
 differ are listed at launch and recorded in `OUT/reuse.json`. `launch NAME noreuse` trains every generation in the new
 run instead. The three runs are separate because each learner must continue from the generation 0 it started from, and
 the three earlier runs have different ones.
+
+Results at 20 generations (m_eff/N; `reports/tinystory_{evalmode20,growing20,control20}_summary.json`, drawn by
+`figures/final_lm_warm.py`): the eval-mode learner peaks at 2.06N at generation 13 and declines to 1.96N, below the
+warm start with no anchor (2.20N); its control falls to 0.37N. The from-scratch growing anchor falls from 1.39N at
+generation 12 to 1.06N. The from-scratch control is at 0.27N at generation 17 and below 0.25N (the smallest
+learning-curve size, so not measurable) afterwards.
 
 ## Precision and recall of the generated stories (`diversity.py`)
 

@@ -2,16 +2,17 @@
 
   python3 figures/final_lm_warm.py
 
-Writes writeup/final/fig_lm_warm.pdf (and .png), three panels (N = 10,000 stories, f = 0.5):
-  (a) m_eff / N and (b) efficiency eta_n = m_eff / M_n of the growing KL anchor lambda_n = (1 + n f^2)/f - 1, warm start with matched masks (3 seeds, 20 generations), warm
-      start with an eval-mode teacher (2 seeds, 11 generations), warm start with no explicit anchor (lambda = 0,
-      1x epochs, no extra KL contexts; 1 seed), from scratch (2 seeds, 12 generations), against the
-      exact-copy theory 1 + n f^2 and Eq. (5) of the report driven by the eval-mode copy-only control (dash-dot);
-  (c) m_eff / N of the copy-only controls (no fresh data, KL term only): warm with matched masks, warm with an eval-mode teacher, and
-      from scratch (+2N KL contexts, 2x epochs).
-Data: reports/tinystory_warmmatch{,2,3}_summary.json, reports/tinystory_warm12_summary.json (eval-mode teacher),
-reports/tinystory_warm24_summary.json (no anchor),
-figures/data/growing_summary.json and summ.json (from scratch). Nothing is refitted.
+Writes writeup/final/fig_lm_warm.pdf (and .png), three panels (N = 10,000 stories, f = 0.5, 20 generations):
+  (a) m_eff / N and (b) efficiency eta_n = m_eff / M_n of the growing KL anchor lambda_n = (1 + n f^2)/f - 1: warm start
+      with matched masks (3 seeds), warm start with an eval-mode teacher (2 seeds), warm start with no explicit anchor
+      (lambda = 0, 1x epochs, no extra KL contexts; 1 seed), from scratch (2 seeds), against the exact-copy theory
+      1 + n f^2 and Eq. (5) of the report driven by the eval-mode copy-only control (dash-dot);
+  (c) m_eff / N of the copy-only controls (no fresh data, KL term only): warm with matched masks, warm with an
+      eval-mode teacher, and from scratch (+2N KL contexts, 2x epochs). m_eff is not defined below the smallest
+      learning-curve size (0.25 N), which the from-scratch control reaches after generation 17.
+Data: reports/tinystory_warmmatch{,2,3}_summary.json, reports/tinystory_evalmode20_summary.json (eval-mode teacher and
+its control), reports/tinystory_warm24_summary.json (no anchor), reports/tinystory_growing20_summary.json (from scratch)
+and reports/tinystory_control20_summary.json (from-scratch control). Nothing is refitted.
 """
 import json
 from pathlib import Path
@@ -42,12 +43,12 @@ def method(run, name):
 
 
 matched = np.array([method(r, 'wm_grow')['measured_meff_over_N'] for r in ('warmmatch', 'warmmatch2', 'warmmatch3')])
-evalmode = method('warm12', 'wf_grow')
+evalmode = method('evalmode20', 'wf_grow')
 noanchor = np.array(method('warm24', 'wf_unreg')['measured_meff_over_N'])   # lambda = 0, 1x epochs, no extra contexts
-scratch = list(json.loads((HERE / 'data' / 'growing_summary.json').read_text())['methods'].values())[0]
+scratch = method('growing20', 'klgrowctx2ep2')
 controls = {'matched': method('warmmatch', 'wmcp')['measured_meff_over_N'],
-            'eval': method('warm12', 'wcp')['measured_meff_over_N'],
-            'scratch': json.loads((HERE / 'data' / 'summ.json').read_text())['predict']['distillctx2ep2']['meff']}
+            'eval': method('evalmode20', 'wcp')['measured_meff_over_N'],
+            'scratch': method('control20', 'distillctx2ep2')['measured_meff_over_N']}   # None once below 0.25 N
 
 fig, axes = plt.subplots(1, 3, figsize=(6.8, 2.6), gridspec_kw=dict(width_ratios=[1.25, 1, 1]))
 fig.subplots_adjust(left=.065, right=.985, bottom=.3, top=.9, wspace=.3)
@@ -78,10 +79,11 @@ axes[1].annotate(f'{matched.mean(0)[-1] / M[-1]:.2f}', (G, matched.mean(0)[-1] /
 axes[1].set(title=r'(b) Efficiency $\eta_n=m_{\mathrm{eff}}/M_n$', ylim=(0, 1.04))
 ax = axes[2]
 for key, color, marker in (('matched', MATCH, '^'), ('eval', EVAL, 'o'), ('scratch', SCRATCH, 's')):
-    v = np.array(controls[key])
+    v = np.array(controls[key], dtype=float)            # None (not measurable) becomes nan and is not drawn
     ax.plot(np.arange(len(v)), v, '-', color=color, lw=1.4, marker=marker, ms=2.4, mec='white', mew=.4)
 ax.axhline(1, color=SCRATCH, lw=.5, zorder=0)
-ax.set(title=r'(c) Copy-only controls, $m_{\mathrm{eff}}/N$', xlim=(0, G + .3), ylim=(.5, 1.15))
+ax.set(title=r'(c) Copy-only controls, $m_{\mathrm{eff}}/N$', xlim=(0, G + .3), ylim=(.2, 1.12),
+       yticks=[.2, .4, .6, .8, 1])
 ax.set_xticks(range(0, G + 1, 4))
 for ax in axes:
     ax.grid(True, axis='y')
@@ -102,5 +104,7 @@ for suffix, extra in (('pdf', {}), ('png', dict(dpi=250, facecolor='white'))):
     fig.savefig(OUT / f'fig_lm_warm.{suffix}', **extra)
 print('matched mean', np.round(matched.mean(0)[[1, 3, 6, 12, 20]], 2), 'range at 20', matched[:, -1].round(2))
 print('no anchor', np.round(noanchor[[1, 3, 6, 12, 20]], 2))
-print('eval-mode', np.round(e[[1, 3, 6, 11]], 2), 'lossy', np.round(lossy[:8], 2))
-print('controls', {k: np.round(np.array(v)[[1, -1]], 2) for k, v in controls.items()})
+print('eval-mode', np.round(e[[1, 3, 6, 12, 20]], 2), 'peak', e.max().round(2), 'at', int(e.argmax()),
+      'Eq. (5)', np.round(lossy[[7, 12, 20]], 2), 'largest gap through 7', np.abs(e - lossy)[:8].max().round(3))
+print('from scratch', np.round(s[[1, 3, 6, 12, 20]], 2))
+print('controls', {k: np.round(np.array(v, dtype=float)[[1, 12, 17, 20]], 2) for k, v in controls.items()})
