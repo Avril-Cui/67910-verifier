@@ -116,6 +116,8 @@ def describe(c, task):
         extras.append(f'lr {v.get("learning_rate", c["learning_rate"]):g} {v.get("lr_decay", "constant")}')
     if v.get('matched_masks'):
         extras.append('matched dropout masks')
+    if 'anchor_temperature' in v:
+        extras.append(f'anchor temperature {v["anchor_temperature"]:g}')
     if 'weight_decay' in v:
         extras.append(f'wd {v["weight_decay"]:g}')
     if v.get('carry_optimizer'):

@@ -68,7 +68,12 @@ def config(path):
 # anchor compares the two networks under the same mask. An exact copy then has zero KL and zero gradient under every
 # mask (the copy step is idempotent), while both terms keep dropout. Costs nothing extra. With an eval-mode teacher
 # (the default) a dropout student is pulled towards a network it is not, so even a warm copy drifts each generation.
-OPTIMIZER_KEYS = ('learning_rate', 'weight_decay', 'warmup_steps', 'lr_decay', 'carry_optimizer', 'matched_masks')
+# anchor_temperature T > 0 (default 1): the KL anchor compares the two models at temperature T, i.e. both sets of logits
+# are divided by T, and the KL is multiplied by T^2 (the distillation scaling). An exact copy still has zero KL and zero
+# gradient. T > 1 gives low-probability tokens more weight in the anchor, T < 1 less. It changes only the training loss:
+# the synthetic stories, the anchor contexts and the reported validation KL stay at temperature 1.
+OPTIMIZER_KEYS = ('learning_rate', 'weight_decay', 'warmup_steps', 'lr_decay', 'carry_optimizer', 'matched_masks',
+                  'anchor_temperature')
 # synthetic_temperature T in [0, 2] (default 1): from generation 1 on, the (1-f)N synthetic training stories are sampled
 # from the previous model at temperature T (logits / T; T = 0 is greedy decoding). The anchor contexts and the KL
 # target stay at temperature 1. For a Gaussian, tempering keeps the mean and scales the variance by T, so the
@@ -110,6 +115,10 @@ def check_recursion(c):
             raise ValueError(f'variant {v["name"]}: learning_rate > 0, weight_decay >= 0, integer warmup_steps >= 1.')
         if not isinstance(v.get('matched_masks', False), bool):
             raise ValueError(f'variant {v["name"]}: matched_masks must be true or false.')
+        anchor_temperature = v.get('anchor_temperature', 1.0)
+        if isinstance(anchor_temperature, bool) or not isinstance(anchor_temperature, (int, float)) \
+                or not 0 < anchor_temperature <= 100:
+            raise ValueError(f'variant {v["name"]}: anchor_temperature must be a number in (0, 100].')
         temperature = v.get('synthetic_temperature', 1.0)
         if isinstance(temperature, bool) or not isinstance(temperature, (int, float)) or not 0 <= temperature <= 2:
             raise ValueError(f'variant {v["name"]}: synthetic_temperature must be a number in [0, 2] (0 = greedy).')
@@ -151,7 +160,8 @@ def growing_meff(f, n):
 
 def optimizer_settings(c, v=None):
     """Optimizer for a fit: the shared settings, with a variant's overrides (used from generation 1 on).
-    matched_masks is recorded only when the variant sets it, so earlier runs' recorded settings are unchanged."""
+    matched_masks and anchor_temperature are recorded only when the variant sets them, so earlier runs' recorded
+    settings are unchanged."""
     v = v or {}
     out = dict(learning_rate=v.get('learning_rate', c['learning_rate']),
                weight_decay=v.get('weight_decay', c['weight_decay']),
@@ -159,6 +169,8 @@ def optimizer_settings(c, v=None):
                carry_optimizer=v.get('carry_optimizer', False))
     if v.get('matched_masks'):
         out['matched_masks'] = True
+    if 'anchor_temperature' in v:
+        out['anchor_temperature'] = v['anchor_temperature']
     return out
 
 

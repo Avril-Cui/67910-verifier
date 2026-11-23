@@ -168,6 +168,20 @@ from. Reference values of `wm_grow`, m_eff/N at generations 1-8: 1.27, 1.47, 1.6
 1.25 to 3.00. `status warmtune` prints validation NLL as well as test NLL: compare the settings on validation and report
 test. A setting chosen here still needs its own copy-only control and more seeds before it replaces `wm_grow`.
 
+## Temperature inside the KL anchor (`kltemp`, `config_warm_kltemp.json`)
+
+The variant key `anchor_temperature` T compares the two models at temperature T inside the KL anchor: both sets of
+logits are divided by T and the KL is multiplied by T² (the distillation scaling). An exact copy still has zero KL and
+zero gradient for every T, so the matched-mask copy stays exact; what changes is which tokens the anchor weighs. Near a
+copy the anchor's curvature is the Fisher information of the tempered distribution: T > 1 gives low-probability tokens
+more weight, T < 1 less. Only the training loss changes: the synthetic stories, the anchor contexts and the reported
+validation KL stay at temperature 1. (For a Gaussian mean this is only a change of anchor strength, λ → λT.)
+
+`kltemp` runs the matched-mask growing anchor with T = 0.5, 2 and 4 (seed 3100, 6 generations), from the generation 0
+that `wm_grow` started from. Reference, `wm_grow` at T = 1: m_eff/N = 1.27, 1.47, 1.64, 1.79, 1.92, 2.06 at
+generations 1-6 (test NLL 2.118, 2.063, 2.024, 1.992, 1.966, 1.943). Compare the settings on validation NLL
+(`status kltemp` prints it) and report test.
+
 ## Every learner of Fig. 4 at 20 generations (`fig4`)
 
 The matched-mask learner and the warm start without an anchor ran for 20 generations; the other curves of the
@@ -232,7 +246,7 @@ bash language_model/tinystory_v2/engaging/from_mac.sh fetch RUN    # comparison.
 ```
 
 RUN is one of `sweep`, `predict`, `long`, `growing`, `baselines`, `scratch12`, `warmmatch`, `warmmatch2`, `warmmatch3`,
-`evalmode20`, `growing20`, `control20`, `fig4` for those three, or `warmtune` (see
+`evalmode20`, `growing20`, `control20`, `fig4` for those three, `warmtune` or `kltemp` (see
 `engaging/remote.sh` for the configuration and output folder of each). Run `sweep` first: every recursion run reads its
 learning curve. `python -m language_model.tinystory_v2.analysis --out OUT` redraws a run with the current code into
 `OUT/current_report/`.

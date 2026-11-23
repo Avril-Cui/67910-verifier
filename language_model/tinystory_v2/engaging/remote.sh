@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs on Engaging (called by from_mac.sh through ssh; also usable directly after logging in):
-#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|diversity] [noreuse]
+#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|diversity] [noreuse]
 set -eo pipefail
 cd ~/67910-verifier
 if [ "${2:-}" = fig4 ]; then
@@ -83,7 +83,12 @@ case "${2:-predict}" in
   # each variant is compared with wm_grow from the same starting model (its training path is unchanged since then).
   warmtune)   CONFIG=language_model/tinystory_v2/config_warm_tune.json; RUN=ts2-warmtune-f50; PARALLEL=4
               REUSE_FROM=ts2-warmmatch-f50; REUSE_VARIANTS=''; REUSE_FLAGS='--allow-code-change' ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, temperature" >&2; exit 2 ;;
+  # Temperature inside the KL anchor (README: anchor temperature): the matched-mask growing anchor with the KL compared at
+  # temperature 0.5, 2 and 4, against wm_grow's 1 (seed 3100, 6 generations). Generation 0 is copied from the warmmatch
+  # run, so each variant starts from the model wm_grow started from.
+  kltemp)     CONFIG=language_model/tinystory_v2/config_warm_kltemp.json; RUN=ts2-kltemp-f50; PARALLEL=3
+              REUSE_FROM=ts2-warmmatch-f50; REUSE_VARIANTS=''; REUSE_FLAGS='--allow-code-change' ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, temperature, kltemp" >&2; exit 2 ;;
 esac
 STAGE="${STAGE:-recursion}"
 export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
@@ -199,7 +204,7 @@ for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
 PY
     ;;
   *)
-    echo "usage: remote.sh launch|status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune] [noreuse]" >&2
+    echo "usage: remote.sh launch|status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp] [noreuse]" >&2
     exit 2
     ;;
 esac

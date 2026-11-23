@@ -135,7 +135,8 @@ def run_recursion(c, data, root, folder, task, device, stop, evaluation):
               f'CE weight={ce_weight:g}; epochs={epochs}; lr={optim["learning_rate"]:g} ({optim["lr_decay"]}); '
               f'weight decay={optim["weight_decay"]:g}; '
               f'carry AdamW state={optim["carry_optimizer"]}; '
-              f'teacher dropout masks={"matched" if optim.get("matched_masks") else "off (eval mode)"}', flush=True)
+              f'teacher dropout masks={"matched" if optim.get("matched_masks") else "off (eval mode)"}; '
+              f'anchor temperature={optim.get("anchor_temperature", 1):g}', flush=True)
 
         def monitor(m):
             if teacher is None:

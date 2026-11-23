@@ -87,14 +87,23 @@ def atomic_save(path, value):
 
 
 # The trainer sees token rows and lengths only; every valid target gets the same loss.
-def token_losses(logits, targets, mask, teacher=None):
+def token_losses(logits, targets, mask, teacher=None, temperature=1.0):
+    """Summed cross-entropy and forward KL(previous || current) over the masked tokens, full vocabulary.
+
+    `temperature` T applies to the KL term only: both sets of logits are divided by T before the softmax (T > 1
+    softens the two distributions, T < 1 sharpens them) and the KL is multiplied by T^2, the usual distillation
+    scaling, which keeps its curvature at an exact copy on the scale of T = 1. The KL is still zero with zero
+    gradient at an exact copy, for every T."""
     logits, targets = logits[mask].float(), targets[mask]
     logp = F.log_softmax(logits, -1)
     ce = F.nll_loss(logp, targets, reduction='sum')
     kl = ce.new_zeros(())
-    if teacher is not None:
+    if teacher is not None and temperature == 1:
         logq = F.log_softmax(teacher.detach()[mask].float(), -1)
         kl = (logq.exp() * (logq - logp)).sum()  # forward KL(previous || current), full vocabulary
+    elif teacher is not None:
+        logq = F.log_softmax(teacher.detach()[mask].float() / temperature, -1)
+        kl = temperature ** 2 * (logq.exp() * (logq - F.log_softmax(logits / temperature, -1))).sum()
     return ce, kl
 
 
@@ -150,6 +159,8 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
     which is the original objective (CE + lambda KL) / T.
 
     With optim['matched_masks'] the teacher runs with the student's dropout masks (see common.OPTIMIZER_KEYS).
+    With optim['anchor_temperature'] T the KL term compares the two models at temperature T (see token_losses);
+    the reported train_kl is then that tempered KL, while the monitor's validation KL stays at temperature 1.
 
     Warm start: `optimizer_state` (used only when no checkpoint exists, i.e. at the start of the fit) loads
     the AdamW state the previous fit ended with, keeping this fit's weight decay. `optimizer_out` saves the
@@ -186,6 +197,7 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
             group['weight_decay'] = optim['weight_decay']
     order, anchor_order, epoch, finished = None, None, None, False
     matched = bool(optim.get('matched_masks')) and teacher is not None and strength > 0
+    temperature = optim.get('anchor_temperature', 1.0)
     # A warm fit starts at the teacher: with matched masks its first KL must be ~0, else the masks are not shared
     # (e.g. a kernel that draws random numbers differently with and without gradients). Checked once, fail fast.
     check_masks = matched and first == 0 and all(torch.equal(a, b) for a, b in zip(model.state_dict().values(),
@@ -226,7 +238,7 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
                     with torch.no_grad():
                         q = teacher(ids[:, :-1]) if teacher is not None else None
             with autocast(device):
-                ce, kl = token_losses(model(ids[:, :-1]), ids[:, 1:], mask, q)
+                ce, kl = token_losses(model(ids[:, :-1]), ids[:, 1:], mask, q, temperature)
                 loss = weight * ce / denominator + strength * kl / kl_denominator
             if not torch.isfinite(loss):
                 raise RuntimeError('Nonfinite training loss.')

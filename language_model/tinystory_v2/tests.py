@@ -432,6 +432,80 @@ class TinyStoryV2Tests(unittest.TestCase):
             check_recursion(k)
             self.assertEqual(variant(k, 'wm_grow')['matched_masks'], True)
 
+    def test_anchor_temperature(self):
+        """anchor_temperature T: the KL compares the two models at temperature T, scaled by T^2. An exact copy still has
+        zero KL and zero gradient, the curvature there is that of the tempered distribution, and T = 1 is unchanged."""
+        from .common import optimizer_settings
+        torch.manual_seed(0)
+        teacher = torch.randn(2, 3, 11)
+        targets = torch.randint(0, 11, (2, 3))
+        mask = torch.ones(2, 3, dtype=torch.bool)
+        logits = (teacher + .3 * torch.randn(2, 3, 11)).requires_grad_()
+        _, plain = token_losses(logits, targets, mask, teacher)
+        self.assertEqual(plain.item(), token_losses(logits, targets, mask, teacher, 1.0)[1].item())
+        for T in (.5, 2., 4.):
+            _, kl = token_losses(logits, targets, mask, teacher, T)
+            direct = T * T * F.kl_div(F.log_softmax(logits / T, -1), F.softmax(teacher / T, -1), reduction='sum')
+            self.assertAlmostEqual(kl.item(), direct.item(), places=4)
+            copy = teacher.clone().requires_grad_()                      # an exact copy: zero KL, zero gradient
+            _, zero = token_losses(copy, targets, mask, teacher, T)
+            zero.backward()
+            self.assertLess(abs(zero.item()), 1e-6)
+            self.assertLess(copy.grad.abs().max().item(), 1e-6)
+            delta = 1e-2 * torch.randn(11, dtype=torch.float64)          # curvature: Fisher of the tempered teacher
+            base = teacher[0, 0].double()
+            p = F.softmax(base / T, -1)
+            quadratic = .5 * (p * delta * delta).sum() - .5 * (p * delta).sum() ** 2
+            one = torch.ones(1, 1, dtype=torch.bool)
+            _, near = token_losses((base + delta)[None, None], targets[:1, :1], one, base[None, None], T)
+            self.assertAlmostEqual(near.item() / quadratic.item(), 1, delta=.05)
+        g = dict(name='g', schedule='growing', anchor_factor=0, epoch_factor=1, fresh=True, ce=True)
+        c = tiny_config()
+        for bad in (0, -1, True, 'two', 101):
+            with self.assertRaises(ValueError):
+                check_recursion(dict(c, epochs=3, variants=[dict(g, anchor_temperature=bad)]))
+        self.assertEqual(optimizer_settings(c, dict(g, anchor_temperature=2))['anchor_temperature'], 2)
+        self.assertNotIn('anchor_temperature', optimizer_settings(c, g))      # recorded only when set
+        base = dict(schedule='growing', anchor_factor=0, epoch_factor=1, fresh=True, ce=True, init='warm',
+                    learning_rate=1e-3, weight_decay=0, warmup_steps=1, lr_decay='cosine', matched_masks=True)
+        c['variants'] = [dict(base, name='plain'), dict(base, name='soft', anchor_temperature=2)]
+        c.update(epochs=2, baselines=[], generations=2, dropout=.1)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data, out = root / 'data', root / 'out'
+            fixture(data, c)
+            from . import model as model_module
+            original, used = model_module.token_losses, {}
+
+            def recording(*args):                    # training passes the temperature; evaluation does not
+                if len(args) == 5:
+                    used.setdefault(current[0], set()).add(args[4])
+                return original(*args)
+
+            current = [None]
+            with patch('language_model.tinystory_v2.run.signal.signal'), \
+                    patch('torch.cuda.is_available', return_value=False), patch('builtins.print'), \
+                    patch('language_model.tinystory_v2.model.token_losses', recording):
+                plan(c, 'recursion', data, out)
+                resolved, value = inputs(out)
+                for task in value['tasks']:
+                    current[0] = task['id']
+                    self.assertTrue(run(resolved, 'recursion', data, out, task, 9999, allow_cpu=True))
+            self.assertEqual((used['soft_s3100'], used['plain_s3100'], used['initial_s3100']), ({2}, {1.0}, {1.0}))
+            soft = [read(out / f'soft_s3100/g{g:02d}/metrics.json') for g in (1, 2)]
+            plain = [read(out / f'plain_s3100/g{g:02d}/metrics.json') for g in (1, 2)]
+            self.assertTrue(all(m['optimizer']['anchor_temperature'] == 2 for m in soft))
+            self.assertTrue(all('anchor_temperature' not in m['optimizer'] for m in plain))
+            self.assertTrue(all(np.isfinite(m['test_nll']) for m in soft))
+        k = dict(config(Path(__file__).with_name('config_warm_kltemp.json')), epochs=21)
+        check_recursion(k)
+        reference = variant(dict(config(Path(__file__).with_name('config_warm_matched.json'))), 'wm_grow')
+        self.assertEqual([v['anchor_temperature'] for v in k['variants']], [.5, 2, 4])
+        for v in k['variants']:   # the matched-mask growing anchor of the report, with only the anchor temperature added
+            self.assertEqual({key: x for key, x in v.items() if key not in ('name', 'anchor_temperature')},
+                             {key: x for key, x in reference.items() if key not in ('name', 'control')})
+        self.assertEqual((k['seeds'], k['generations']), ([3100], 6))
+
     def test_report_averages_over_seeds_that_finished(self):
         """A seed that is still running must not hide the generations another seed has finished."""
         from .analysis import stack_seeds
