@@ -230,7 +230,7 @@ The \emph{fresh-only} reference fits 200 new real observations each generation w
 
 \paragraph{A more faithful copy reverses degradation.} Two changes targeting the copy step prevent the model from degrading: training for $2E^\star=42$ epochs instead of 21, and adding $2N$ stories sampled from the previous model as extra KL contexts. Both give the learner more opportunity to more faithfully inherit from its predecessor. $E^\star$ was originally chosen for a plain fit on $N$ real stories, yet the anchored learner has a harder task than a plain fit, since it must learn the fresh data and also reproduce its predecessor's predictions; the extra contexts give it more places at which to match. These two changes give four training settings: the original, each change alone, and both. With both, the anchored learner is better than generation~0 at all 12 generations, so degradation is prevented, with no stored data and no provenance.
 
-\paragraph{Both anchors peak, then gradually fall.} Even with these two fixes, neither learner keeps improving (\cref{fig:lm}a) to avoid model collapse. The constant anchor peaks at generation 4, at test cross-entropy 2.075 (perplexity 7.97, against 9.11 at generation~0 and 10.89 for unregularized recursion), or $1.42N$ effective samples, and then gradually falls to $1.34N$ by generation 12. The growing anchor leads at every generation and peaks higher, at $1.52N$ at generation 4, but falls faster afterwards, to $1.39N$. Continued to 20 generations, it falls to $1.06N$, almost back to generation~0 (\cref{fig:lm-warm}a).
+\paragraph{Both anchors peak, then gradually fall.} Even with these two fixes, neither learner keeps improving (\cref{fig:lm}a) to avoid model collapse. The constant anchor peaks at generation 4, at test cross-entropy 2.075 (perplexity 7.97, against 9.11 at generation~0 and 10.89 for unregularized recursion), or $1.42N$ effective samples, and then gradually falls to $1.34N$ by generation 12. The growing anchor leads at every generation and peaks higher, at $1.52N$ at generation 4, but falls faster afterwards, to $1.39N$. Continued to 20 generations, it falls to $1.06N$, almost back to generation~0 (\cref{fig:lm-warm}a). Test cross-entropy by generation is in \cref{fig:lm-baselines} (\cref{app:lm}).
 
 This is the trend \cref{sec:analysis} predicts when a copy loss persists. Even with both changes the copy is not exact: the copy-only control loses $\tau^2\approx0.09$ per generation over generations 2--4, half the original loss, and more in later generations (\cref{fig:lm}b). Driven by this measured copy loss, with no fitted parameters, \eqref{eq:inexact} gives both anchors the same shape: a peak near generation 4 followed by a decline, steeper for the growing anchor, which leans more on the copy at every generation (dash-dot in \cref{fig:lm}a). With a copy loss of $0.09$ and $f=0.5$, \cref{prop:inexact} caps every schedule at about $1.79N$. The prediction is also quantitative in the early generations: for $\lambda=5$, \eqref{eq:inexact} gives $\meff$ within $0.10N$ through generation 6 in all four training forms, while \cref{prop:constant}, which assumes an exact copy, over-predicts every anchored learner (\cref{fig:lm}c; \cref{tab:lm} in \cref{app:lm}).
 
@@ -246,7 +246,7 @@ This is the trend \cref{sec:analysis} predicts when a copy loss persists. Even w
   \label{fig:lm-warm}
 \end{figure*}
 
-By \cref{prop:inexact}, the from-scratch ceiling can only be lifted by a more faithful copy. The most direct way is to start each generation from its predecessor's weights. The anchor then no longer has to rebuild the previous model; it only controls how far the model moves toward the new batch, which is the setting of \cref{prop:schedule}. From generation 1 on, each learner starts from the previous generation's weights and carries its AdamW state, and fine-tunes with learning rate $10^{-4}$ (50 warmup steps, cosine decay to 0) and no weight decay, for $2E^\star$ epochs with $2N$ extra KL contexts. Generation 0 and the learning-curve sweep are unchanged.
+By \cref{prop:inexact}, the from-scratch ceiling can only be lifted by a more faithful copy. The most direct way is to start each generation from its predecessor's weights. The anchor then no longer has to rebuild the previous model; it only controls how far the model moves toward the new batch, which is the setting of \cref{prop:schedule}. From generation 1 on, each learner starts from the previous generation's weights and carries its AdamW state, and fine-tunes with learning rate $10^{-4}$ (50 warmup steps, cosine decay to 0) and no weight decay, for $2E^\star$ epochs with $2N$ extra KL contexts. Generation 0 and the learning-curve sweep are unchanged. Test cross-entropy by generation is in \cref{fig:lm-loss} and \cref{tab:loss} (\cref{app:lm}).
 
 \paragraph{With the standard teacher, the learner saturates.} Run with the standard setup, in which the frozen teacher is evaluated without dropout, the warm-started growing anchor improves faster than from scratch but saturates: it peaks at $2.06N$ at generation 13 and then declines to $1.96N$ at generation 20, below the warm start with no anchor (\cref{fig:lm-warm}a, blue). Its copy-only control, which starts at an exact copy, loses effective samples every generation, from $1.05N$ at generation 1 to $0.37N$ at generation 20 (\cref{fig:lm-warm}c), and its measured copy loss grows from $0.02$ to $0.14$ per generation. This is the mismatch of \cref{lem:matched}: the dropout-perturbed student is pulled toward a network it is not. Driven by this measured copy loss, \eqref{eq:inexact} predicts the warm learner within $0.08N$ through generation 7 and its later decline, though too steeply, as from scratch. Turning dropout off removes the drift but not the problem: the copy-only control then stays at $1.00N$, but the fit to fresh data overfits and the anchored learner falls below generation~0, to $0.74N$ (\cref{tab:nodrop} in \cref{app:lm}).
 
@@ -441,6 +441,35 @@ For any mask $m$ and context $c$, $\KL(p_{\theta_{n-1},m}(\cdot\mid c)\|p_{\thet
 \end{figure}
 
 \paragraph{Warm-start runs.} Learners: the growing anchor $\lambda_n=1+n/2$ (seeds 3100, 3101, 3102) and a copy-only control (seed 3100), each with matched masks, for 20 generations; the eval-mode comparison uses the same settings with the standard teacher (growing anchor, seeds 3100 and 3101; copy-only control, seed 3100), also for 20 generations. The from-scratch growing anchor and the from-scratch copy-only control with both fixes were continued from generation 12 to 20 from their saved models. Matched masks are implemented by running the teacher in training mode inside a forked copy of the random-number generator state, so that the student's forward pass that follows draws the same dropout masks; at the first step of every warm generation the run checks that the anchor's KL per token is below $10^{-4}$ and stops otherwise. At generation 20 the three seeds of the matched-mask learner have test cross-entropy 1.795, 1.793 and 1.799 and $\meff/N$ of 3.45, 3.47 and 3.40; their generation-0 models score 2.211, 2.206 and 2.218.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.8\textwidth]{fig_lm_loss.pdf}
+  \caption{Test cross-entropy by generation for the learners of \cref{fig:lm-warm} (growing anchor, $N=10{,}000$, $f=0.5$). (a)~Anchored learners; matched masks: mean of 3 seeds, band from the lowest to the highest seed. Dotted: models trained on $N$, $2N$, $3N$ and $4N$ real stories only, the learning curve that converts test cross-entropy into $\meff$. (b)~Copy-only controls (no fresh data, KL term only), 1 seed each.}
+  \label{fig:lm-loss}
+\end{figure}
+
+\begin{table}[h]
+  \caption{Test cross-entropy (nats per token) by generation for the learners and copy-only controls of \cref{fig:lm-warm}. Seeds as in \cref{tab:warm}; controls, 1 seed. Models trained on real stories only score 2.211 ($N$), 1.952 ($2N$), 1.833 ($3N$) and 1.755 ($4N$).}
+  \label{tab:loss}
+  \centering
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{lcccccc}
+    \toprule
+    $n$ & 0 & 1 & 3 & 6 & 12 & 20\\
+    \midrule
+    Warm, matched masks     & 2.212 & 2.121 & 2.026 & 1.946 & 1.858 & 1.796\\
+    Warm, eval-mode teacher & 2.209 & 2.109 & 2.027 & 1.977 & 1.945 & 1.959\\
+    Warm, no anchor ($\lambda=0$) & 2.212 & 2.121 & 2.070 & 2.021 & 1.971 & 1.924\\
+    From scratch            & 2.209 & 2.111 & 2.062 & 2.064 & 2.084 & 2.187\\
+    \midrule
+    Control, matched masks  & 2.211 & 2.211 & 2.211 & 2.211 & 2.211 & 2.210\\
+    Control, eval-mode teacher & 2.212 & 2.191 & 2.215 & 2.289 & 2.474 & 2.746\\
+    Control, from scratch   & 2.212 & 2.192 & 2.261 & 2.387 & 2.683 & 3.122\\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
 \paragraph{Dropout off.} One further run turns the student's dropout off from generation 1 on, keeping the standard teacher and every other setting of the eval-mode run (seed 3100, 8 generations; \cref{tab:nodrop}). Each warm start is then exactly the minimizer of the copy objective, and the copy-only control stays at $1.00N$ (test cross-entropy 2.2116 to 2.2102), so the drift of the eval-mode control comes from the dropout mismatch. The anchored learner, however, falls below generation~0, to $0.74N$ at generations 5--6: without dropout the fit to the fresh stories overfits (at generation 1, cross-entropy 1.33 on its fresh training stories against 2.23 on test). Matched masks remove the mismatch and keep dropout.
 
