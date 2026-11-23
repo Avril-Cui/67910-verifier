@@ -69,9 +69,13 @@ def config(path):
 # mask (the copy step is idempotent), while both terms keep dropout. Costs nothing extra. With an eval-mode teacher
 # (the default) a dropout student is pulled towards a network it is not, so even a warm copy drifts each generation.
 OPTIMIZER_KEYS = ('learning_rate', 'weight_decay', 'warmup_steps', 'lr_decay', 'carry_optimizer', 'matched_masks')
+# synthetic_temperature T in [0, 2] (default 1): from generation 1 on, the (1-f)N synthetic training stories are sampled
+# from the previous model at temperature T (logits / T; T = 0 is greedy decoding). The anchor contexts and the KL
+# target stay at temperature 1. For a Gaussian, tempering keeps the mean and scales the variance by T, so the
+# synthetic noise term of the theory shrinks by T: V' = (1 - f a)^2 V + a^2 (f + (1 - f) T).
 VARIANT_KEYS = {'name', 'lambda', 'anchor_factor', 'epoch_factor', 'fresh', 'ce', 'seeds', 'control', 'schedule',
-                'init', *OPTIMIZER_KEYS}
-OPTIONAL_KEYS = {'seeds', 'control', 'schedule', 'lambda', 'init', *OPTIMIZER_KEYS}
+                'init', 'synthetic_temperature', *OPTIMIZER_KEYS}
+OPTIONAL_KEYS = {'seeds', 'control', 'schedule', 'lambda', 'init', 'synthetic_temperature', *OPTIMIZER_KEYS}
 SCHEDULES = ('constant', 'growing')
 INITS = ('scratch', 'warm')  # random parameters each generation, or start from the previous model's weights
 LR_DECAYS = ('constant', 'cosine')  # after warmup: hold the peak, or cosine-decay to 0 by the last step
@@ -106,6 +110,9 @@ def check_recursion(c):
             raise ValueError(f'variant {v["name"]}: learning_rate > 0, weight_decay >= 0, integer warmup_steps >= 1.')
         if not isinstance(v.get('matched_masks', False), bool):
             raise ValueError(f'variant {v["name"]}: matched_masks must be true or false.')
+        temperature = v.get('synthetic_temperature', 1.0)
+        if isinstance(temperature, bool) or not isinstance(temperature, (int, float)) or not 0 <= temperature <= 2:
+            raise ValueError(f'variant {v["name"]}: synthetic_temperature must be a number in [0, 2] (0 = greedy).')
         if not isinstance(v.get('carry_optimizer', False), bool) or (
                 v.get('carry_optimizer') and v.get('init', 'scratch') != 'warm'):
             raise ValueError(f'variant {v["name"]}: carry_optimizer is a boolean and needs init "warm".')

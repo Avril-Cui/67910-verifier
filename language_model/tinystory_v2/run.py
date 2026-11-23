@@ -19,6 +19,24 @@ def load_split(data, split, count):
             np.load(data / f'{split}_lengths.npy', mmap_mode='r')[:count])
 
 
+class Tempered(torch.nn.Module):
+    """Wraps a model so that sampling draws at temperature T (logits / T); used only for synthetic stories.
+    T = 0 is greedy decoding: every token but the most likely one gets logit -inf."""
+
+    def __init__(self, model, temperature):
+        super().__init__()
+        self.model, self.temperature = model, temperature
+
+    def scale(self, logits):
+        if self.temperature == 0:
+            return logits.masked_fill(logits < logits.max(-1, keepdim=True).values, float('-inf'))
+        return logits / self.temperature
+
+    def forward(self, ids, past=None, use_cache=False):
+        out = self.model(ids, past=past, use_cache=use_cache)
+        return (self.scale(out[0]), out[1]) if use_cache else self.scale(out)
+
+
 def finish(model, metric, current, evaluation, c, device):
     scores = {f'{split}_nll': evaluate(model, *values, c, device) for split, values in evaluation.items()}
     metric.update(scores, test_perplexity=float(np.exp(scores['test_nll'])),
@@ -83,7 +101,9 @@ def run_recursion(c, data, root, folder, task, device, stop, evaluation):
         teacher, extra, diagnostics = None, None, {}
         if generation and task['method'] in ('unregularized', 'kl'):
             teacher = load_model(c, device, previous).eval().requires_grad_(False)
-            synthetic = sample(teacher, c['stories'] - len(batch), c, seed, current, device, stop)
+            temperature = v.get('synthetic_temperature', 1.0) if v is not None else 1.0
+            sampler = teacher if temperature == 1 else Tempered(teacher, temperature)
+            synthetic = sample(sampler, c['stories'] - len(batch), c, seed, current, device, stop)
             if synthetic is None:
                 return False
             diagnostics['synthetic_stories'] = story_statistics(*synthetic, c)
@@ -148,6 +168,8 @@ def run_recursion(c, data, root, folder, task, device, stop, evaluation):
                         reference_tokens=int(sizes[fresh].sum(dtype=np.int64)), strength=strength,
                         ce_weight=ce_weight, epochs=epochs, anchor_stories=0 if extra is None else len(extra[0]),
                         initialization='previous' if warm else 'random', optimizer=optim)
+        if v is not None and generation and 'synthetic_temperature' in v:  # recorded only when set
+            exposure['synthetic_temperature'] = v['synthetic_temperature']
         # Compute accounting: every step runs the student, and the teacher if anchored, on all train + anchor
         # contexts, so tokens processed per fit = epochs x (train + anchor tokens).
         context_tokens = int(sizes.sum(dtype=np.int64)) + (0 if extra is None else int(extra[1].sum(dtype=np.int64)))

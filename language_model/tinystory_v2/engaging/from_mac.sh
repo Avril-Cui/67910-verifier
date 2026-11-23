@@ -22,6 +22,7 @@ case "$WHICH" in
   baselines) RUN="ts2-baselines-g12" ;;
   scratch12) RUN="ts2-scratch12-f50" ;;
   warmmatch) RUN="ts2-warmmatch-f50" ;;
+  temperature) RUN="ts2-temperature-f50" ;;
   warmmatch2) RUN="ts2-warmmatch2-f50" ;;
   warmmatch3) RUN="ts2-warmmatch3-f50" ;;
   evalmode20) RUN="ts2-warmeval-g20-f50" ;;
@@ -33,7 +34,7 @@ case "$WHICH" in
   # config_warm_nodrop.json in the git tag pre-cleanup; the run folder is still in the pool.
   warmnodrop) RUN="ts2-warmnodrop-f50" ;;
   diversity) RUN="ts2-diversity" ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, diversity" >&2; exit 2 ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, diversity, temperature" >&2; exit 2 ;;
 esac
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 mkdir -p "$HOME/.ssh"

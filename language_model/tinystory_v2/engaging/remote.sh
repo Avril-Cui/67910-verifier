@@ -62,6 +62,7 @@ case "${2:-predict}" in
   scratch12) CONFIG=language_model/tinystory_v2/config_scratch12.json; RUN=ts2-scratch12-f50 ;;
   # Warm start with matched dropout masks (README: warm start with matched masks): seeds 3100, 3101, 3102.
   warmmatch)  CONFIG=language_model/tinystory_v2/config_warm_matched.json; RUN=ts2-warmmatch-f50 ;;
+  temperature) CONFIG=language_model/tinystory_v2/config_temperature.json; RUN=ts2-temperature-f50 ;;
   warmmatch2) CONFIG=language_model/tinystory_v2/config_warm_matched_s2.json; RUN=ts2-warmmatch2-f50 ;;
   warmmatch3) CONFIG=language_model/tinystory_v2/config_warm_matched_s3.json; RUN=ts2-warmmatch3-f50 ;;
   # Fig. 4 of the report with every learner at 20 generations (`fig4` handles all three). Each run continues an
@@ -82,7 +83,7 @@ case "${2:-predict}" in
   # each variant is compared with wm_grow from the same starting model (its training path is unchanged since then).
   warmtune)   CONFIG=language_model/tinystory_v2/config_warm_tune.json; RUN=ts2-warmtune-f50; PARALLEL=4
               REUSE_FROM=ts2-warmmatch-f50; REUSE_VARIANTS=''; REUSE_FLAGS='--allow-code-change' ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune" >&2; exit 2 ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, temperature" >&2; exit 2 ;;
 esac
 STAGE="${STAGE:-recursion}"
 export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
