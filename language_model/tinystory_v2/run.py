@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from .common import (check_data, check_recursion, config, digest, file_hash, read, reference_rows, rows_needed,
+from .common import (check_data, check_recursion, config, digest, file_hash, fresh_count, read, reference_rows, rows_needed,
                      optimizer_settings, source_hash, tasks, variant, variant_epochs, variant_strength,
                      write)
 from .model import atomic_save, evaluate, fit, load_model, sample, seed_all, story_statistics
@@ -93,25 +93,29 @@ def run_recursion(c, data, root, folder, task, device, stop, evaluation):
             raise ValueError(f'Missing previous model: {previous}')
         print(f'{task["id"]}: generation {generation}/{last}', flush=True)
         clock = time.monotonic()
+        kind = v.get('batch', 'mixed') if v is not None and generation else 'mixed'
         indices = reference_rows(order, c, generation, task['method'])
+        if kind == 'cumulative':   # archive oracle: every real story received so far (the sweep subset of size M_n)
+            indices = order[:c['stories'] + generation * fresh_count(c)]
         if v is not None and generation and not v['fresh']:
             indices = indices[:0]  # distillation-only control: no fresh data
         batch, sizes = np.array(rows[indices]), np.array(lengths[indices])
         fresh = np.ones(len(batch), dtype=bool)  # provenance: diagnostics only, never passed to fit
         teacher, extra, diagnostics = None, None, {}
-        if generation and task['method'] in ('unregularized', 'kl'):
+        if generation and task['method'] in ('unregularized', 'kl') and kind != 'cumulative':
             teacher = load_model(c, device, previous).eval().requires_grad_(False)
-            temperature = v.get('synthetic_temperature', 1.0) if v is not None else 1.0
-            sampler = teacher if temperature == 1 else Tempered(teacher, temperature)
-            synthetic = sample(sampler, c['stories'] - len(batch), c, seed, current, device, stop)
-            if synthetic is None:
-                return False
-            diagnostics['synthetic_stories'] = story_statistics(*synthetic, c)
             if len(batch):
                 diagnostics['reference_stories'] = story_statistics(batch, sizes, c)
-            batch = np.concatenate([batch, np.asarray(synthetic[0])])
-            sizes = np.concatenate([sizes, np.asarray(synthetic[1])])
-            fresh = np.concatenate([fresh, np.zeros(len(synthetic[0]), dtype=bool)])
+            if kind == 'mixed':    # batch 'fresh' keeps only the fresh rows: no synthetic training stories
+                temperature = v.get('synthetic_temperature', 1.0) if v is not None else 1.0
+                sampler = teacher if temperature == 1 else Tempered(teacher, temperature)
+                synthetic = sample(sampler, c['stories'] - len(batch), c, seed, current, device, stop)
+                if synthetic is None:
+                    return False
+                diagnostics['synthetic_stories'] = story_statistics(*synthetic, c)
+                batch = np.concatenate([batch, np.asarray(synthetic[0])])
+                sizes = np.concatenate([sizes, np.asarray(synthetic[1])])
+                fresh = np.concatenate([fresh, np.zeros(len(synthetic[0]), dtype=bool)])
             if v is not None and v['anchor_factor'] > 0:
                 # Extra contexts from the previous model, used only inside the KL term (the nu of Eq. 2).
                 extra = sample(teacher, round(v['anchor_factor'] * c['stories']), c, seed + 500000, current,
@@ -119,6 +123,12 @@ def run_recursion(c, data, root, folder, task, device, stop, evaluation):
                 if extra is None:
                     return False
                 extra = (np.asarray(extra[0]), np.asarray(extra[1]))
+            if v is not None and v.get('anchor_previous_real'):
+                # Diagnostic (keeps one generation of real data): the previous generation's real stories as KL contexts.
+                old = reference_rows(order, c, generation - 1, task['method'])
+                old = (np.array(rows[old]), np.array(lengths[old]))
+                extra = old if extra is None else (np.concatenate([extra[0], old[0]]),
+                                                   np.concatenate([extra[1], old[1]]))
         sample_seconds = time.monotonic() - clock  # wall time of this segment only (approximate across requeues)
         permutation = np.random.default_rng(seed).permutation(len(batch))
         batch, sizes, fresh = batch[permutation], sizes[permutation], fresh[permutation]
@@ -128,6 +138,9 @@ def run_recursion(c, data, root, folder, task, device, stop, evaluation):
         anchor = teacher if v is not None and strength > 0 else None
         warm = bool(generation) and v is not None and v.get('init', 'scratch') == 'warm'
         optim = optimizer_settings(c, v if generation else None)
+        early = bool(generation) and v is not None and v.get('early_stop', False)
+        if early:      # the sweep's rule: up to max_epochs, keep the epoch with the best validation NLL
+            epochs = c['max_epochs']
         seed_all(seed)
         model = load_model(c, device, previous if warm else None)  # random parameters unless warm-started
         print(f'  {"warm start from previous model" if warm else "random initialization"}; stories={len(batch):,} ({int(fresh.sum()):,} reference); '
@@ -152,13 +165,17 @@ def run_recursion(c, data, root, folder, task, device, stop, evaluation):
         # Generation 0 always keeps its final AdamW state (so any later run can carry it); others only when carrying.
         save_optimizer = current / 'optimizer.pt' if generation == 0 or carry else None
         complete, history = fit(model, anchor, batch, sizes, strength, c, seed, current / 'training.pt', device,
-                                stop, epochs, monitor, anchor=extra, ce_weight=ce_weight, optim=optim,
-                                optimizer_state=state, optimizer_out=save_optimizer)
+                                stop, epochs, monitor, early_stop=early, anchor=extra, ce_weight=ce_weight,
+                                optim=optim, optimizer_state=state, optimizer_out=save_optimizer)
         if not complete:
             return False
         train_seconds = time.monotonic() - clock
         atomic_save(current / 'model.pt', model.state_dict())
-        if teacher is not None:
+        if early:
+            diagnostics['best_epoch'] = next(r['epoch'] for r in history if r['selected'])
+            epochs = len(history)        # epochs actually run, for the compute accounting below
+            (current / 'training.pt.best').unlink(missing_ok=True)
+        if generation and task['method'] in ('unregularized', 'kl'):
             # Training-set fit by origin (evaluation only).
             for name, keep in (('reference', fresh), ('recursive', ~fresh)):
                 chosen = np.flatnonzero(keep)[:2048]
@@ -171,6 +188,8 @@ def run_recursion(c, data, root, folder, task, device, stop, evaluation):
                         initialization='previous' if warm else 'random', optimizer=optim)
         if v is not None and generation and 'synthetic_temperature' in v:  # recorded only when set
             exposure['synthetic_temperature'] = v['synthetic_temperature']
+        if v is not None and generation:                                   # diagnostic options, recorded only when set
+            exposure.update({k: v[k] for k in ('batch', 'early_stop', 'anchor_previous_real') if k in v})
         # Compute accounting: every step runs the student, and the teacher if anchored, on all train + anchor
         # contexts, so tokens processed per fit = epochs x (train + anchor tokens).
         context_tokens = int(sizes.sum(dtype=np.int64)) + (0 if extra is None else int(extra[1].sum(dtype=np.int64)))

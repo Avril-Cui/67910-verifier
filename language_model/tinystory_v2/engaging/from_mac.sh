@@ -1,11 +1,14 @@
 #!/bin/bash
 # Run on your Mac from anywhere:
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp]  # sync code, plan + submit
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp]  # progress + redraw figures
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" fetch  [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp]  # figures + summary -> reports/
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles]  # sync code, plan + submit
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles]  # progress + redraw figures
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" fetch  [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles]  # figures + summary -> reports/
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch diversity  # precision/recall of the saved generations
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch diagnose   # where the learners fall short (saved models, no training)
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch fig4       # evalmode20 + growing20 + control20 together
 # A third argument `noreuse` (launch only, runs that continue an earlier run) trains every generation in the new run.
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" cancel RUN                # cancel RUN's jobs; what it has finished is kept
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" resume RUN [after OTHER]  # continue RUN now, or once OTHER's jobs have ended
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" fetch warmnodrop               # results of an earlier run (fetch only)
 # The second argument picks the run (default: predict).
 # One SSH connection is opened first, so you type your password and approve Duo once;
@@ -31,11 +34,15 @@ case "$WHICH" in
   fig4) RUN="" ;;   # the three runs above, handled together
   warmtune) RUN="ts2-warmtune-f50" ;;
   kltemp) RUN="ts2-kltemp-f50" ;;
+  contexts) RUN="ts2-contexts-f50" ;;
+  epochs) RUN="ts2-epochs-f50" ;;
+  oracles) RUN="ts2-oracles-f50" ;;
+  diagnose) RUN="ts2-diagnose" ;;
   # Fetch only: the warm start with student dropout off (seed 3100), run before the cleanup. Its configuration is
   # config_warm_nodrop.json in the git tag pre-cleanup; the run folder is still in the pool.
   warmnodrop) RUN="ts2-warmnodrop-f50" ;;
   diversity) RUN="ts2-diversity" ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, kltemp, diversity, temperature" >&2; exit 2 ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, kltemp, contexts, epochs, oracles, diversity, diagnose, temperature" >&2; exit 2 ;;
 esac
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 mkdir -p "$HOME/.ssh"
@@ -59,6 +66,13 @@ case "$ACTION" in
     connect
     ssh "${OPTS[@]}" -t "$HOST" "bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh status $WHICH"
     ;;
+  cancel|resume)
+    connect
+    echo ">>> Syncing language_model/ to Engaging"   # so that Engaging has this version of remote.sh
+    rsync -a --exclude='__pycache__/' --exclude='data/' --exclude='results/' \
+      -e "ssh ${OPTS[*]}" "$REPO/language_model/" "$HOST:~/67910-verifier/language_model/"
+    ssh "${OPTS[@]}" -t "$HOST" "bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh $ACTION $WHICH ${3:-} ${4:-}"
+    ;;
   fetch)
     connect
     mkdir -p "$REPO/reports"
@@ -67,6 +81,12 @@ case "$ACTION" in
         scp "${OPTS[@]}" -q "$HOST:orcd/pool/recursive-lm/$RUN/$file" "$REPO/reports/tinystory_$file" \
           && echo "saved reports/tinystory_$file"
       done
+      exit 0
+    fi
+    if [ "$WHICH" = diagnose ]; then
+      # diagnose.npz (summed NLL by token id, for other groupings) stays on Engaging in ~/orcd/pool/recursive-lm/ts2-diagnose
+      scp "${OPTS[@]}" -q "$HOST:orcd/pool/recursive-lm/$RUN/diagnose.json" "$REPO/reports/tinystory_diagnose.json" \
+        && echo "saved reports/tinystory_diagnose.json"
       exit 0
     fi
     if [ "$WHICH" = fig4 ]; then
@@ -88,7 +108,7 @@ case "$ACTION" in
     done
     ;;
   *)
-    echo "usage: bash from_mac.sh launch|status|fetch [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp]" >&2
+    echo "usage: bash from_mac.sh launch|status|fetch|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles]" >&2
     exit 2
     ;;
 esac

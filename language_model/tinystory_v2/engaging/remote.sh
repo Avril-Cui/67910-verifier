@@ -1,6 +1,8 @@
 #!/bin/bash
 # Runs on Engaging (called by from_mac.sh through ssh; also usable directly after logging in):
-#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|diversity] [noreuse]
+#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|diversity|diagnose] [noreuse]
+#   cancel RUN: cancel that run's queued and running jobs (finished generations and checkpoints are kept).
+#   resume RUN [after OTHER]: continue RUN from what it has saved, now or once OTHER's jobs have ended.
 set -eo pipefail
 cd ~/67910-verifier
 if [ "${2:-}" = fig4 ]; then
@@ -21,6 +23,47 @@ if [ "${2:-}" = fig4 ]; then
 fi
 module load miniforge
 source activate recursive-lm
+if [ "${2:-}" = diagnose ]; then
+  # Where the learners fall short of the reference models (diagnose.py); GPU jobs that score saved models, no training.
+  export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
+  export TS_OUT="$HOME/orcd/pool/recursive-lm/ts2-diagnose"
+  mkdir -p logs "$TS_OUT"
+  case "${1:-}" in
+    launch)
+      if squeue -h -u "$USER" -n story2-diagnose | grep -q .; then
+        echo "A diagnose job is already queued or running:"
+      else
+        sbatch --export=ALL language_model/tinystory_v2/engaging/diagnose.sbatch
+        # A second pass once the training runs that are still going have ended; it scores only their new models.
+        LIVE="$(squeue -h -u "$USER" -o '%F' | sort -u)"
+        WAIT=""
+        for run in oracles epochs; do
+          for id in $(bash -l "$0" jobs "$run" | sed -n 's/^JOBS://p' | tr ':' ' '); do
+            if echo "$LIVE" | grep -qx "$id"; then WAIT="${WAIT:+$WAIT:}$id"; fi
+          done
+        done
+        if [ -n "$WAIT" ]; then
+          echo ">>> Second pass after the training jobs $WAIT have ended"
+          sbatch --export=ALL --dependency="afterany:$WAIT" language_model/tinystory_v2/engaging/diagnose.sbatch
+        fi
+      fi
+      squeue -u "$USER"
+      ;;
+    status)
+      squeue -u "$USER"
+      LOG="$(ls -t logs/diagnose-*.out 2>/dev/null | head -1 || true)"
+      if [ -n "$LOG" ]; then
+        echo ">>> $LOG ($(grep -c ': test NLL ' "$LOG" || true) models scored in this job)"
+        grep -v ': test NLL \|^forgetting g' "$LOG" | tail -n 150
+      else
+        echo "(no diagnose log yet)"
+      fi
+      ls -la "$TS_OUT" | grep -E 'diagnose\.(json|npz)' || echo "(no results yet)"
+      ;;
+    *) echo "usage: remote.sh launch|status diagnose" >&2; exit 2 ;;
+  esac
+  exit 0
+fi
 if [ "${2:-}" = diversity ]; then
   # Precision/recall of the saved generations of finished runs (diversity.py); one GPU job, no training.
   export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
@@ -88,7 +131,21 @@ case "${2:-predict}" in
   # run, so each variant starts from the model wm_grow started from.
   kltemp)     CONFIG=language_model/tinystory_v2/config_warm_kltemp.json; RUN=ts2-kltemp-f50; PARALLEL=3
               REUSE_FROM=ts2-warmmatch-f50; REUSE_VARIANTS=''; REUSE_FLAGS='--allow-code-change' ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, temperature, kltemp" >&2; exit 2 ;;
+  # More contexts in the KL anchor (README: anchor contexts): the matched-mask growing anchor with 0, 4N and 8N extra
+  # KL contexts, against wm_grow's 2N (seed 3100, 6 generations), from the generation 0 that wm_grow started from.
+  contexts)   CONFIG=language_model/tinystory_v2/config_warm_contexts.json; RUN=ts2-contexts-f50; PARALLEL=3
+              REUSE_FROM=ts2-warmmatch-f50; REUSE_VARIANTS=''; REUSE_FLAGS='--allow-code-change' ;;
+  # Less training per generation (README: fewer epochs): the matched-mask growing anchor with 1x, 0.5x and 0.25x E*
+  # epochs (21, 10 and 5), against wm_grow's 2x (seed 3100, 6 generations), from the generation 0 of wm_grow.
+  epochs)     CONFIG=language_model/tinystory_v2/config_warm_epochs.json; RUN=ts2-epochs-f50; PARALLEL=3
+              REUSE_FROM=ts2-warmmatch-f50; REUSE_VARIANTS=''; REUSE_FLAGS='--allow-code-change' ;;
+  # Oracle learners that locate where the matched-mask learner loses information (README: diagnostics), from the
+  # generation 0 of wm_grow (seed 3100, 6 generations): fresh rows only (wo_fresh), all real data so far from warm
+  # weights with the sweep's recipe (wo_cumulative) or the learner's (wo_recipe), and the previous generation's real
+  # stories added to the KL contexts (wr_prev).
+  oracles)    CONFIG=language_model/tinystory_v2/config_warm_oracles.json; RUN=ts2-oracles-f50; PARALLEL=2
+              REUSE_FROM=ts2-warmmatch-f50; REUSE_VARIANTS=''; REUSE_FLAGS='--allow-code-change' ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, temperature, kltemp, contexts, epochs, oracles" >&2; exit 2 ;;
 esac
 STAGE="${STAGE:-recursion}"
 export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
@@ -96,7 +153,46 @@ export SWEEP_OUT="$HOME/orcd/pool/recursive-lm/${SWEEP:-ts2-sweep}"
 export OUT="$HOME/orcd/pool/recursive-lm/$RUN"
 export TOKENIZERS_PARALLELISM=false
 mkdir -p logs
+job_ids() {  # job ids this run has submitted (OUT/jobs.json), separated by $2; with a third argument, training jobs only
+  python - "$1/jobs.json" "$2" "${3:-}" <<'PY'
+import json, os, sys
+jobs = json.load(open(sys.argv[1])) if os.path.exists(sys.argv[1]) else []
+print(sys.argv[2].join(j['job'] for j in jobs if j['indices'] or not sys.argv[3]))
+PY
+}
 case "${1:-}" in
+  jobs)   # used by `resume RUN after OTHER`: the training jobs (the plot job never starts if training fails)
+    echo "JOBS:$(job_ids "$OUT" : training)"
+    ;;
+  cancel)
+    IDS="$(job_ids "$OUT" ' ')"
+    if [ -z "$IDS" ]; then
+      echo "$RUN has no submitted jobs."
+    else
+      echo ">>> Cancelling the jobs of $RUN: $IDS"
+      scancel $IDS 2>&1 | grep -v 'Invalid job id' || true
+      echo "Finished generations and checkpoints are kept. Continue later with: resume ${2:-}"
+    fi
+    squeue -u "$USER"
+    ;;
+  resume)
+    # Continue a cancelled or timed-out run with its own frozen code: finished generations are skipped and an
+    # interrupted fit restarts from its last checkpoint.
+    if [ ! -f "$OUT/tasks.json" ]; then echo "$RUN has not been launched yet; use launch." >&2; exit 1; fi
+    if [ "${3:-}" = after ]; then
+      WAIT="$(bash -l "$0" jobs "${4:?resume RUN after OTHER}" | sed -n 's/^JOBS://p')"
+      if [ -z "$WAIT" ]; then echo "${4} has no submitted jobs to wait for." >&2; exit 1; fi
+      CHAIN=$(sbatch --parsable --account=mit_general --partition=mit_normal --cpus-per-task=1 --mem=2G --time=00:15:00 \
+        --job-name=story2-chain --dependency="afterany:$WAIT" --output="$HOME/67910-verifier/logs/chain-%j.out" \
+        --wrap "bash -l $0 resume ${2}")
+      echo "Submitted $CHAIN: resumes ${2} when the jobs of ${4} ($WAIT) have ended."
+      echo "If ${2} has not restarted by then, run: resume ${2}"
+    else
+      cd "$OUT/code"
+      python -m language_model.tinystory_v2.experiment submit --out "$OUT" --parallel "${PARALLEL:-2}"
+    fi
+    squeue -u "$USER"
+    ;;
   launch)
     if [ -z "${TS_TESTS_DONE:-}" ]; then
       echo ">>> Unit tests"
@@ -204,7 +300,7 @@ for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
 PY
     ;;
   *)
-    echo "usage: remote.sh launch|status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp] [noreuse]" >&2
+    echo "usage: remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles] [noreuse | after OTHER]" >&2
     exit 2
     ;;
 esac

@@ -78,10 +78,23 @@ OPTIMIZER_KEYS = ('learning_rate', 'weight_decay', 'warmup_steps', 'lr_decay', '
 # from the previous model at temperature T (logits / T; T = 0 is greedy decoding). The anchor contexts and the KL
 # target stay at temperature 1. For a Gaussian, tempering keeps the mean and scales the variance by T, so the
 # synthetic noise term of the theory shrinks by T: V' = (1 - f a)^2 V + a^2 (f + (1 - f) T).
+# Diagnostic variants (oracles that the fixed-budget setting does not allow; they locate where information is lost):
+# batch 'fresh': the training batch is only the fN fresh stories, as if provenance were known and the synthetic rows
+#   removed. With schedule 'growing_fresh' (lambda_n = (1 + n f)/f - 1) the exact-copy theory gives m_eff/N = 1 + n f.
+# batch 'cumulative': the training batch is every real story received so far, order[:M_n], as if all data were
+#   archived; no synthetic rows and no anchor (lambda 0). A from-scratch fit on these rows is the sweep fit at M_n.
+# early_stop true: train for up to max_epochs and keep the epoch with the best validation NLL, as the sweep does
+#   (needs a constant learning rate). With batch 'cumulative' and init 'warm' this is the sweep recipe started from
+#   the previous weights, so it measures what warm-starting alone costs.
+# anchor_previous_real true: the real stories of the previous generation are added to the KL contexts (it keeps one
+#   generation of real data, which the setting forbids): does protecting recently learned real contexts close the gap?
+BATCHES = ('mixed', 'fresh', 'cumulative')
+DIAGNOSTIC_KEYS = ('batch', 'early_stop', 'anchor_previous_real')
 VARIANT_KEYS = {'name', 'lambda', 'anchor_factor', 'epoch_factor', 'fresh', 'ce', 'seeds', 'control', 'schedule',
-                'init', 'synthetic_temperature', *OPTIMIZER_KEYS}
-OPTIONAL_KEYS = {'seeds', 'control', 'schedule', 'lambda', 'init', 'synthetic_temperature', *OPTIMIZER_KEYS}
-SCHEDULES = ('constant', 'growing')
+                'init', 'synthetic_temperature', *DIAGNOSTIC_KEYS, *OPTIMIZER_KEYS}
+OPTIONAL_KEYS = {'seeds', 'control', 'schedule', 'lambda', 'init', 'synthetic_temperature', *DIAGNOSTIC_KEYS,
+                 *OPTIMIZER_KEYS}
+SCHEDULES = ('constant', 'growing', 'growing_fresh')
 INITS = ('scratch', 'warm')  # random parameters each generation, or start from the previous model's weights
 LR_DECAYS = ('constant', 'cosine')  # after warmup: hold the peak, or cosine-decay to 0 by the last step
 BASELINES = ('unregularized', 'fresh_reset')
@@ -119,6 +132,19 @@ def check_recursion(c):
         if isinstance(anchor_temperature, bool) or not isinstance(anchor_temperature, (int, float)) \
                 or not 0 < anchor_temperature <= 100:
             raise ValueError(f'variant {v["name"]}: anchor_temperature must be a number in (0, 100].')
+        kind, no_anchor = v.get('batch', 'mixed'), v.get('schedule', 'constant') == 'constant' and v.get('lambda') == 0
+        if kind not in BATCHES or not all(isinstance(v.get(k, False), bool) for k in ('early_stop', 'anchor_previous_real')):
+            raise ValueError(f'variant {v["name"]}: batch must be one of {BATCHES}; early_stop and '
+                             f'anchor_previous_real are booleans.')
+        if kind != 'mixed' and not (v['fresh'] and v['ce'] and 'synthetic_temperature' not in v):
+            raise ValueError(f'variant {v["name"]}: batch "{kind}" trains on fresh data with the cross-entropy and '
+                             f'has no synthetic rows.')
+        if kind == 'cumulative' and not (no_anchor and v['anchor_factor'] == 0):
+            raise ValueError(f'variant {v["name"]}: batch "cumulative" has no anchor (lambda 0, anchor_factor 0).')
+        if v.get('early_stop') and v.get('lr_decay', 'constant') != 'constant':
+            raise ValueError(f'variant {v["name"]}: early_stop needs a constant learning rate.')
+        if v.get('anchor_previous_real') and (no_anchor or not v['fresh']):
+            raise ValueError(f'variant {v["name"]}: anchor_previous_real needs a KL anchor and fresh data.')
         temperature = v.get('synthetic_temperature', 1.0)
         if isinstance(temperature, bool) or not isinstance(temperature, (int, float)) or not 0 <= temperature <= 2:
             raise ValueError(f'variant {v["name"]}: synthetic_temperature must be a number in [0, 2] (0 = greedy).')
@@ -147,9 +173,11 @@ def variant_strength(c, v, generation):
     """Anchor strength at a generation: constant lambda, or the Prop. 4.2 schedule
     lambda_n = (1 + n f^2)/f - 1 with f the fresh fraction (an oracle choice: the learner's
     objective still never sees provenance, but the schedule uses the known mixture fraction)."""
+    f = c['fresh_fraction']
     if v.get('schedule', 'constant') == 'growing':
-        f = c['fresh_fraction']
         return (1 + generation * f * f) / f - 1
+    if v.get('schedule') == 'growing_fresh':    # optimal when the batch is the fN fresh rows only: a_n = f/(1 + n f)
+        return (1 + generation * f) / f - 1
     return v['lambda']
 
 

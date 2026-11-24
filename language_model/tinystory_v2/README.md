@@ -182,6 +182,66 @@ that `wm_grow` started from. Reference, `wm_grow` at T = 1: m_eff/N = 1.27, 1.47
 generations 1-6 (test NLL 2.118, 2.063, 2.024, 1.992, 1.966, 1.943). Compare the settings on validation NLL
 (`status kltemp` prints it) and report test.
 
+## More contexts in the KL anchor (`contexts`, `config_warm_contexts.json`)
+
+The theory's anchor compares the two models on every input; ours compares them on the batch's N stories plus
+`anchor_factor` × N stories sampled from the previous model (2N for `wm_grow`), redrawn each generation. If the model
+keeps to the previous one on those contexts but drifts elsewhere, earlier information leaks although the copy-only
+control is flat (the control has no fresh data pulling on it). `contexts` tests this with 0, 4N and 8N extra contexts
+(`wc_k0`, `wc_k4`, `wc_k8`; seed 3100, 6 generations, the generation 0 of `wm_grow`). The KL term is an average over
+its contexts, so the anchor strength per token is unchanged and only the coverage differs. Reference: `wm_grow`
+(2N) has m_eff/N = 1.27, 1.47, 1.64, 1.79, 1.92, 2.06 at generations 1-6; the exact-copy theory 1.25 to 2.50. A fit
+costs about (1 + factor)/3 of a `wm_grow` fit, so `wc_k8` is about three times slower.
+
+## Fewer epochs per generation (`epochs`, `config_warm_epochs.json`)
+
+E\* = 21 epochs is the early-stopping optimum for a fit from scratch on N real stories, and the anchored learners use
+2 E\* because a from-scratch learner must also rebuild its predecessor. A warm-started learner starts as its
+predecessor, yet `wm_grow` kept 2 E\*: its training cross-entropy on the fresh stories is about 1.65 against 2.0-2.1
+on test, and in `warmtune` more optimization lowered the first and slightly raised the second. `epochs` tests the other
+direction with 1x, 0.5x and 0.25x E\* (21, 10 and 5 epochs; `we_e1`, `we_e05`, `we_e025`; seed 3100, 6 generations,
+the generation 0 of `wm_grow`). Reference: `wm_grow` (2x) has m_eff/N = 1.27, 1.47, 1.64, 1.79, 1.92, 2.06 at
+generations 1-6. Compare on validation NLL (`status epochs` prints it).
+
+`from_mac.sh cancel RUN` cancels a run's jobs and keeps what it has finished; `resume RUN` continues it with its own
+frozen code, and `resume RUN after OTHER` does so once OTHER's jobs have ended.
+
+## Diagnostics: where the matched-mask learner falls short (`oracles`, `diagnose`)
+
+`wm_grow` gains about 0.13N per generation where the exact-copy theory gives 0.25N, and the copy, the anchor strength,
+the amount of optimization and the number of anchor contexts do not explain it. Two more checks locate the loss.
+
+**`oracles`** (`config_warm_oracles.json`; seed 3100, 6 generations, the generation 0 of `wm_grow`) trains four learners
+that the fixed-budget setting does not allow. Compare each with `wm_grow` (m_eff/N = 1.27, 1.47, 1.64, 1.79, 1.92, 2.06
+at generations 1-6) and with its own ceiling:
+
+| Variant | What it trains on | Ceiling | What it tells |
+|---|---|---|---|
+| `wo_cumulative` | every real story received so far (`batch: cumulative`), warm start, the sweep's optimizer and early stopping, no anchor | 1 + nf (the sweep fit at M_n) | below the ceiling: warm-starting itself costs data |
+| `wo_recipe` | the same data with `wm_grow`'s optimizer (1e-4 cosine, 2 E\* epochs) | 1 + nf | below `wo_cumulative`: the fixed recipe costs data even with an archive |
+| `wo_fresh` | only the fN fresh stories (`batch: fresh`), anchored with λ_n = (1 + nf)/f − 1 (`schedule: growing_fresh`) | 1 + nf | far below the ceiling although no synthetic row is in the batch: the anchor does not stand in for the archive |
+| `wr_prev` | `wm_grow` plus the previous generation's real stories as KL contexts (`anchor_previous_real`) | 1 + nf² | above `wm_grow`: sampled contexts do not protect what was learned last |
+
+**`diagnose`** (`diagnose.py`) trains nothing. It scores every saved generation of the matched-mask (three seeds),
+eval-mode, from-scratch and no-anchor learners, the `oracles` and `epochs` learners once they exist, and the 27
+learning-curve models, on the held-out stories:
+
+- test NLL by frequency of the target token (five groups of equal token mass), converted to m_eff on each group's own
+  learning curve: even knowledge gives the same m_eff in every group;
+- the same by position in the story;
+- NLL with the logits rescaled by a temperature chosen on validation: what part of the shortfall is calibration;
+- NLL of every generation of `wm_grow` on the fresh stories of generations 0, 1, 4, 8, 12, 16, 20: what is kept of a
+  batch after it has been trained on;
+- per generation, training NLL on fresh and synthetic rows and the KL to the previous model.
+
+```bash
+bash language_model/tinystory_v2/engaging/from_mac.sh launch oracles    # first: diagnose waits for its jobs
+bash language_model/tinystory_v2/engaging/from_mac.sh launch diagnose   # one pass now, one when oracles and epochs end
+bash language_model/tinystory_v2/engaging/from_mac.sh status oracles    # or: status diagnose (prints the tables)
+bash language_model/tinystory_v2/engaging/from_mac.sh fetch oracles     # reports/tinystory_oracles_*
+bash language_model/tinystory_v2/engaging/from_mac.sh fetch diagnose    # reports/tinystory_diagnose.json
+```
+
 ## Every learner of Fig. 4 at 20 generations (`fig4`)
 
 The matched-mask learner and the warm start without an anchor ran for 20 generations; the other curves of the
@@ -246,7 +306,7 @@ bash language_model/tinystory_v2/engaging/from_mac.sh fetch RUN    # comparison.
 ```
 
 RUN is one of `sweep`, `predict`, `long`, `growing`, `baselines`, `scratch12`, `warmmatch`, `warmmatch2`, `warmmatch3`,
-`evalmode20`, `growing20`, `control20`, `fig4` for those three, `warmtune` or `kltemp` (see
+`evalmode20`, `growing20`, `control20`, `fig4` for those three, `warmtune`, `kltemp`, `contexts`, `epochs` or `oracles` (see
 `engaging/remote.sh` for the configuration and output folder of each). Run `sweep` first: every recursion run reads its
 learning curve. `python -m language_model.tinystory_v2.analysis --out OUT` redraws a run with the current code into
 `OUT/current_report/`.

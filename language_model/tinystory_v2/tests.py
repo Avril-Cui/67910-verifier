@@ -506,6 +506,142 @@ class TinyStoryV2Tests(unittest.TestCase):
                              {key: x for key, x in reference.items() if key not in ('name', 'control')})
         self.assertEqual((k['seeds'], k['generations']), ([3100], 6))
 
+    def test_diagnostic_variants(self):
+        """The oracle variants train on what they say: fresh rows only, all real data so far with early stopping, and
+        the previous generation's real stories as extra KL contexts."""
+        f = .5
+        grow = dict(anchor_factor=1, epoch_factor=1, fresh=True, ce=True, init='warm', learning_rate=1e-3,
+                    weight_decay=0, warmup_steps=1, lr_decay='cosine', carry_optimizer=True, matched_masks=True)
+        variants = [dict(grow, name='only', schedule='growing_fresh', batch='fresh'),
+                    dict(name='archive', **{'lambda': 0}, anchor_factor=0, epoch_factor=1, fresh=True, ce=True,
+                         init='warm', batch='cumulative', early_stop=True),
+                    dict(grow, name='prev', schedule='growing', anchor_previous_real=True),
+                    dict(grow, name='plain', schedule='growing')]
+        c = dict(tiny_config(), epochs=2, baselines=[], generations=2, dropout=.1, variants=variants)
+        check_recursion(c)
+        self.assertEqual([variant_strength(c, variants[0], n) for n in (1, 2, 3)], [2.0, 3.0, 4.0])   # (1 + n f)/f - 1
+        self.assertEqual(variant_strength(c, variants[3], 2), (1 + 2 * f * f) / f - 1)
+        base = dict(name='bad', anchor_factor=0, epoch_factor=1, fresh=True, ce=True)
+        for bad in (dict(base, batch='all', **{'lambda': 1}),
+                    dict(base, batch='fresh', fresh=False, ce=False, **{'lambda': 1}),
+                    dict(base, batch='fresh', synthetic_temperature=.5, **{'lambda': 1}),
+                    dict(base, batch='cumulative', **{'lambda': 1}),               # the archive oracle has no anchor
+                    dict(base, batch='cumulative', anchor_factor=1, **{'lambda': 0}),
+                    dict(base, early_stop=True, lr_decay='cosine', **{'lambda': 1}),
+                    dict(base, early_stop=1, **{'lambda': 1}),
+                    dict(base, anchor_previous_real=True, **{'lambda': 0})):
+            with self.assertRaises(ValueError):
+                check_recursion(dict(c, variants=[bad]))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data, out = root / 'data', root / 'out'
+            fixture(data, c)
+            from . import run as run_module
+            original, calls = run_module.fit, {}
+
+            def recording(model, teacher, rows, lengths, strength, c_, seed, checkpoint, device, stop, epochs, monitor,
+                          **kw):
+                anchor = kw.get('anchor')
+                calls.setdefault(current[0], []).append(dict(
+                    rows=len(rows), anchor=0 if anchor is None else len(anchor[0]), strength=strength, epochs=epochs,
+                    early=kw.get('early_stop', False), teacher=teacher is not None))
+                return original(model, teacher, rows, lengths, strength, c_, seed, checkpoint, device, stop, epochs,
+                                monitor, **kw)
+
+            current = [None]
+            with patch('language_model.tinystory_v2.run.signal.signal'), \
+                    patch('torch.cuda.is_available', return_value=False), patch('builtins.print'), \
+                    patch('language_model.tinystory_v2.run.fit', recording):
+                plan(c, 'recursion', data, out)
+                resolved, value = inputs(out)
+                for task in value['tasks']:
+                    current[0] = task['id']
+                    self.assertTrue(run(resolved, 'recursion', data, out, task, 9999, allow_cpu=True))
+            n, fresh = c['stories'], 2                                    # N = 4 stories, fN = 2 fresh
+            only, archive, prev, plain = (calls[f'{k}_s3100'] for k in ('only', 'archive', 'prev', 'plain'))
+            self.assertEqual([(x['rows'], x['anchor'], x['strength']) for x in only], [(fresh, n, 2.0), (fresh, n, 3.0)])
+            self.assertEqual([(x['rows'], x['anchor'], x['teacher'], x['early'], x['epochs']) for x in archive],
+                             [(n + fresh, 0, False, True, c['max_epochs']), (n + 2 * fresh, 0, False, True, c['max_epochs'])])
+            self.assertEqual([(x['rows'], x['anchor']) for x in prev], [(n, n + n), (n, n + fresh)])   # + N, then + fN
+            self.assertEqual([(x['rows'], x['anchor'], x['early']) for x in plain], [(n, n, False)] * 2)
+            read_metrics = lambda name, g: read(out / f'{name}_s3100/g{g:02d}/metrics.json')
+            m = read_metrics('archive', 2)
+            self.assertEqual((m['batch'], m['early_stop'], m['recursive_stories'], m['training_stories']),
+                             ('cumulative', True, 0, n + 2 * fresh))
+            self.assertIn(m['diagnostics']['best_epoch'], range(1, c['max_epochs'] + 1))
+            self.assertEqual(sum(r['selected'] for r in m['history']), 1)
+            self.assertFalse((out / 'archive_s3100/g02/training.pt.best').exists())
+            self.assertNotIn('synthetic_stories', m['diagnostics'])
+            m = read_metrics('only', 1)
+            self.assertEqual((m['batch'], m['recursive_stories'], m['reference_stories']), ('fresh', 0, fresh))
+            self.assertNotIn('synthetic_stories', m['diagnostics'])
+            self.assertTrue(read_metrics('prev', 1)['anchor_previous_real'])
+            self.assertNotIn('batch', read_metrics('plain', 1))                  # recorded only when set
+            # The archive oracle's rows are the first M_n stories of the seeded order: the sweep subset of that size.
+            rows = np.load(data / 'train.npy')
+            order = np.random.default_rng(3100).permutation(len(rows))
+            np.testing.assert_array_equal(np.sort(order[:n + fresh]),
+                                          np.sort(np.concatenate([reference_rows(order, c, g, 'kl') for g in (0, 1)])))
+        from .analysis import describe
+        self.assertEqual(describe(c, dict(method='kl', variant='archive'))[1], 'archive')
+        self.assertEqual(describe(c, dict(method='kl', variant='only'))[1], 'archive')
+        self.assertEqual(describe(c, dict(method='kl', variant='prev'))[1], 'growing')
+
+    def test_diagnose_scores_saved_models(self):
+        """diagnose.py: per-token sums reproduce each model's test NLL, groups partition the test tokens, a rerun
+        rescores nothing, and runs that do not exist are skipped (or replaced by their fallback)."""
+        from .diagnose import TEMPERATURES, analyze, frequency_buckets
+        groups = frequency_buckets(np.array([50., 30, 10, 5, 5, 0]), 2)
+        self.assertEqual([g.tolist() for g in groups], [[0], [1, 2, 3, 4]])
+        c = dict(tiny_config(), baselines=[])
+        c['variants'] = [{k: x for k, x in v.items() if k != 'control'} for v in c['variants'] if v['name'] == 'wmgrow']
+        learners = [dict(key='matched', label='Matched', task='wmgrow', sources=[('absent', 3100)],
+                         fallback=[('run', 3100)]),
+                    dict(key='later', label='Not trained yet', task='wmgrow', sources=[('nothing', 3100)])]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data, pool, out = root / 'data', root / 'pool', root / 'out'
+            fixture(data, c)
+            with patch('language_model.tinystory_v2.run.signal.signal'), \
+                 patch('torch.cuda.is_available', return_value=False), patch('builtins.print'):
+                plan(c, 'sweep', data, pool / 'sweep')
+                for task in tasks(c, 'sweep'):
+                    self.assertTrue(run(c, 'sweep', data, pool / 'sweep', task, 9999, allow_cpu=True))
+                plan(c, 'recursion', data, pool / 'run', pool / 'sweep')
+                resolved, value = inputs(pool / 'run')
+                for task in value['tasks']:
+                    self.assertTrue(run(resolved, 'recursion', data, pool / 'run', task, 9999, allow_cpu=True))
+                result = analyze(pool, data, out, torch.device('cpu'), learners, 'sweep', forget_stories=2)
+                with patch('language_model.tinystory_v2.diagnose.profile', side_effect=AssertionError('rescored')):
+                    again = analyze(pool, data, out, torch.device('cpu'), learners, 'sweep', forget_stories=2)
+            entries = result['entries']
+            self.assertEqual(sorted(entries), sorted(
+                [f'reference/m{m}/s3100' for m in c['sweep_sizes']] + [f'matched/s3100/g0{g}' for g in range(3)]))
+            self.assertEqual(again['entries'], entries)
+            share = np.array([b['share_of_test_tokens'] for b in result['buckets']])
+            self.assertAlmostEqual(share.sum(), 1)
+            for name, e in entries.items():
+                folder = (pool / 'sweep' / f'sweep_m{e["size"]}_s3100/fit' if e['kind'] == 'reference' else
+                          pool / 'run' / ('initial_s3100/g00' if e['generation'] == 0 else f'wmgrow_s3100/g0{e["generation"]}'))
+                saved = read(folder / 'metrics.json')
+                self.assertAlmostEqual(e['test_nll'], saved['test_nll'], places=5)
+                self.assertAlmostEqual(e['validation_nll_by_temperature'][TEMPERATURES.index(1.)],
+                                       saved['validation_nll'], places=5)
+                self.assertAlmostEqual(float(share @ np.array(e['bucket_nll'])), e['test_nll'], places=5)
+                self.assertAlmostEqual(e['position_nll'][0], e['test_nll'], places=5)   # stories shorter than one bin
+                self.assertIn(e['best_temperature'], TEMPERATURES)
+            self.assertEqual(len(entries['matched/s3100/g02']['bucket_meff']), len(result['buckets']))
+            self.assertEqual(result['forgetting']['batch_generations'], [0, 1])
+            self.assertEqual(np.shape(result['forgetting']['nll']), (3, 2))
+            table = result['training']
+            self.assertEqual(list(table), ['matched/s3100'])
+            self.assertEqual([r['generation'] for r in table['matched/s3100']], [1, 2])
+            self.assertIsNotNone(table['matched/s3100'][0]['train_nll_fresh_rows'])
+            arrays = np.load(out / 'diagnose.npz')
+            self.assertEqual(arrays['token_nll_sum'].shape, (len(entries), c['vocab_size']))
+            np.testing.assert_allclose(arrays['token_nll_sum'].sum(1) / arrays['token_count'].sum(),
+                                       [entries[n]['test_nll'] for n in arrays['names']], rtol=1e-5)
+
     def test_report_averages_over_seeds_that_finished(self):
         """A seed that is still running must not hide the generations another seed has finished."""
         from .analysis import stack_seeds

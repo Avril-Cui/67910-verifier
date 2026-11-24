@@ -122,6 +122,15 @@ def describe(c, task):
         extras.append(f'wd {v["weight_decay"]:g}')
     if v.get('carry_optimizer'):
         extras.append('AdamW state carried')
+    if v.get('batch') == 'cumulative':   # theory key 'archive': m_eff/N = 1 + n f, every real story kept
+        extras.append('early stopping' if v.get('early_stop') else 'fixed epochs')
+        return f'All real data so far, no anchor ({", ".join(extras)})', 'archive'
+    if v.get('batch') == 'fresh':
+        extras.append('fresh rows only')
+    if v.get('anchor_previous_real'):
+        extras.append('previous real stories as KL contexts')
+    if v.get('schedule') == 'growing_fresh':
+        return r'KL growing $\lambda_n=(1+nf)/f-1$' + (f' ({", ".join(extras)})' if extras else ''), 'archive'
     if v.get('schedule') == 'growing':
         return r'KL growing $\lambda_n=(1+nf^2)/f-1$' + (f' ({", ".join(extras)})' if extras else ''), 'growing'
     if not v['fresh'] or not v['ce']:
@@ -216,12 +225,13 @@ def report_recursion(root, c, plan, dest=None):
                          standard_error=None if se is None else [None if np.isnan(v) else float(v) for v in se],
                          measured_meff_over_N=[None if np.isnan(v) else float(v) for v in measured])
             if lam is not None:
-                theory = np.array([growing_meff(f, n) if lam == 'growing' else theory_meff(f, lam, n) for n in x])
+                theory = np.array([growing_meff(f, n) if lam == 'growing' else 1 + n * f if lam == 'archive'
+                                   else theory_meff(f, lam, n) for n in x])
                 predicted = curve.ce(theory * N)
                 if lam not in theory_drawn:
                     theory_drawn.add(lam)
                     tcolor = COLORS['unregularized'] if lam == 0 else '#444444'
-                    tname = 'growing' if lam == 'growing' else rf'$\lambda={lam:g}$'
+                    tname = dict(growing='growing', archive='all real data').get(lam) or rf'$\lambda={lam:g}$'
                     axes[0].plot(x, predicted, color=tcolor, linestyle=':', linewidth=1.3)
                     axes[1].plot(x, theory, color=tcolor, linestyle=':', linewidth=1.3)
                     axes[1].annotate(f'theory {tname}', (x[-1], theory[-1]), fontsize=7,
@@ -304,18 +314,22 @@ def report_recursion(root, c, plan, dest=None):
             continue
         for row in records[task['id']]:
             d = row.get('diagnostics') or {}
-            if 'synthetic_stories' not in d:
-                continue
-            s = d['synthetic_stories']
             parts = [f'{task["id"]} g{row["generation"]}:']
-            if 'train_nll_reference_rows' in d:
+            if 'train_nll_reference_rows' in d and 'train_nll_recursive_rows' in d:
                 parts.append(f'train NLL reference/recursive {d["train_nll_reference_rows"]:.3f}/'
                              f'{d["train_nll_recursive_rows"]:.3f};')
-            parts.append(f'synthetic tokens {s["mean_tokens"]:.0f}, distinct 4-grams {s["distinct_4gram_ratio"]:.3f};')
-            last = row['history'][-1]
+            elif 'train_nll_reference_rows' in d:
+                parts.append(f'train NLL reference {d["train_nll_reference_rows"]:.3f};')
+            if 'synthetic_stories' in d:
+                s = d['synthetic_stories']
+                parts.append(f'synthetic tokens {s["mean_tokens"]:.0f}, distinct 4-grams {s["distinct_4gram_ratio"]:.3f};')
+            if 'best_epoch' in d:
+                parts.append(f'best epoch {d["best_epoch"]};')
+            last = row['history'][-1] if row.get('history') else {}
             if 'validation_kl_to_previous' in last:
                 parts.append(f'final validation KL to previous {last["validation_kl_to_previous"]:.4f}')
-            print(' '.join(parts))
+            if len(parts) > 1:
+                print(' '.join(parts))
     print(f'\nFigures: {dest / "comparison.png"}, {dest / "training_curves.png"}')
 
 
