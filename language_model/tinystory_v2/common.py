@@ -88,8 +88,13 @@ OPTIMIZER_KEYS = ('learning_rate', 'weight_decay', 'warmup_steps', 'lr_decay', '
 #   the previous weights, so it measures what warm-starting alone costs.
 # anchor_previous_real true: the real stories of the previous generation are added to the KL contexts (it keeps one
 #   generation of real data, which the setting forbids): does protecting recently learned real contexts close the gap?
+# fresh_count b (with batch 'fresh'): each generation's batch is b fresh stories instead of fN, taken from
+#   order[fresh_start + (n-1) b : fresh_start + n b]; fresh_start defaults to N. Used to measure what a batch of a given
+#   size adds to a fixed model: with the anchor at lambda = m/b for a model worth m stories, the exact-copy theory
+#   gives m + b. fresh_start is the number of real stories the starting model has already seen (engaging/start_from.py
+#   makes a later generation of an earlier run the starting model).
 BATCHES = ('mixed', 'fresh', 'cumulative')
-DIAGNOSTIC_KEYS = ('batch', 'early_stop', 'anchor_previous_real')
+DIAGNOSTIC_KEYS = ('batch', 'early_stop', 'anchor_previous_real', 'fresh_count', 'fresh_start')
 VARIANT_KEYS = {'name', 'lambda', 'anchor_factor', 'epoch_factor', 'fresh', 'ce', 'seeds', 'control', 'schedule',
                 'init', 'synthetic_temperature', *DIAGNOSTIC_KEYS, *OPTIMIZER_KEYS}
 OPTIONAL_KEYS = {'seeds', 'control', 'schedule', 'lambda', 'init', 'synthetic_temperature', *DIAGNOSTIC_KEYS,
@@ -145,6 +150,12 @@ def check_recursion(c):
             raise ValueError(f'variant {v["name"]}: early_stop needs a constant learning rate.')
         if v.get('anchor_previous_real') and (no_anchor or not v['fresh']):
             raise ValueError(f'variant {v["name"]}: anchor_previous_real needs a KL anchor and fresh data.')
+        if 'fresh_count' in v or 'fresh_start' in v:
+            count, start = v.get('fresh_count'), v.get('fresh_start', c['stories'])
+            if kind != 'fresh' or not all(isinstance(x, int) and not isinstance(x, bool) for x in (count, start)) \
+                    or count < 1 or start < c['stories']:
+                raise ValueError(f'variant {v["name"]}: fresh_count (a positive integer) and fresh_start (an integer '
+                                 f'>= stories) need batch "fresh".')
         temperature = v.get('synthetic_temperature', 1.0)
         if isinstance(temperature, bool) or not isinstance(temperature, (int, float)) or not 0 <= temperature <= 2:
             raise ValueError(f'variant {v["name"]}: synthetic_temperature must be a number in [0, 2] (0 = greedy).')
@@ -218,7 +229,15 @@ def reset_offset(c):
 def rows_needed(c, stage):
     if stage == 'sweep':
         return c['sweep_sizes'][-1]
-    return reset_offset(c) + c['generations'] * c['stories']
+    custom = [v.get('fresh_start', c['stories']) + c['generations'] * v['fresh_count']
+              for v in c['variants'] if 'fresh_count' in v]
+    return max([reset_offset(c) + c['generations'] * c['stories']] + custom)
+
+
+def fresh_rows(order, c, v, generation):
+    """Fresh stories of a batch-'fresh' variant with its own batch size (fresh_count), see DIAGNOSTIC_KEYS."""
+    start = v.get('fresh_start', c['stories']) + (generation - 1) * v['fresh_count']
+    return order[start:start + v['fresh_count']]
 
 
 def tasks(c, stage):

@@ -223,8 +223,8 @@ at generations 1-6) and with its own ceiling:
 | `wr_prev` | `wm_grow` plus the previous generation's real stories as KL contexts (`anchor_previous_real`) | 1 + nf² | above `wm_grow`: sampled contexts do not protect what was learned last |
 
 **`diagnose`** (`diagnose.py`) trains nothing. It scores every saved generation of the matched-mask (three seeds),
-eval-mode, from-scratch and no-anchor learners, the `oracles` and `epochs` learners once they exist, and the 27
-learning-curve models, on the held-out stories:
+eval-mode, from-scratch and no-anchor learners, the `oracles` and `epochs` learners once they exist, and the nine
+learning-curve models (seed 3100), on the held-out stories:
 
 - test NLL by frequency of the target token (five groups of equal token mass), converted to m_eff on each group's own
   learning curve: even knowledge gives the same m_eff in every group;
@@ -265,6 +265,62 @@ bash language_model/tinystory_v2/engaging/from_mac.sh fetch small               
 
 Read the result with the curve in hand: if CE(N) − CE(4N) of the small model is only a few hundredths of a nat, m_eff
 is poorly determined and the comparison says little.
+
+## What a batch adds, by batch size (`batch0`, `batch6`, `batch`)
+
+In `oracles`, the anchored learner with only fresh stories ties the archive learner at generation 1 and then adds
+0.29N, 0.24N, ... 0.20N per batch of 0.5N where the archive learner adds about 0.5N. Is a batch worth less because it
+is small relative to what the model still has to learn, or does every anchored update cost the same whatever it
+brings? One anchored update from a fixed model, with fresh batches of b = 0.125N, 0.25N, 0.5N, N and 2N
+(`batch: fresh`, `fresh_count`), separates the two. The anchor strength is λ = m/b for a starting model worth m
+stories, so the exact-copy theory gives m + b: the gain per fresh story is 1 at every b.
+
+- `batch0` starts from the generation 0 of `wm_grow` (m = N). Its b = 0.5N learner is `wo_fresh` at generation 1
+  (1.40N), a check of the code path.
+- `batch6` starts from generation 6 of `wm_grow` (seed 3100, m = 2.06N, 40,000 real stories seen;
+  `engaging/start_from.py` copies it in as generation 0, and `fresh_start: 40000` gives it stories it has not seen).
+
+Reading: gain/b flat in b and below 1, each story is used at a fixed discount; gain/b rising with b, small batches are
+worth less per story (a gain below zero at the smallest b means a cost per update that does not depend on the batch).
+Each fresh story is seen 2 E\* times at every b, so the number of optimizer steps grows with b.
+
+```bash
+bash language_model/tinystory_v2/engaging/from_mac.sh launch batch   # both runs; 5 one-generation fits each
+bash language_model/tinystory_v2/engaging/from_mac.sh status batch
+bash language_model/tinystory_v2/engaging/from_mac.sh fetch batch    # reports/tinystory_batch{0,6}_*
+```
+
+**Result (seed 3100).** Gain per fresh story, gain/b:
+
+| Starting model | 0.125N | 0.25N | 0.5N | N | 2N |
+|---|---|---|---|---|---|
+| generation 0 (1.00N) | 0.95 | 0.88 | 0.80 | 0.74 | 0.72 |
+| generation 6 of `wm_grow` (2.06N) | 0.51 | 0.50 | 0.50 | | |
+
+A batch is not worth less for being small, and an update has no fixed cost: the discount belongs to the starting
+model. 2N fresh stories in one update from generation 0 give 2.44N; in four updates of 0.5N (`wo_fresh`) 2.16N.
+
+## Level or history (`level`)
+
+Is a fresh story worth half to the generation-6 model because of its level (any model worth 2N absorbs half through
+an anchor) or because of its history (a model built by anchored updates is a worse starting point than its test
+loss says)? The same one-step update from models at that level that were trained on real stories only:
+
+| Run | Starting model | Worth | Real stories seen | Batches |
+|---|---|---|---|---|
+| `level_ref2` | learning-curve model trained from scratch on 2N | 2.00N | 20,000 | 0.25N, 0.5N, N |
+| `level_ref3` | the same at 3N | 3.00N | 30,000 | 0.25N, 0.5N |
+| `level_arch` | archive learner `wo_cumulative` at generation 3 | 2.16N | 25,000 | 0.25N, 0.5N, N |
+| `level_six` | generation 6 of `wm_grow`, as in `batch6` | 2.06N | 40,000 | 0.25N, 0.5N |
+
+These models saved no AdamW state, so the learners start a new one (`carry_optimizer` off); `level_six` repeats
+`batch6` that way and should again give 0.50. gain/b near 0.8 from the first three: history. Near 0.5: level.
+
+```bash
+bash language_model/tinystory_v2/engaging/from_mac.sh launch level   # four runs, ten one-generation fits
+bash language_model/tinystory_v2/engaging/from_mac.sh status level
+bash language_model/tinystory_v2/engaging/from_mac.sh fetch level    # reports/tinystory_level_*
+```
 
 ## Every learner of Fig. 4 at 20 generations (`fig4`)
 
@@ -331,7 +387,7 @@ bash language_model/tinystory_v2/engaging/from_mac.sh fetch RUN    # comparison.
 
 RUN is one of `sweep`, `predict`, `long`, `growing`, `baselines`, `scratch12`, `warmmatch`, `warmmatch2`, `warmmatch3`,
 `evalmode20`, `growing20`, `control20`, `fig4` for those three, `warmtune`, `kltemp`, `contexts`, `epochs`, `oracles`,
-`smallsweep` or `small` (see
+`smallsweep`, `small`, `batch0`, `batch6`, `batch` for those two, or `level` (see
 `engaging/remote.sh` for the configuration and output folder of each). Run `sweep` first: every recursion run reads its
 learning curve. `python -m language_model.tinystory_v2.analysis --out OUT` redraws a run with the current code into
 `OUT/current_report/`.

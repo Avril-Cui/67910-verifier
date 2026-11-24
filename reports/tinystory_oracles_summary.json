@@ -1,0 +1,304 @@
+{
+  "config": {
+    "dataset": "roneneldan/TinyStories",
+    "split_seed": 7910,
+    "tokenizer_stories": 4096,
+    "vocab_size": 8192,
+    "length": 512,
+    "layers": 8,
+    "width": 256,
+    "heads": 4,
+    "dropout": 0.1,
+    "seeds": [
+      3100
+    ],
+    "learning_rate": 0.0003,
+    "weight_decay": 0.1,
+    "warmup_steps": 100,
+    "microbatch": 16,
+    "accumulation": 2,
+    "generation_batch": 256,
+    "eval_batch": 32,
+    "eval_stories": 4096,
+    "checkpoint_steps": 200,
+    "sweep_sizes": [
+      2500,
+      3750,
+      5000,
+      7500,
+      10000,
+      15000,
+      20000,
+      30000,
+      40000
+    ],
+    "max_epochs": 60,
+    "patience": 4,
+    "stories": 10000,
+    "fresh_fraction": 0.5,
+    "generations": 6,
+    "epochs": 21,
+    "baselines": [],
+    "variants": [
+      {
+        "name": "wo_fresh",
+        "schedule": "growing_fresh",
+        "anchor_factor": 2,
+        "epoch_factor": 2,
+        "fresh": true,
+        "ce": true,
+        "init": "warm",
+        "learning_rate": 0.0001,
+        "weight_decay": 0,
+        "warmup_steps": 50,
+        "lr_decay": "cosine",
+        "carry_optimizer": true,
+        "matched_masks": true,
+        "batch": "fresh"
+      },
+      {
+        "name": "wr_prev",
+        "schedule": "growing",
+        "anchor_factor": 2,
+        "epoch_factor": 2,
+        "fresh": true,
+        "ce": true,
+        "init": "warm",
+        "learning_rate": 0.0001,
+        "weight_decay": 0,
+        "warmup_steps": 50,
+        "lr_decay": "cosine",
+        "carry_optimizer": true,
+        "matched_masks": true,
+        "anchor_previous_real": true
+      },
+      {
+        "name": "wo_cumulative",
+        "lambda": 0,
+        "anchor_factor": 0,
+        "epoch_factor": 1,
+        "fresh": true,
+        "ce": true,
+        "init": "warm",
+        "batch": "cumulative",
+        "early_stop": true
+      },
+      {
+        "name": "wo_recipe",
+        "lambda": 0,
+        "anchor_factor": 0,
+        "epoch_factor": 2,
+        "fresh": true,
+        "ce": true,
+        "init": "warm",
+        "learning_rate": 0.0001,
+        "weight_decay": 0,
+        "warmup_steps": 50,
+        "lr_decay": "cosine",
+        "carry_optimizer": true,
+        "batch": "cumulative"
+      }
+    ]
+  },
+  "sweep": "/orcd/pool/007/avrilcui/recursive-lm/ts2-sweep",
+  "generation0_test_nll": 2.2110798002422425,
+  "sweep_ce_at_N": 2.2107288768743905,
+  "methods": {
+    "KL growing $\\lambda_n=(1+nf)/f-1$ (warm start, +2N KL contexts, 2x epochs, lr 0.0001 cosine, matched dropout masks, wd 0, AdamW state carried, fresh rows only) [wo_fresh]": {
+      "seeds": 1,
+      "seeds_per_generation": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "test_nll": [
+        2.2110798002422425,
+        2.0810136170406492,
+        2.0121694359052262,
+        1.96577530756536,
+        1.9300200478107143,
+        1.9017500370016747,
+        1.878091460347568
+      ],
+      "standard_error": null,
+      "measured_meff_over_N": [
+        0.9992346945462477,
+        1.4004248215046222,
+        1.6902221860427624,
+        1.9261852978348015,
+        2.157686914990655,
+        2.374516399466101,
+        2.572635420679515
+      ],
+      "theory_meff_over_N": [
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0
+      ],
+      "predicted_test_nll": [
+        2.2107288768743905,
+        2.0545566171851886,
+        1.95242466791313,
+        1.886546776242042,
+        1.8327206195055492,
+        1.7910030913509758,
+        1.7548657247329666
+      ]
+    },
+    "KL growing $\\lambda_n=(1+nf^2)/f-1$ (warm start, +2N KL contexts, 2x epochs, lr 0.0001 cosine, matched dropout masks, wd 0, AdamW state carried, previous real stories as KL contexts) [wr_prev]": {
+      "seeds": 1,
+      "seeds_per_generation": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "test_nll": [
+        2.2110798002422425,
+        2.1193624962239874,
+        2.06335757904634,
+        2.0235369171703517,
+        1.9914246214939966,
+        1.9655333249199218,
+        1.9426727548868215
+      ],
+      "standard_error": null,
+      "measured_meff_over_N": [
+        0.9992346945462477,
+        1.267709400100265,
+        1.4661141254673198,
+        1.6369592852476942,
+        1.791930148430842,
+        1.9274986508628793,
+        2.067167163613741
+      ],
+      "theory_meff_over_N": [
+        1.0,
+        1.25,
+        1.5,
+        1.75,
+        2.0,
+        2.25,
+        2.5
+      ],
+      "predicted_test_nll": [
+        2.2107288768743905,
+        2.1247810802651768,
+        2.0545566171851886,
+        1.9998305465677368,
+        1.95242466791313,
+        1.9176519934712088,
+        1.886546776242042
+      ]
+    },
+    "All real data so far, no anchor (warm start, early stopping) [wo_cumulative]": {
+      "seeds": 1,
+      "seeds_per_generation": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "test_nll": [
+        2.2110798002422425,
+        2.081687054517173,
+        1.9953843435639262,
+        1.929683090362893,
+        1.8715339360705687,
+        1.8222361694819,
+        1.7806261881528476
+      ],
+      "standard_error": null,
+      "measured_meff_over_N": [
+        0.9992346945462477,
+        1.397978423782676,
+        1.7720546864771274,
+        2.160151001788436,
+        2.630417739796024,
+        3.118504127871126,
+        3.636809271919226
+      ],
+      "theory_meff_over_N": [
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0
+      ],
+      "predicted_test_nll": [
+        2.2107288768743905,
+        2.0545566171851886,
+        1.95242466791313,
+        1.886546776242042,
+        1.8327206195055492,
+        1.7910030913509758,
+        1.7548657247329666
+      ]
+    },
+    "All real data so far, no anchor (warm start, 2x epochs, lr 0.0001 cosine, wd 0, AdamW state carried, fixed epochs) [wo_recipe]": {
+      "seeds": 1,
+      "seeds_per_generation": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "test_nll": [
+        2.2110798002422425,
+        2.1435544899861805,
+        2.089694059354948,
+        2.036797365240587,
+        1.9823387239391914,
+        1.9333173288449526,
+        1.8883002589557416
+      ],
+      "standard_error": null,
+      "measured_meff_over_N": [
+        0.9992346945462477,
+        1.1905349456295788,
+        1.3692167707147205,
+        1.5769440240838042,
+        1.838382677504626,
+        2.133722542727815,
+        2.4851953873203487
+      ],
+      "theory_meff_over_N": [
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0
+      ],
+      "predicted_test_nll": [
+        2.2107288768743905,
+        2.0545566171851886,
+        1.95242466791313,
+        1.886546776242042,
+        1.8327206195055492,
+        1.7910030913509758,
+        1.7548657247329666
+      ]
+    }
+  }
+}

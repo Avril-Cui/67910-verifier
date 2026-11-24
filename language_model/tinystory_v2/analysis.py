@@ -127,6 +127,9 @@ def describe(c, task):
         return f'All real data so far, no anchor ({", ".join(extras)})', 'archive'
     if v.get('batch') == 'fresh':
         extras.append('fresh rows only')
+    if 'fresh_count' in v:     # a batch of its own size: the m_eff/N = 1 + ... lines do not apply
+        extras.append(f'{v["fresh_count"]:,} fresh stories per generation')
+        return rf'KL $\lambda={v["lambda"]:g}$ ({", ".join(extras)})', None
     if v.get('anchor_previous_real'):
         extras.append('previous real stories as KL contexts')
     if v.get('schedule') == 'growing_fresh':

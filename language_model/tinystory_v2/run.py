@@ -8,7 +8,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from .common import (check_data, check_recursion, config, digest, file_hash, fresh_count, read, reference_rows, rows_needed,
+from .common import (DIAGNOSTIC_KEYS, check_data, check_recursion, config, digest, file_hash, fresh_count, fresh_rows, read,
+                     reference_rows, rows_needed,
                      optimizer_settings, source_hash, tasks, variant, variant_epochs, variant_strength,
                      write)
 from .model import atomic_save, evaluate, fit, load_model, sample, seed_all, story_statistics
@@ -97,6 +98,8 @@ def run_recursion(c, data, root, folder, task, device, stop, evaluation):
         indices = reference_rows(order, c, generation, task['method'])
         if kind == 'cumulative':   # archive oracle: every real story received so far (the sweep subset of size M_n)
             indices = order[:c['stories'] + generation * fresh_count(c)]
+        if kind == 'fresh' and 'fresh_count' in v:   # a batch of its own size, from its own place in the data
+            indices = fresh_rows(order, c, v, generation)
         if v is not None and generation and not v['fresh']:
             indices = indices[:0]  # distillation-only control: no fresh data
         batch, sizes = np.array(rows[indices]), np.array(lengths[indices])
@@ -189,7 +192,7 @@ def run_recursion(c, data, root, folder, task, device, stop, evaluation):
         if v is not None and generation and 'synthetic_temperature' in v:  # recorded only when set
             exposure['synthetic_temperature'] = v['synthetic_temperature']
         if v is not None and generation:                                   # diagnostic options, recorded only when set
-            exposure.update({k: v[k] for k in ('batch', 'early_stop', 'anchor_previous_real') if k in v})
+            exposure.update({k: v[k] for k in DIAGNOSTIC_KEYS if k in v})
         # Compute accounting: every step runs the student, and the teacher if anchored, on all train + anchor
         # contexts, so tokens processed per fit = epochs x (train + anchor tokens).
         context_tokens = int(sizes.sum(dtype=np.int64)) + (0 if extra is None else int(extra[1].sum(dtype=np.int64)))

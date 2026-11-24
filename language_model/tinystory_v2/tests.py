@@ -587,6 +587,100 @@ class TinyStoryV2Tests(unittest.TestCase):
         self.assertEqual(describe(c, dict(method='kl', variant='only'))[1], 'archive')
         self.assertEqual(describe(c, dict(method='kl', variant='prev'))[1], 'growing')
 
+    def test_batch_size_from_a_later_generation(self):
+        """A batch-'fresh' variant with fresh_count trains on that many unseen stories, and start_from.py makes a
+        later generation of an earlier run the starting model of a new run."""
+        from .common import rows_needed
+        from .engaging.start_from import start_from
+        grow = dict(anchor_factor=1, epoch_factor=1, fresh=True, ce=True, init='warm', learning_rate=1e-3,
+                    weight_decay=0, warmup_steps=1, lr_decay='cosine', carry_optimizer=True, matched_masks=True)
+        first_c = dict(tiny_config(), epochs=2, baselines=[], generations=2, dropout=.1,
+                       variants=[dict(grow, name='plain', schedule='growing')])
+        sized = dict(grow, batch='fresh', fresh_start=8, **{'lambda': 2.5})        # N + 2 fN = 8 stories seen
+        c = dict(first_c, generations=1, variants=[dict(sized, name='b3', fresh_count=3), dict(sized, name='b6', fresh_count=6)])
+        check_recursion(c)
+        self.assertEqual(rows_needed(c, 'recursion'), max(rows_needed(dict(c, variants=[]), 'recursion'), 8 + 6))
+        for bad in (dict(sized, name='bad', fresh_count=3, batch='mixed'), dict(sized, name='bad', fresh_count=0),
+                    dict(sized, name='bad', fresh_count=3, fresh_start=2), dict(sized, name='bad', fresh_count=2.5)):
+            with self.assertRaises(ValueError):
+                check_recursion(dict(c, variants=[bad]))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data, sweep, first, out = root / 'data', root / 'sweep', root / 'first', root / 'out'
+            fixture(data, c)
+            from . import run as run_module
+            original, calls = run_module.fit, {}
+
+            def recording(model, teacher, rows, lengths, *args, **kw):
+                calls[current[0]] = dict(rows=np.array(rows), start={k: v.clone() for k, v in model.state_dict().items()})
+                return original(model, teacher, rows, lengths, *args, **kw)
+
+            current = [None]
+            with patch('language_model.tinystory_v2.run.signal.signal'), \
+                    patch('torch.cuda.is_available', return_value=False), patch('builtins.print'):
+                plan(first_c, 'sweep', data, sweep)
+                for task in tasks(first_c, 'sweep'):
+                    self.assertTrue(run(first_c, 'sweep', data, sweep, task, 9999, allow_cpu=True))
+                plan(first_c, 'recursion', data, first, sweep)
+                for task in tasks(first_c, 'recursion'):
+                    self.assertTrue(run(first_c, 'recursion', data, first, task, 9999, allow_cpu=True))
+                plan(c, 'recursion', data, out, sweep)
+                with self.assertRaises(SystemExit):
+                    start_from(first, 'plain_s{seed}/g03', out)                       # no such generation
+                with self.assertRaises(SystemExit):
+                    start_from(sweep, 'sweep_m8_s{seed}/fit', out)                    # no AdamW state to carry
+                start_from(first, 'plain_s{seed}/g02', out)
+                start_from(first, 'plain_s{seed}/g02', out)                           # rerunning is safe
+                with self.assertRaises(SystemExit):
+                    start_from(first, 'plain_s{seed}/g01', out)                       # a different model is refused
+                # A learning-curve model as the starting model: no AdamW state, so the learner does not carry one.
+                fresh_adam = {k: x for k, x in sized.items() if k != 'carry_optimizer'}
+                c2 = dict(c, variants=[dict(fresh_adam, name='r3', fresh_count=3)])
+                plan(c2, 'recursion', data, root / 'out2', sweep)
+                start_from(sweep, 'sweep_m8_s{seed}/fit', root / 'out2')
+                resolved2, value2 = inputs(root / 'out2')
+                for task in value2['tasks']:
+                    self.assertTrue(run(resolved2, 'recursion', data, root / 'out2', task, 9999, allow_cpu=True))
+                report(root / 'out2')
+                resolved, value = inputs(out)
+                with patch('language_model.tinystory_v2.run.fit', recording):
+                    for task in value['tasks']:
+                        current[0] = task['id']
+                        self.assertTrue(run(resolved, 'recursion', data, out, task, 9999, allow_cpu=True))
+                report(out)
+            self.assertNotIn('initial_s3100', calls)                                  # generation 0 is not retrained
+            self.assertEqual(read(out / 'initial_s3100/g00/metrics.json'), read(first / 'plain_s3100/g02/metrics.json'))
+            self.assertTrue((out / 'initial_s3100/g00/optimizer.pt').is_file())
+            self.assertFalse(list((out / 'initial_s3100/g00').glob('*.npy')))
+            rows = np.load(data / 'train.npy')
+            order = np.random.default_rng(3100).permutation(len(rows))
+            previous = torch.load(first / 'plain_s3100/g02/model.pt', weights_only=True)
+            for name, count in (('b3', 3), ('b6', 6)):
+                call = calls[f'{name}_s3100']
+                expected = rows[order[8:8 + count]]
+                np.testing.assert_array_equal(np.sort(call['rows'][:, 1]), np.sort(expected[:, 1]))
+                for k, v in previous.items():                                         # starts from the copied model
+                    torch.testing.assert_close(call['start'][k], v, rtol=0, atol=0)
+                m = read(out / f'{name}_s3100/g01/metrics.json')
+                self.assertEqual((m['fresh_count'], m['fresh_start'], m['reference_stories'], m['recursive_stories'],
+                                  m['strength'], m['initialization']), (count, 8, count, 0, 2.5, 'previous'))
+            seen = np.concatenate([reference_rows(order, first_c, g, 'kl') for g in (0, 1, 2)])
+            self.assertFalse(set(order[8:14]) & set(seen))                            # none was seen by the start model
+            self.assertEqual(read(out / 'start.json')['initial_s3100']['checkpoint_hash'],
+                             read(first / 'plain_s3100/g02/metrics.json')['checkpoint_hash'])
+            reference = read(sweep / 'sweep_m8_s3100/fit/metrics.json')
+            m = read(root / 'out2/r3_s3100/g01/metrics.json')
+            self.assertEqual((m['reference_stories'], m['initialization']), (3, 'previous'))
+            self.assertFalse(m['optimizer']['carry_optimizer'])
+            self.assertFalse((root / 'out2/initial_s3100/g00/optimizer.pt').exists())
+            self.assertAlmostEqual(next(iter(read(root / 'out2/summary.json')['methods'].values()))['test_nll'][0],
+                                   reference['test_nll'])
+            summary = read(out / 'summary.json')                                      # generation 0 is the start model
+            label = next(k for k in summary['methods'] if '3 fresh stories per generation' in k)
+            self.assertAlmostEqual(summary['methods'][label]['test_nll'][0],
+                                   read(first / 'plain_s3100/g02/metrics.json')['test_nll'])
+            self.assertNotIn('theory_meff_over_N', summary['methods'][label])
+
     def test_diagnose_scores_saved_models(self):
         """diagnose.py: per-token sums reproduce each model's test NLL, groups partition the test tokens, a rerun
         rescores nothing, and runs that do not exist are skipped (or replaced by their fallback)."""

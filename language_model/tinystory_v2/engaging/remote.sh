@@ -1,19 +1,24 @@
 #!/bin/bash
 # Runs on Engaging (called by from_mac.sh through ssh; also usable directly after logging in):
-#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|diversity|diagnose] [noreuse]
+#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|diversity|diagnose] [noreuse]
 #   cancel RUN: cancel that run's queued and running jobs (finished generations and checkpoints are kept).
 #   resume RUN [after OTHER]: continue RUN from what it has saved, now or once OTHER's jobs have ended.
 #   launch RUN after OTHER: plan and submit RUN once OTHER's jobs have ended (a recursion run after its sweep).
 set -eo pipefail
 cd ~/67910-verifier
-if [ "${2:-}" = fig4 ]; then
-  # The three runs that bring every learner of the report's Fig. 4 to 20 generations (see the cases below).
+GROUP=""
+case "${2:-}" in
+  fig4)  GROUP="evalmode20 growing20 control20" ;;  # every learner of the report's Fig. 4 at 20 generations
+  batch) GROUP="batch0 batch6" ;;                   # the batch-size test from both starting models
+  level) GROUP="level_ref2 level_ref3 level_arch level_six" ;;   # the same update from models trained on real data only
+esac
+if [ -n "$GROUP" ]; then
   failed=""
-  for run in evalmode20 growing20 control20; do
+  for run in $GROUP; do
     echo
     echo "================ $run ================"
     bash -l "$0" "${1:-}" "$run" "${3:-}" || failed="$failed $run"
-    export TS_TESTS_DONE=1   # the unit tests ran with the first run; the code is the same for the next two
+    export TS_TESTS_DONE=1   # the unit tests ran with the first run; the code is the same for the next ones
   done
   if [ -n "$failed" ]; then
     echo
@@ -152,7 +157,28 @@ case "${2:-predict}" in
   # `launch small after smallsweep`.
   smallsweep) CONFIG=language_model/tinystory_v2/config_small.json; RUN=ts2-small-sweep; STAGE=sweep ;;
   small)      CONFIG=language_model/tinystory_v2/config_small.json; RUN=ts2-small-f50; SWEEP=ts2-small-sweep ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, temperature, kltemp, contexts, epochs, oracles, smallsweep, small" >&2; exit 2 ;;
+  # What does a fresh batch of 0.125N, 0.25N, 0.5N, N or 2N add to a fixed model in one anchored update (README:
+  # batch size)? Fresh stories only, anchor at lambda = m/b for a model worth m stories, so the exact-copy theory gives
+  # m + b. batch0 starts from the generation 0 of wm_grow (m = N); batch6 from its generation 6 (m = 2.06N, 40,000 real
+  # stories seen), copied in by engaging/start_from.py. `batch` handles both.
+  batch0)     CONFIG=language_model/tinystory_v2/config_batch0.json; RUN=ts2-batch0-f50; PARALLEL=2
+              REUSE_FROM=ts2-warmmatch-f50; REUSE_VARIANTS=''; REUSE_FLAGS='--allow-code-change' ;;
+  batch6)     CONFIG=language_model/tinystory_v2/config_batch6.json; RUN=ts2-batch6-f50; PARALLEL=2
+              START_FROM='ts2-warmmatch-f50 wm_grow_s{seed}/g06' ;;
+  # Level or history (README)? batch6 found that a fresh story adds half its ideal value to wm_grow's generation-6
+  # model (worth 2.06N) and 0.8 to the generation-0 model. The same one-step update from models of generation 6's
+  # level that were trained on real data only: the learning-curve models at 2N and 3N (level_ref2, level_ref3) and the
+  # archive learner at generation 3 (level_arch, 2.16N). These saved no AdamW state, so the learners start a new one;
+  # level_six repeats batch6 that way as the control. `level` handles all four.
+  level_ref2) CONFIG=language_model/tinystory_v2/config_level_ref2.json; RUN=ts2-level-ref2; PARALLEL=2
+              START_FROM='ts2-sweep sweep_m20000_s{seed}/fit' ;;
+  level_ref3) CONFIG=language_model/tinystory_v2/config_level_ref3.json; RUN=ts2-level-ref3; PARALLEL=2
+              START_FROM='ts2-sweep sweep_m30000_s{seed}/fit' ;;
+  level_arch) CONFIG=language_model/tinystory_v2/config_level_arch.json; RUN=ts2-level-arch; PARALLEL=2
+              START_FROM='ts2-oracles-f50 wo_cumulative_s{seed}/g03' ;;
+  level_six)  CONFIG=language_model/tinystory_v2/config_level_six.json; RUN=ts2-level-six; PARALLEL=2
+              START_FROM='ts2-warmmatch-f50 wm_grow_s{seed}/g06' ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, temperature, kltemp, contexts, epochs, oracles, smallsweep, small, batch0, batch6, batch, level_ref2, level_ref3, level_arch, level_six, level" >&2; exit 2 ;;
 esac
 STAGE="${STAGE:-recursion}"
 export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
@@ -287,6 +313,12 @@ PY
         exit 1
       fi
     fi
+    if [ -n "${START_FROM:-}" ]; then
+      read -r FROM_RUN FROM_FOLDER <<< "$START_FROM"
+      echo ">>> Starting from $FROM_FOLDER of $FROM_RUN"
+      python language_model/tinystory_v2/engaging/start_from.py "$HOME/orcd/pool/recursive-lm/$FROM_RUN" \
+        "$FROM_FOLDER" "$OUT"
+    fi
     echo ">>> Submit"
     python -m language_model.tinystory_v2.experiment submit --out "$OUT" --parallel "${PARALLEL:-2}"
     squeue -u "$USER"
@@ -325,7 +357,7 @@ for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
 PY
     ;;
   *)
-    echo "usage: remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small] [noreuse | after OTHER]" >&2
+    echo "usage: remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level] [noreuse | after OTHER]" >&2
     exit 2
     ;;
 esac
