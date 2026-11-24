@@ -242,6 +242,30 @@ bash language_model/tinystory_v2/engaging/from_mac.sh fetch oracles     # report
 bash language_model/tinystory_v2/engaging/from_mac.sh fetch diagnose    # reports/tinystory_diagnose.json
 ```
 
+## A smaller model (`smallsweep`, `small`, `config_small.json`)
+
+Does the gain per generation move towards the theory's f²N when the model has fewer parameters per training token?
+The main model has 8.55M parameters for about 2.1M tokens per generation (0.25 tokens per parameter). `config_small.json`
+keeps the data, N, f and the learner and changes the model to 2 layers of width 64 (0.66M parameters, about 3 tokens
+per parameter). Its shared learning rate is 1e-3 (3e-4 would not converge within the epoch limit for a model this
+small) with up to 120 epochs for the early-stopped reference fits; the learner keeps one third of the shared rate
+(3e-4, cosine), as in the main runs. One step is still 32 stories (one microbatch of 32).
+
+- `smallsweep`: the learning curve of the small model (9 sizes, 3 seeds), needed to convert its loss to m_eff.
+- `small`: the matched-mask growing anchor (`wm_grow`, seeds 3100 and 3101) and its copy-only control (`wmcp`, seed
+  3100) for 8 generations. The exact-copy theory gives m_eff/N = 1 + nf² = 3.0 at generation 8; the main model has 2.32.
+
+```bash
+bash language_model/tinystory_v2/engaging/from_mac.sh launch smallsweep
+bash language_model/tinystory_v2/engaging/from_mac.sh launch small after smallsweep   # planned when the sweep's jobs end
+bash language_model/tinystory_v2/engaging/from_mac.sh status smallsweep               # the curve; check "hit max epochs"
+bash language_model/tinystory_v2/engaging/from_mac.sh status small
+bash language_model/tinystory_v2/engaging/from_mac.sh fetch small                     # reports/tinystory_small_*
+```
+
+Read the result with the curve in hand: if CE(N) − CE(4N) of the small model is only a few hundredths of a nat, m_eff
+is poorly determined and the comparison says little.
+
 ## Every learner of Fig. 4 at 20 generations (`fig4`)
 
 The matched-mask learner and the warm start without an anchor ran for 20 generations; the other curves of the
@@ -306,7 +330,8 @@ bash language_model/tinystory_v2/engaging/from_mac.sh fetch RUN    # comparison.
 ```
 
 RUN is one of `sweep`, `predict`, `long`, `growing`, `baselines`, `scratch12`, `warmmatch`, `warmmatch2`, `warmmatch3`,
-`evalmode20`, `growing20`, `control20`, `fig4` for those three, `warmtune`, `kltemp`, `contexts`, `epochs` or `oracles` (see
+`evalmode20`, `growing20`, `control20`, `fig4` for those three, `warmtune`, `kltemp`, `contexts`, `epochs`, `oracles`,
+`smallsweep` or `small` (see
 `engaging/remote.sh` for the configuration and output folder of each). Run `sweep` first: every recursion run reads its
 learning curve. `python -m language_model.tinystory_v2.analysis --out OUT` redraws a run with the current code into
 `OUT/current_report/`.

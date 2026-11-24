@@ -1,12 +1,13 @@
 #!/bin/bash
 # Run on your Mac from anywhere:
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles]  # sync code, plan + submit
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles]  # progress + redraw figures
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" fetch  [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles]  # figures + summary -> reports/
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small]  # sync code, plan + submit
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small]  # progress + redraw figures
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" fetch  [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small]  # figures + summary -> reports/
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch diversity  # precision/recall of the saved generations
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch diagnose   # where the learners fall short (saved models, no training)
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch fig4       # evalmode20 + growing20 + control20 together
 # A third argument `noreuse` (launch only, runs that continue an earlier run) trains every generation in the new run.
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch RUN after OTHER    # plan and submit RUN once OTHER's jobs have ended (small after smallsweep)
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" cancel RUN                # cancel RUN's jobs; what it has finished is kept
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" resume RUN [after OTHER]  # continue RUN now, or once OTHER's jobs have ended
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" fetch warmnodrop               # results of an earlier run (fetch only)
@@ -37,12 +38,14 @@ case "$WHICH" in
   contexts) RUN="ts2-contexts-f50" ;;
   epochs) RUN="ts2-epochs-f50" ;;
   oracles) RUN="ts2-oracles-f50" ;;
+  smallsweep) RUN="ts2-small-sweep" ;;
+  small) RUN="ts2-small-f50" ;;
   diagnose) RUN="ts2-diagnose" ;;
   # Fetch only: the warm start with student dropout off (seed 3100), run before the cleanup. Its configuration is
   # config_warm_nodrop.json in the git tag pre-cleanup; the run folder is still in the pool.
   warmnodrop) RUN="ts2-warmnodrop-f50" ;;
   diversity) RUN="ts2-diversity" ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, kltemp, contexts, epochs, oracles, diversity, diagnose, temperature" >&2; exit 2 ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, kltemp, contexts, epochs, oracles, smallsweep, small, diversity, diagnose, temperature" >&2; exit 2 ;;
 esac
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 mkdir -p "$HOME/.ssh"
@@ -60,7 +63,7 @@ case "$ACTION" in
     rsync -a --exclude='__pycache__/' --exclude='data/' --exclude='results/' \
       -e "ssh ${OPTS[*]}" "$REPO/language_model/" "$HOST:~/67910-verifier/language_model/"
     echo ">>> Planning and submitting on Engaging"
-    ssh "${OPTS[@]}" -t "$HOST" "bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch $WHICH ${3:-}"
+    ssh "${OPTS[@]}" -t "$HOST" "bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch $WHICH ${3:-} ${4:-}"
     ;;
   status)
     connect
@@ -89,6 +92,13 @@ case "$ACTION" in
         && echo "saved reports/tinystory_diagnose.json"
       exit 0
     fi
+    if [ "$WHICH" = smallsweep ]; then   # a learning curve (status draws it)
+      for file in learning_curve.png curve.json; do
+        scp "${OPTS[@]}" -q "$HOST:orcd/pool/recursive-lm/$RUN/$file" "$REPO/reports/tinystory_${WHICH}_$file" \
+          && echo "saved reports/tinystory_${WHICH}_$file"
+      done
+      exit 0
+    fi
     if [ "$WHICH" = fig4 ]; then
       PAIRS=("evalmode20 ts2-warmeval-g20-f50" "growing20 ts2-growing-ctx2ep2-g20" "control20 ts2-scratchcontrol-g20")
     else
@@ -108,7 +118,7 @@ case "$ACTION" in
     done
     ;;
   *)
-    echo "usage: bash from_mac.sh launch|status|fetch|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles]" >&2
+    echo "usage: bash from_mac.sh launch|status|fetch|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small]" >&2
     exit 2
     ;;
 esac

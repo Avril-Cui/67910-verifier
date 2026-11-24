@@ -1,8 +1,9 @@
 #!/bin/bash
 # Runs on Engaging (called by from_mac.sh through ssh; also usable directly after logging in):
-#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|diversity|diagnose] [noreuse]
+#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|diversity|diagnose] [noreuse]
 #   cancel RUN: cancel that run's queued and running jobs (finished generations and checkpoints are kept).
 #   resume RUN [after OTHER]: continue RUN from what it has saved, now or once OTHER's jobs have ended.
+#   launch RUN after OTHER: plan and submit RUN once OTHER's jobs have ended (a recursion run after its sweep).
 set -eo pipefail
 cd ~/67910-verifier
 if [ "${2:-}" = fig4 ]; then
@@ -145,7 +146,13 @@ case "${2:-predict}" in
   # stories added to the KL contexts (wr_prev).
   oracles)    CONFIG=language_model/tinystory_v2/config_warm_oracles.json; RUN=ts2-oracles-f50; PARALLEL=2
               REUSE_FROM=ts2-warmmatch-f50; REUSE_VARIANTS=''; REUSE_FLAGS='--allow-code-change' ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, temperature, kltemp, contexts, epochs, oracles" >&2; exit 2 ;;
+  # A model 13 times smaller (2 layers, width 64: 0.66M parameters, about 3 training tokens per parameter at N against
+  # 0.25 for the main model), README: smaller model. `smallsweep` is its learning curve; `small` runs the matched-mask
+  # growing anchor and its copy-only control for 8 generations and reads that curve, so launch it with
+  # `launch small after smallsweep`.
+  smallsweep) CONFIG=language_model/tinystory_v2/config_small.json; RUN=ts2-small-sweep; STAGE=sweep ;;
+  small)      CONFIG=language_model/tinystory_v2/config_small.json; RUN=ts2-small-f50; SWEEP=ts2-small-sweep ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, temperature, kltemp, contexts, epochs, oracles, smallsweep, small" >&2; exit 2 ;;
 esac
 STAGE="${STAGE:-recursion}"
 export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
@@ -197,6 +204,18 @@ case "${1:-}" in
     if [ -z "${TS_TESTS_DONE:-}" ]; then
       echo ">>> Unit tests"
       python -m unittest language_model.tinystory_v2.tests
+    fi
+    if [ "${3:-}" = after ]; then
+      # Plan and submit this run once OTHER's training jobs have ended (a recursion run needs its finished sweep).
+      WAIT="$(bash -l "$0" jobs "${4:?launch RUN after OTHER}" | sed -n 's/^JOBS://p')"
+      if [ -z "$WAIT" ]; then echo "${4} has no submitted jobs to wait for; use: launch ${2}" >&2; exit 1; fi
+      CHAIN=$(sbatch --parsable --account=mit_general --partition=mit_normal --cpus-per-task=2 --mem=8G --time=00:30:00 \
+        --job-name=story2-chain --dependency="afterany:$WAIT" --output="$HOME/67910-verifier/logs/chain-%j.out" \
+        --wrap "export TS_TESTS_DONE=1; bash -l $0 launch ${2}")
+      echo "Submitted $CHAIN: launches ${2} when the jobs of ${4} ($WAIT) have ended."
+      echo "If ${2} has not started by then (see logs/chain-$CHAIN.out on Engaging), run: launch ${2}"
+      squeue -u "$USER"
+      exit 0
     fi
     echo ">>> Plan ($CONFIG -> $OUT)"
     if [ "$STAGE" = sweep ]; then
@@ -274,6 +293,12 @@ PY
     ;;
   status)
     squeue -u "$USER"
+    if [ ! -f "$OUT/tasks.json" ]; then
+      echo "$RUN has not been planned yet (a run launched with 'after' is planned when the run it waits for ends)."
+      LOG="$(ls -t logs/chain-*.out 2>/dev/null | head -1 || true)"
+      if [ -n "$LOG" ]; then echo ">>> $LOG"; tail -n 20 "$LOG"; fi
+      exit 0
+    fi
     cd "$OUT/code"  # each run reports with its own frozen copy of the code
     python -m language_model.tinystory_v2.experiment status --out "$OUT"
     python -m language_model.tinystory_v2.experiment plot --out "$OUT" \
@@ -300,7 +325,7 @@ for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
 PY
     ;;
   *)
-    echo "usage: remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles] [noreuse | after OTHER]" >&2
+    echo "usage: remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small] [noreuse | after OTHER]" >&2
     exit 2
     ;;
 esac
