@@ -392,6 +392,23 @@ bash language_model/tinystory_v2/engaging/from_mac.sh launch level_recipe
 bash language_model/tinystory_v2/engaging/from_mac.sh launch constlam
 ```
 
+**Result (seed 3100).** `level_recipe`: gain/b 1.07, 1.00, so the recipe is not the cause; only models built by
+KL-anchored updates learn poorly. `ewc` at generation 6: `we_ewc` 1.80N (`wm_grow` 2.06N), `we_ewcfresh` 2.22N,
+`we_l2fresh` 2.16N (`wo_fresh` 2.57N); the diagonal-Fisher anchor at the KL's lambda is far weaker (KL to the previous
+model 0.33 after generation 1 against 0.08), so this does not yet test self-distillation. `constlam` (stopped after
+lambda = 0, 1.03N at generation 6, and lambda = 0.5, 1.23, 1.34, 1.40N at generations 1-3): weaker anchors do worse.
+
+## EWC at the KL's strength (`ewc_strong`, `level_ewc`)
+
+`ewc_strong`: `we_ewcfresh` with `strength_factor` 4 and 16 (fresh stories only, 6 generations; target: per-batch
+gains near the KL learner's first one, 0.4N, instead of falling to 0.2N). `level_ewc`: the level test from
+`we_ewcfresh` at generation 6 (2.22N); near 0.9 means the KL distillation, not anchoring as such, degrades the model.
+
+```bash
+bash language_model/tinystory_v2/engaging/from_mac.sh launch level_ewc
+bash language_model/tinystory_v2/engaging/from_mac.sh launch ewc_strong
+```
+
 ## Every learner of Fig. 4 at 20 generations (`fig4`)
 
 The matched-mask learner and the warm start without an anchor ran for 20 generations; the other curves of the
@@ -457,7 +474,7 @@ bash language_model/tinystory_v2/engaging/from_mac.sh fetch RUN    # comparison.
 
 RUN is one of `sweep`, `predict`, `long`, `growing`, `baselines`, `scratch12`, `warmmatch`, `warmmatch2`, `warmmatch3`,
 `evalmode20`, `growing20`, `control20`, `fig4` for those three, `warmtune`, `kltemp`, `contexts`, `epochs`, `oracles`,
-`smallsweep`, `small`, `batch0`, `batch6`, `batch` for those two, `level`, `fixes`, `levelmore`, `ewc`, `constlam` or `level_recipe` (see
+`smallsweep`, `small`, `batch0`, `batch6`, `batch` for those two, `level`, `fixes`, `levelmore`, `ewc`, `constlam`, `level_recipe`, `ewc_strong` or `level_ewc` (see
 `engaging/remote.sh` for the configuration and output folder of each). Run `sweep` first: every recursion run reads its
 learning curve. `python -m language_model.tinystory_v2.analysis --out OUT` redraws a run with the current code into
 `OUT/current_report/`.

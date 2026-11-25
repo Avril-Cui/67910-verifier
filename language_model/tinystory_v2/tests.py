@@ -817,6 +817,22 @@ class TinyStoryV2Tests(unittest.TestCase):
             self.assertIsNotNone(calls['kl_s3100']['teacher'])
             self.assertIsNone(calls['kl_s3100']['weights'])
 
+    def test_strength_factor(self):
+        """strength_factor multiplies every generation's anchor strength; it is checked and shown in the label."""
+        from .analysis import describe
+        from .common import variant_strength
+        c = dict(tiny_config(), fresh_fraction=.5, epochs=2)
+        base = dict(name='a', anchor_factor=0, epoch_factor=1, fresh=True, ce=True, init='warm')
+        for v in (dict(base, schedule='growing'), dict(base, schedule='growing_fresh'), dict(base, **{'lambda': 3})):
+            for g in (1, 4):
+                self.assertAlmostEqual(variant_strength(c, dict(v, strength_factor=4), g), 4 * variant_strength(c, v, g))
+        for bad in (0, -1, True, '4'):
+            with self.assertRaises(ValueError):
+                check_recursion(dict(c, baselines=[], variants=[dict(base, schedule='growing', strength_factor=bad)]))
+        good = dict(c, baselines=[], variants=[dict(base, schedule='growing', strength_factor=16)])
+        check_recursion(good)
+        self.assertIn('anchor strength x16', describe(good, dict(method='kl', variant='a'))[0])
+
     def test_diagnose_scores_saved_models(self):
         """diagnose.py: per-token sums reproduce each model's test NLL, groups partition the test tokens, a rerun
         rescores nothing, and runs that do not exist are skipped (or replaced by their fallback)."""

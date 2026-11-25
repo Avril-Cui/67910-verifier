@@ -101,8 +101,10 @@ BATCHES = ('mixed', 'fresh', 'cumulative')
 #   previous model per token (model.diagonal_fisher, once per generation, on up to FISHER_STORIES of the training and
 #   anchor contexts); 'l2' puts the mean of F on every weight. The model is then never trained toward its own outputs
 #   through the anchor (EWC, Kirkpatrick et al. 2017; for a Gaussian model it is the KL anchor exactly).
+# strength_factor k > 0: every generation's anchor strength (constant or scheduled) is multiplied by k, e.g. to give
+#   the weight-space anchor, whose diagonal Fisher drops most of the curvature, the KL anchor's effective strength.
 DIAGNOSTIC_KEYS = ('batch', 'early_stop', 'anchor_previous_real', 'fresh_count', 'fresh_start', 'shrink_perturb',
-                   'anchor_space')
+                   'anchor_space', 'strength_factor')
 ANCHOR_SPACES = ('kl', 'ewc', 'l2')
 FISHER_STORIES = 8192
 VARIANT_KEYS = {'name', 'lambda', 'anchor_factor', 'epoch_factor', 'fresh', 'ce', 'seeds', 'control', 'schedule',
@@ -172,6 +174,9 @@ def check_recursion(c):
                                                     or v.get('matched_masks') or 'anchor_temperature' in v):
             raise ValueError(f'variant {v["name"]}: a weight-space anchor needs a warm start and an anchor, and does '
                              f'not use matched_masks or anchor_temperature (there is no KL term).')
+        factor = v.get('strength_factor', 1)
+        if isinstance(factor, bool) or not isinstance(factor, (int, float)) or not factor > 0:
+            raise ValueError(f'variant {v["name"]}: strength_factor must be a positive number.')
         if 'shrink_perturb' in v:
             sp = v['shrink_perturb']
             if v.get('init', 'scratch') != 'warm' or not isinstance(sp, list) or len(sp) != 2 \
@@ -208,11 +213,12 @@ def variant_strength(c, v, generation):
     lambda_n = (1 + n f^2)/f - 1 with f the fresh fraction (an oracle choice: the learner's
     objective still never sees provenance, but the schedule uses the known mixture fraction)."""
     f = c['fresh_fraction']
+    factor = v.get('strength_factor', 1)       # DIAGNOSTIC_KEYS; 1 for every earlier run
     if v.get('schedule', 'constant') == 'growing':
-        return (1 + generation * f * f) / f - 1
+        return factor * ((1 + generation * f * f) / f - 1)
     if v.get('schedule') == 'growing_fresh':    # optimal when the batch is the fN fresh rows only: a_n = f/(1 + n f)
-        return (1 + generation * f) / f - 1
-    return v['lambda']
+        return factor * ((1 + generation * f) / f - 1)
+    return factor * v['lambda']
 
 
 def growing_meff(f, n):

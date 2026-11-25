@@ -1,0 +1,182 @@
+{
+  "config": {
+    "dataset": "roneneldan/TinyStories",
+    "split_seed": 7910,
+    "tokenizer_stories": 4096,
+    "vocab_size": 8192,
+    "length": 512,
+    "layers": 8,
+    "width": 256,
+    "heads": 4,
+    "dropout": 0.1,
+    "seeds": [
+      3100
+    ],
+    "learning_rate": 0.0003,
+    "weight_decay": 0.1,
+    "warmup_steps": 100,
+    "microbatch": 16,
+    "accumulation": 2,
+    "generation_batch": 256,
+    "eval_batch": 32,
+    "eval_stories": 4096,
+    "checkpoint_steps": 200,
+    "sweep_sizes": [
+      2500,
+      3750,
+      5000,
+      7500,
+      10000,
+      15000,
+      20000,
+      30000,
+      40000
+    ],
+    "max_epochs": 60,
+    "patience": 4,
+    "stories": 10000,
+    "fresh_fraction": 0.5,
+    "generations": 6,
+    "epochs": 21,
+    "baselines": [],
+    "variants": [
+      {
+        "name": "we_ewcfresh4",
+        "schedule": "growing_fresh",
+        "anchor_factor": 0,
+        "epoch_factor": 2,
+        "fresh": true,
+        "ce": true,
+        "init": "warm",
+        "learning_rate": 0.0001,
+        "weight_decay": 0,
+        "warmup_steps": 50,
+        "lr_decay": "cosine",
+        "carry_optimizer": true,
+        "batch": "fresh",
+        "anchor_space": "ewc",
+        "strength_factor": 4
+      },
+      {
+        "name": "we_ewcfresh16",
+        "schedule": "growing_fresh",
+        "anchor_factor": 0,
+        "epoch_factor": 2,
+        "fresh": true,
+        "ce": true,
+        "init": "warm",
+        "learning_rate": 0.0001,
+        "weight_decay": 0,
+        "warmup_steps": 50,
+        "lr_decay": "cosine",
+        "carry_optimizer": true,
+        "batch": "fresh",
+        "anchor_space": "ewc",
+        "strength_factor": 16
+      }
+    ]
+  },
+  "sweep": "/orcd/pool/007/avrilcui/recursive-lm/ts2-sweep",
+  "generation0_test_nll": 2.2110798002422425,
+  "sweep_ce_at_N": 2.2107288768743905,
+  "methods": {
+    "KL growing $\\lambda_n=(1+nf)/f-1$ (warm start, 2x epochs, lr 0.0001 cosine, wd 0, AdamW state carried, anchor strength x4, EWC weight-space anchor (diagonal Fisher), fresh rows only) [we_ewcfresh4]": {
+      "seeds": 1,
+      "seeds_per_generation": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "test_nll": [
+        2.2110798002422425,
+        2.0732673078719195,
+        2.0244231898957725,
+        1.9960830605520758,
+        1.9731584080066495,
+        1.956295916206972,
+        1.9426074365023092
+      ],
+      "standard_error": null,
+      "measured_meff_over_N": [
+        0.9992346945462477,
+        1.428874587247779,
+        1.6328778354330733,
+        1.768570492721601,
+        1.8865410716848487,
+        1.9783096535212794,
+        2.0676245715819603
+      ],
+      "theory_meff_over_N": [
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0
+      ],
+      "predicted_test_nll": [
+        2.2107288768743905,
+        2.0545566171851886,
+        1.95242466791313,
+        1.886546776242042,
+        1.8327206195055492,
+        1.7910030913509758,
+        1.7548657247329666
+      ]
+    },
+    "KL growing $\\lambda_n=(1+nf)/f-1$ (warm start, 2x epochs, lr 0.0001 cosine, wd 0, AdamW state carried, anchor strength x16, EWC weight-space anchor (diagonal Fisher), fresh rows only) [we_ewcfresh16]": {
+      "seeds": 1,
+      "seeds_per_generation": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "test_nll": [
+        2.2110798002422425,
+        2.0858822457910913,
+        2.055699261719978,
+        2.038178138079704,
+        2.024906294026395,
+        2.015111564518569,
+        2.007129686824616
+      ],
+      "standard_error": null,
+      "measured_meff_over_N": [
+        0.9992346945462477,
+        1.3828344851333427,
+        1.4955566761619474,
+        1.5708226994773837,
+        1.6306573385709064,
+        1.6762726967139205,
+        1.7143873706459225
+      ],
+      "theory_meff_over_N": [
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0
+      ],
+      "predicted_test_nll": [
+        2.2107288768743905,
+        2.0545566171851886,
+        1.95242466791313,
+        1.886546776242042,
+        1.8327206195055492,
+        1.7910030913509758,
+        1.7548657247329666
+      ]
+    }
+  }
+}
