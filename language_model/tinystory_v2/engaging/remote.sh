@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs on Engaging (called by from_mac.sh through ssh; also usable directly after logging in):
-#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|diversity|diagnose] [noreuse]
+#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|diversity|diagnose] [noreuse]
 #   cancel RUN: cancel that run's queued and running jobs (finished generations and checkpoints are kept).
 #   resume RUN [after OTHER]: continue RUN from what it has saved, now or once OTHER's jobs have ended.
 #   launch RUN after OTHER: plan and submit RUN once OTHER's jobs have ended (a recursion run after its sweep).
@@ -11,6 +11,7 @@ case "${2:-}" in
   fig4)  GROUP="evalmode20 growing20 control20" ;;  # every learner of the report's Fig. 4 at 20 generations
   batch) GROUP="batch0 batch6" ;;                   # the batch-size test from both starting models
   level) GROUP="level_ref2 level_ref3 level_arch level_six" ;;   # the same update from models trained on real data only
+  levelmore) GROUP="level2_ref2 level2_six level_fresh" ;;          # second seed of the level test, and wo_fresh
 esac
 if [ -n "$GROUP" ]; then
   failed=""
@@ -178,7 +179,33 @@ case "${2:-predict}" in
               START_FROM='ts2-oracles-f50 wo_cumulative_s{seed}/g03' ;;
   level_six)  CONFIG=language_model/tinystory_v2/config_level_six.json; RUN=ts2-level-six; PARALLEL=2
               START_FROM='ts2-warmmatch-f50 wm_grow_s{seed}/g06' ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, temperature, kltemp, contexts, epochs, oracles, smallsweep, small, batch0, batch6, batch, level_ref2, level_ref3, level_arch, level_six, level" >&2; exit 2 ;;
+  # Can the anchored learner be kept a good learner (README: fixes)? wm_grow with weight decay 0.1 (wx_wd), with shrink
+  # and perturb before each generation (wx_sp9, wx_sp7), and the archive learner with the learner's recipe plus
+  # weight decay (wo_recipewd); seed 3100, 6 generations, the generation 0 of wm_grow.
+  fixes)      CONFIG=language_model/tinystory_v2/config_fixes.json; RUN=ts2-fixes-f50; PARALLEL=2
+              REUSE_FROM=ts2-warmmatch-f50; REUSE_VARIANTS=''; REUSE_FLAGS='--allow-code-change' ;;
+  # The level test with seed 3101 (level2_*), and from the fresh-rows-only anchored learner at generation 6
+  # (level_fresh: anchored updates without synthetic rows). `levelmore` handles all three.
+  # level2_ref2 starts from the seed-3100 learning-curve model (the only seed whose models the sweep kept).
+  level2_ref2) CONFIG=language_model/tinystory_v2/config_level2_ref2.json; RUN=ts2-level2-ref2; PARALLEL=2
+              START_FROM='ts2-sweep sweep_m20000_s3100/fit' ;;
+  level2_six) CONFIG=language_model/tinystory_v2/config_level2_six.json; RUN=ts2-level2-six; PARALLEL=2
+              START_FROM='ts2-warmmatch2-f50 wm_grow_s{seed}/g06' ;;
+  level_fresh) CONFIG=language_model/tinystory_v2/config_level_fresh.json; RUN=ts2-level-fresh; PARALLEL=2
+              START_FROM='ts2-oracles-f50 wo_fresh_s{seed}/g06' ;;
+  # Weight-space anchor (EWC, README): the KL anchor replaced by its second-order expansion around the previous weights,
+  # so the model is never trained toward its own outputs through the anchor. we_ewc: the standard mixed batch;
+  # we_ewcfresh / we_l2fresh: fresh stories only (no self-generated data at all), diagonal or mean Fisher.
+  ewc)        CONFIG=language_model/tinystory_v2/config_ewc.json; RUN=ts2-ewc-f50; PARALLEL=2
+              REUSE_FROM=ts2-warmmatch-f50; REUSE_VARIANTS=''; REUSE_FLAGS='--allow-code-change' ;;
+  # Constant anchor strengths, chosen like a regularization constant (README): lambda = 0, 0.5, 1, 2, 8.
+  constlam)   CONFIG=language_model/tinystory_v2/config_constlam.json; RUN=ts2-constlam-f50; PARALLEL=2
+              REUSE_FROM=ts2-warmmatch-f50; REUSE_VARIANTS=''; REUSE_FLAGS='--allow-code-change' ;;
+  # The level test from the archive learner trained with wm_grow's recipe (wo_recipe, generation 5: no anchor, never
+  # trained toward its own outputs, the learner's optimizer): is the recipe or the anchored history the cause?
+  level_recipe) CONFIG=language_model/tinystory_v2/config_level_recipe.json; RUN=ts2-level-recipe; PARALLEL=2
+              START_FROM='ts2-oracles-f50 wo_recipe_s{seed}/g05' ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, temperature, kltemp, contexts, epochs, oracles, smallsweep, small, batch0, batch6, batch, level_ref2, level_ref3, level_arch, level_six, level, fixes, level2_ref2, level2_six, level_fresh, levelmore, ewc, constlam, level_recipe" >&2; exit 2 ;;
 esac
 STAGE="${STAGE:-recursion}"
 export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
@@ -357,7 +384,7 @@ for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
 PY
     ;;
   *)
-    echo "usage: remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level] [noreuse | after OTHER]" >&2
+    echo "usage: remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe] [noreuse | after OTHER]" >&2
     exit 2
     ;;
 esac

@@ -2,8 +2,9 @@
 
   python language_model/tinystory_v2/engaging/start_from.py SRC FOLDER OUT
 
-FOLDER is the model's folder inside SRC with {seed} for the seed: 'wm_grow_s{seed}/g06' (generation 6 of a learner)
-or 'sweep_m20000_s{seed}/fit' (a learning-curve model). Run it after `experiment plan` and before
+FOLDER is the model's folder inside SRC, with {seed} for the seed: 'wm_grow_s{seed}/g06' (generation 6 of a learner)
+or 'sweep_m20000_s{seed}/fit' (a learning-curve model). Without {seed} every seed of OUT starts from that one model
+(the main sweep kept its models for seed 3100 only); OUT's seeds then differ in their data and randomness only. Run it after `experiment plan` and before
 `experiment submit`. For every seed of OUT it copies that folder (model, AdamW state if present, metrics) to
 OUT/initial_s<seed>/g00, so OUT's learners start from that model and OUT's generation-0 row reports its test NLL and
 m_eff. The source is recorded in OUT/start.json. The learners of OUT must not be given real stories the starting
@@ -32,8 +33,6 @@ def start_from(src, folder, out):
     differ = sorted(k for k in set(a) | set(b) if k not in MAY_DIFFER and a.get(k) != b.get(k))
     if differ:
         raise SystemExit(f'Settings differ from {src.name}: {differ}. Refusing to start from its model.')
-    if '{seed}' not in folder:
-        raise SystemExit("FOLDER needs {seed}, for example 'wm_grow_s{seed}/g06'.")
     carrying = any(v.get('carry_optimizer') for v in b['variants'])
     started = {}
     for seed in b['seeds']:

@@ -1,13 +1,14 @@
 #!/bin/bash
 # Run on your Mac from anywhere:
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level]  # sync code, plan + submit
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level]  # progress + redraw figures
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" fetch  [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level]  # figures + summary -> reports/
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe]  # sync code, plan + submit
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe]  # progress + redraw figures
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" fetch  [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe]  # figures + summary -> reports/
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch diversity  # precision/recall of the saved generations
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch diagnose   # where the learners fall short (saved models, no training)
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch fig4       # evalmode20 + growing20 + control20 together
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch batch      # batch0 + batch6 together (the batch-size test)
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch level      # level_ref2 + level_ref3 + level_arch + level_six together
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch levelmore  # level2_ref2 + level2_six + level_fresh together
 # A third argument `noreuse` (launch only, runs that continue an earlier run) trains every generation in the new run.
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch RUN after OTHER    # plan and submit RUN once OTHER's jobs have ended (small after smallsweep)
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" cancel RUN                # cancel RUN's jobs; what it has finished is kept
@@ -50,12 +51,20 @@ case "$WHICH" in
   level_arch) RUN="ts2-level-arch" ;;
   level_six) RUN="ts2-level-six" ;;
   level) RUN="" ;;  # the four runs above, handled together
+  fixes) RUN="ts2-fixes-f50" ;;
+  level2_ref2) RUN="ts2-level2-ref2" ;;
+  level2_six) RUN="ts2-level2-six" ;;
+  level_fresh) RUN="ts2-level-fresh" ;;
+  levelmore) RUN="" ;;  # the three runs above, handled together
+  ewc) RUN="ts2-ewc-f50" ;;
+  constlam) RUN="ts2-constlam-f50" ;;
+  level_recipe) RUN="ts2-level-recipe" ;;
   diagnose) RUN="ts2-diagnose" ;;
   # Fetch only: the warm start with student dropout off (seed 3100), run before the cleanup. Its configuration is
   # config_warm_nodrop.json in the git tag pre-cleanup; the run folder is still in the pool.
   warmnodrop) RUN="ts2-warmnodrop-f50" ;;
   diversity) RUN="ts2-diversity" ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, kltemp, contexts, epochs, oracles, smallsweep, small, batch0, batch6, batch, level_ref2, level_ref3, level_arch, level_six, level, diversity, diagnose, temperature" >&2; exit 2 ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, kltemp, contexts, epochs, oracles, smallsweep, small, batch0, batch6, batch, level_ref2, level_ref3, level_arch, level_six, level, fixes, level2_ref2, level2_six, level_fresh, levelmore, ewc, constlam, level_recipe, diversity, diagnose, temperature" >&2; exit 2 ;;
 esac
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 mkdir -p "$HOME/.ssh"
@@ -115,6 +124,8 @@ case "$ACTION" in
       PAIRS=("batch0 ts2-batch0-f50" "batch6 ts2-batch6-f50")
     elif [ "$WHICH" = level ]; then
       PAIRS=("level_ref2 ts2-level-ref2" "level_ref3 ts2-level-ref3" "level_arch ts2-level-arch" "level_six ts2-level-six")
+    elif [ "$WHICH" = levelmore ]; then
+      PAIRS=("level2_ref2 ts2-level2-ref2" "level2_six ts2-level2-six" "level_fresh ts2-level-fresh")
     else
       PAIRS=("$WHICH $RUN")
     fi
@@ -132,7 +143,7 @@ case "$ACTION" in
     done
     ;;
   *)
-    echo "usage: bash from_mac.sh launch|status|fetch|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level]" >&2
+    echo "usage: bash from_mac.sh launch|status|fetch|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe]" >&2
     exit 2
     ;;
 esac

@@ -637,7 +637,7 @@ class TinyStoryV2Tests(unittest.TestCase):
                 fresh_adam = {k: x for k, x in sized.items() if k != 'carry_optimizer'}
                 c2 = dict(c, variants=[dict(fresh_adam, name='r3', fresh_count=3)])
                 plan(c2, 'recursion', data, root / 'out2', sweep)
-                start_from(sweep, 'sweep_m8_s{seed}/fit', root / 'out2')
+                start_from(sweep, 'sweep_m8_s3100/fit', root / 'out2')              # one model for every seed
                 resolved2, value2 = inputs(root / 'out2')
                 for task in value2['tasks']:
                     self.assertTrue(run(resolved2, 'recursion', data, root / 'out2', task, 9999, allow_cpu=True))
@@ -680,6 +680,142 @@ class TinyStoryV2Tests(unittest.TestCase):
             self.assertAlmostEqual(summary['methods'][label]['test_nll'][0],
                                    read(first / 'plain_s3100/g02/metrics.json')['test_nll'])
             self.assertNotIn('theory_meff_over_N', summary['methods'][label])
+
+    def test_shrink_perturb(self):
+        """shrink_perturb starts each warm generation from s * previous + e * fresh init; the teacher is unchanged."""
+        grow = dict(anchor_factor=1, epoch_factor=1, fresh=True, ce=True, init='warm', learning_rate=1e-3,
+                    weight_decay=0, warmup_steps=1, lr_decay='cosine', matched_masks=True, schedule='growing')
+        variants = [dict(grow, name='half', shrink_perturb=[.5, 0]), dict(grow, name='noisy', shrink_perturb=[.9, .1]),
+                    dict(grow, name='plain')]
+        c = dict(tiny_config(), epochs=1, baselines=[], generations=2, dropout=.1, variants=variants)
+        check_recursion(c)
+        for bad in ([.5], [0, .1], [1.5, 0], [.5, -1], [True, 0], 0.5):
+            with self.assertRaises(ValueError):
+                check_recursion(dict(c, variants=[dict(grow, name='bad', shrink_perturb=bad)]))
+        with self.assertRaises(ValueError):
+            check_recursion(dict(c, variants=[dict(grow, name='bad', init='scratch', shrink_perturb=[.5, 0])]))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data, out = root / 'data', root / 'out'
+            fixture(data, c)
+            from . import run as run_module
+            original, calls = run_module.fit, {}
+
+            def recording(model, teacher, *args, **kw):
+                calls.setdefault(current[0], []).append(dict(
+                    start={k: x.clone() for k, x in model.state_dict().items()},
+                    teacher=None if teacher is None else {k: x.clone() for k, x in teacher.state_dict().items()}))
+                return original(model, teacher, *args, **kw)
+
+            current = [None]
+            with patch('language_model.tinystory_v2.run.signal.signal'), \
+                    patch('torch.cuda.is_available', return_value=False), patch('builtins.print'), \
+                    patch('language_model.tinystory_v2.run.fit', recording):
+                plan(c, 'recursion', data, out)
+                resolved, value = inputs(out)
+                for task in value['tasks']:
+                    current[0] = task['id']
+                    self.assertTrue(run(resolved, 'recursion', data, out, task, 9999, allow_cpu=True))
+            load = lambda path: torch.load(path, weights_only=True)
+            for g in (1, 2):
+                previous = load(out / ('initial_s3100/g00/model.pt' if g == 1 else f'half_s3100/g01/model.pt'))
+                call = calls['half_s3100'][g - 1]
+                names = [n for n, _ in run_module.load_model(c, torch.device('cpu')).named_parameters()]
+                for n in names:
+                    torch.testing.assert_close(call['start'][n], .5 * previous[n])
+                    torch.testing.assert_close(call['teacher'][n], previous[n])
+            noisy, plain = calls['noisy_s3100'][0], calls['plain_s3100'][0]
+            gen0 = load(out / 'initial_s3100/g00/model.pt')
+            for n in names:
+                torch.testing.assert_close(plain['start'][n], gen0[n])
+            self.assertTrue(any(not torch.allclose(noisy['start'][n], .9 * gen0[n]) for n in names))
+            self.assertEqual(read(out / 'noisy_s3100/g01/metrics.json')['shrink_perturb'], [.9, .1])
+            self.assertNotIn('shrink_perturb', read(out / 'plain_s3100/g01/metrics.json'))
+
+    def test_diagonal_fisher_is_the_kl_curvature(self):
+        """diagonal_fisher estimates the per-token Fisher of the model's predictive (summed over labels)."""
+        from .model import diagonal_fisher, load_model, tensors
+        c = dict(tiny_config(), microbatch=2)
+        torch.manual_seed(0)
+        model = load_model(c, torch.device('cpu'))
+        rng = np.random.default_rng(0)
+        row = np.zeros((1, c['length'] + 1), dtype=np.uint16)
+        row[0, :4] = rng.integers(4, c['vocab_size'], 4)
+        size = np.array([3], dtype=np.uint16)
+        # Exact: sum over positions and labels of p(y) grad log p(y) squared, per token.
+        model.eval()
+        ids, mask = tensors(row, size, torch.device('cpu'))
+        exact = [torch.zeros_like(p) for p in model.parameters()]
+        for position in range(3):
+            logp = F.log_softmax(model(ids[:, :-1])[0, position].float(), -1)
+            for y in range(c['vocab_size']):
+                model.zero_grad()
+                logp[y].backward(retain_graph=True)
+                for e, p in zip(exact, model.parameters()):
+                    e += logp[y].exp().item() * p.grad ** 2
+        exact = [e / 3 for e in exact]
+        many = np.repeat(row, 600, 0), np.repeat(size, 600)
+        estimate = diagonal_fisher(model, *many, c, torch.device('cpu'), seed=1)
+        total = lambda ws: sum(float(w.sum()) for w in ws)
+        self.assertAlmostEqual(total(estimate) / total(exact), 1, delta=.1)
+        big = max(range(len(exact)), key=lambda i: float(exact[i].sum()))
+        self.assertAlmostEqual(float(estimate[big].sum() / exact[big].sum()), 1, delta=.15)
+
+    def test_weight_space_anchor(self):
+        """anchor_space ewc/l2: no KL in the fit, a penalty around the previous weights weighted by its Fisher."""
+        grow = dict(anchor_factor=1, epoch_factor=1, fresh=True, ce=True, init='warm', learning_rate=1e-3,
+                    weight_decay=0, warmup_steps=1, lr_decay='cosine', schedule='growing')
+        variants = [dict(grow, name='ewc', anchor_space='ewc'), dict(grow, name='iso', anchor_space='l2'),
+                    dict(grow, name='kl', matched_masks=True)]
+        c = dict(tiny_config(), epochs=1, baselines=[], generations=1, dropout=.1, variants=variants)
+        check_recursion(c)
+        for bad in (dict(grow, name='b', anchor_space='fisher'), dict(grow, name='b', anchor_space='ewc', init='scratch'),
+                    dict(grow, name='b', anchor_space='ewc', matched_masks=True),
+                    dict(grow, name='b', anchor_space='l2', schedule='constant', **{'lambda': 0})):
+            with self.assertRaises(ValueError):
+                check_recursion(dict(c, variants=[bad]))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data, out = root / 'data', root / 'out'
+            fixture(data, c)
+            from . import run as run_module
+            original, calls = run_module.fit, {}
+
+            def recording(model, teacher, *args, **kw):
+                calls[current[0]] = dict(teacher=teacher, anchor=kw.get('anchor'), weights=kw.get('weight_anchor'))
+                return original(model, teacher, *args, **kw)
+
+            current = [None]
+            with patch('language_model.tinystory_v2.run.signal.signal'), \
+                    patch('torch.cuda.is_available', return_value=False), patch('builtins.print'), \
+                    patch('language_model.tinystory_v2.run.fit', recording):
+                plan(c, 'recursion', data, out)
+                resolved, value = inputs(out)
+                for task in value['tasks']:
+                    current[0] = task['id']
+                    self.assertTrue(run(resolved, 'recursion', data, out, task, 9999, allow_cpu=True))
+            from .model import load_model
+            gen0 = torch.load(out / 'initial_s3100/g00/model.pt', weights_only=True)
+            names = [n for n, _ in load_model(c, torch.device('cpu')).named_parameters()]
+            for name in ('ewc', 'iso'):
+                call = calls[f'{name}_s3100']
+                self.assertIsNone(call['teacher'])
+                self.assertIsNone(call['anchor'])
+                center, precision = call['weights']
+                for n, c0, w in zip(names, center, precision):
+                    torch.testing.assert_close(c0, gen0[n].float())
+                    self.assertTrue(bool((w >= 0).all()))
+                m = read(out / f'{name}_s3100/g01/metrics.json')
+                self.assertEqual(m['anchor_space'], name if name == 'ewc' else 'l2')
+                self.assertGreater(m['diagnostics']['fisher_mean'], 0)
+                self.assertIn('train_penalty', m['history'][-1])
+                self.assertFalse((out / f'{name}_s3100/g01/fisher.pt').exists())
+            iso = calls['iso_s3100']['weights'][1]
+            self.assertEqual(len({round(float(w.flatten()[0]), 12) for w in iso}), 1)          # one value everywhere
+            ewc = calls['ewc_s3100']['weights'][1]
+            self.assertAlmostEqual(sum(float(w.sum()) for w in iso), sum(float(w.sum()) for w in ewc), places=3)
+            self.assertIsNotNone(calls['kl_s3100']['teacher'])
+            self.assertIsNone(calls['kl_s3100']['weights'])
 
     def test_diagnose_scores_saved_models(self):
         """diagnose.py: per-token sums reproduce each model's test NLL, groups partition the test tokens, a rerun

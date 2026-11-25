@@ -94,7 +94,17 @@ OPTIMIZER_KEYS = ('learning_rate', 'weight_decay', 'warmup_steps', 'lr_decay', '
 #   gives m + b. fresh_start is the number of real stories the starting model has already seen (engaging/start_from.py
 #   makes a later generation of an earlier run the starting model).
 BATCHES = ('mixed', 'fresh', 'cumulative')
-DIAGNOSTIC_KEYS = ('batch', 'early_stop', 'anchor_previous_real', 'fresh_count', 'fresh_start')
+# shrink_perturb [s, e] (warm start only): before each generation's fit the warm-started weights become
+#   s * previous + e * (a fresh random initialization), as in Ash & Adams (2020); the anchor's teacher is unchanged.
+# anchor_space 'ewc' or 'l2' (warm start, with an anchor): the KL anchor is replaced by its second-order expansion in
+#   weight space, strength * 1/2 sum_j F_j (theta_j - theta_prev_j)^2 per token, with F the diagonal Fisher of the
+#   previous model per token (model.diagonal_fisher, once per generation, on up to FISHER_STORIES of the training and
+#   anchor contexts); 'l2' puts the mean of F on every weight. The model is then never trained toward its own outputs
+#   through the anchor (EWC, Kirkpatrick et al. 2017; for a Gaussian model it is the KL anchor exactly).
+DIAGNOSTIC_KEYS = ('batch', 'early_stop', 'anchor_previous_real', 'fresh_count', 'fresh_start', 'shrink_perturb',
+                   'anchor_space')
+ANCHOR_SPACES = ('kl', 'ewc', 'l2')
+FISHER_STORIES = 8192
 VARIANT_KEYS = {'name', 'lambda', 'anchor_factor', 'epoch_factor', 'fresh', 'ce', 'seeds', 'control', 'schedule',
                 'init', 'synthetic_temperature', *DIAGNOSTIC_KEYS, *OPTIMIZER_KEYS}
 OPTIONAL_KEYS = {'seeds', 'control', 'schedule', 'lambda', 'init', 'synthetic_temperature', *DIAGNOSTIC_KEYS,
@@ -156,6 +166,19 @@ def check_recursion(c):
                     or count < 1 or start < c['stories']:
                 raise ValueError(f'variant {v["name"]}: fresh_count (a positive integer) and fresh_start (an integer '
                                  f'>= stories) need batch "fresh".')
+        if v.get('anchor_space', 'kl') not in ANCHOR_SPACES:
+            raise ValueError(f'variant {v["name"]}: anchor_space must be one of {ANCHOR_SPACES}.')
+        if v.get('anchor_space', 'kl') != 'kl' and (v.get('init', 'scratch') != 'warm' or no_anchor
+                                                    or v.get('matched_masks') or 'anchor_temperature' in v):
+            raise ValueError(f'variant {v["name"]}: a weight-space anchor needs a warm start and an anchor, and does '
+                             f'not use matched_masks or anchor_temperature (there is no KL term).')
+        if 'shrink_perturb' in v:
+            sp = v['shrink_perturb']
+            if v.get('init', 'scratch') != 'warm' or not isinstance(sp, list) or len(sp) != 2 \
+                    or any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in sp) \
+                    or not (0 < sp[0] <= 1 and 0 <= sp[1] <= 1):
+                raise ValueError(f'variant {v["name"]}: shrink_perturb is [shrink in (0, 1], noise in [0, 1]] and '
+                                 f'needs a warm start.')
         temperature = v.get('synthetic_temperature', 1.0)
         if isinstance(temperature, bool) or not isinstance(temperature, (int, float)) or not 0 <= temperature <= 2:
             raise ValueError(f'variant {v["name"]}: synthetic_temperature must be a number in [0, 2] (0 = greedy).')

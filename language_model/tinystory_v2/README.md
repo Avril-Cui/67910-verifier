@@ -322,6 +322,76 @@ bash language_model/tinystory_v2/engaging/from_mac.sh status level
 bash language_model/tinystory_v2/engaging/from_mac.sh fetch level    # reports/tinystory_level_*
 ```
 
+**Result (seed 3100).** gain/b at 0.25N, 0.5N, N: `level_ref2` 0.96, 0.89, 0.82; `level_ref3` 0.95, 0.90;
+`level_arch` 0.99, 0.91, 0.83; `level_six` 0.50, 0.50 (and `batch6`, AdamW carried, 0.50, 0.50, 0.51). History, not
+level, and not the AdamW state: a model built by anchored generations learns half as much from the same update as a
+model of the same test NLL trained on real stories, although both move as far (KL to the start 0.026-0.029 after
+0.5N) and fit the fresh stories as well.
+
+## Keeping the learner a good learner (`fixes`, `levelmore`)
+
+The reference and archive models are trained with weight decay 0.1 and early stopping; `wm_grow` with weight decay 0,
+a fixed 2 E\* epochs and a decaying 1e-4 rate. With all real data and `wm_grow`'s recipe (`wo_recipe`) the learner
+reaches 2.49N at generation 6 against 3.64N and fits its stories to 1.10 against 1.33: the recipe memorizes. The
+learning rate, the number of epochs and the AdamW state were tested and are not the cause; weight decay was not.
+
+**`fixes`** (`config_fixes.json`; seed 3100, 6 generations, the generation 0 of `wm_grow`; compare with `wm_grow`,
+2.06N at generation 6, theory 2.5N):
+
+| Variant | Change from `wm_grow` |
+|---|---|
+| `wx_wd` | weight decay 0.1 |
+| `wx_sp9` | shrink and perturb before each generation: weights = 0.9 x previous + 0.01 x fresh initialization (`shrink_perturb`) |
+| `wx_sp7` | the same with 0.7 |
+| `wo_recipewd` | `wo_recipe` (all real data, `wm_grow`'s recipe, no anchor) with weight decay 0.1; 3.64N would mean weight decay explains `wo_recipe`'s gap |
+
+Shrink and perturb (Ash & Adams, 2020) restores the ability of a warm-started network to learn; the anchor's teacher
+is the previous model unchanged, so it pulls back what the shrinking removes.
+
+**`levelmore`**: `level2_six` and `level2_ref2` repeat `level_six` and `level_ref2` with seed 3101 (generation 6 of
+`wm_grow` seed 3101; the seed-3100 learning-curve model, the only one the sweep kept, with seed 3101's data and
+randomness). `level_fresh` starts from `wo_fresh` at generation 6 (2.57N, anchored updates on fresh stories only): 0.5
+means the anchored updates cause it, 0.9 the synthetic rows.
+
+```bash
+bash language_model/tinystory_v2/engaging/from_mac.sh launch fixes
+bash language_model/tinystory_v2/engaging/from_mac.sh launch levelmore
+bash language_model/tinystory_v2/engaging/from_mac.sh status fixes       # or: status levelmore
+bash language_model/tinystory_v2/engaging/from_mac.sh fetch fixes        # reports/tinystory_fixes_*
+bash language_model/tinystory_v2/engaging/from_mac.sh fetch levelmore    # reports/tinystory_level2_*, tinystory_level_fresh_*
+```
+
+**Result.** Seed 3101 repeats the level test: `level2_ref2` 0.96, 0.90; `level2_six` 0.51, 0.51. `level_fresh`
+(anchored updates on fresh stories only, no synthetic rows) 0.39, 0.40: the anchored updates, not the synthetic rows.
+`fixes` at generation 6: `wx_wd` 2.07N, `wx_sp9` 2.06N, `wx_sp7` 1.84N (`wm_grow` 2.06N); `wo_recipewd` 3.22N
+(`wo_recipe` 2.49N, `wo_cumulative` 3.64N). Neither weight decay nor shrink and perturb helps the anchored learner.
+
+## Self-distillation or anchor strength? (`ewc`, `constlam`, `level_recipe`)
+
+Every generation the KL anchor trains the model toward its own predictions on its own samples: repeated
+self-distillation, which acts as a regularizer that grows with every round (Mobahi, Farajtabar and Bartlett, 2020).
+The reference and archive models were never self-distilled and learn well; the fresh-only anchored learner was, and
+learns worst.
+
+- **`ewc`** replaces the KL anchor by its second-order expansion in weight space,
+  lambda_n * 1/2 sum_j F_j (theta_j - theta_prev_j)^2 per token, with F the previous model's diagonal Fisher per
+  token (`anchor_space: ewc`, `model.diagonal_fisher`; EWC, Kirkpatrick et al., 2017). For the Gaussian model of the
+  theory this is the KL anchor exactly. Nothing is trained toward the model's own outputs through the anchor.
+  `we_ewc`: the standard mixed batch and schedule (compare `wm_grow`, 2.06N at generation 6, theory 2.5N).
+  `we_ewcfresh`: fresh stories only (no self-generated data at all; compare `wo_fresh`, 2.57N, theory 4.0N).
+  `we_l2fresh`: the same with the mean Fisher on every weight. The schedules are those of the KL learners; the
+  diagonal Fisher drops the off-diagonal curvature, so the effective strength differs from the KL's.
+- **`constlam`**: the matched-mask learner with a constant lambda = 0, 0.5, 1, 2, 8 (6 generations), chosen on
+  validation NLL like a regularization constant (`wm_grow` uses 1.5 to 4 over these generations).
+- **`level_recipe`**: the level test from `wo_recipe` at generation 5 (2.13N; `wm_grow`'s optimizer, never
+  self-distilled). Near 0.9: the optimizer recipe is not the cause.
+
+```bash
+bash language_model/tinystory_v2/engaging/from_mac.sh launch ewc
+bash language_model/tinystory_v2/engaging/from_mac.sh launch level_recipe
+bash language_model/tinystory_v2/engaging/from_mac.sh launch constlam
+```
+
 ## Every learner of Fig. 4 at 20 generations (`fig4`)
 
 The matched-mask learner and the warm start without an anchor ran for 20 generations; the other curves of the
@@ -387,7 +457,7 @@ bash language_model/tinystory_v2/engaging/from_mac.sh fetch RUN    # comparison.
 
 RUN is one of `sweep`, `predict`, `long`, `growing`, `baselines`, `scratch12`, `warmmatch`, `warmmatch2`, `warmmatch3`,
 `evalmode20`, `growing20`, `control20`, `fig4` for those three, `warmtune`, `kltemp`, `contexts`, `epochs`, `oracles`,
-`smallsweep`, `small`, `batch0`, `batch6`, `batch` for those two, or `level` (see
+`smallsweep`, `small`, `batch0`, `batch6`, `batch` for those two, `level`, `fixes`, `levelmore`, `ewc`, `constlam` or `level_recipe` (see
 `engaging/remote.sh` for the configuration and output folder of each). Run `sweep` first: every recursion run reads its
 learning curve. `python -m language_model.tinystory_v2.analysis --out OUT` redraws a run with the current code into
 `OUT/current_report/`.

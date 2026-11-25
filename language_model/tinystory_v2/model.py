@@ -132,6 +132,34 @@ def evaluate(model, rows, lengths, c, device, teacher=None):
     return (nll / tokens, kl / tokens) if teacher is not None else nll / tokens
 
 
+def diagonal_fisher(model, rows, lengths, c, device, seed):
+    """Per-token diagonal Fisher of `model` (eval mode) on these contexts, one tensor per parameter.
+
+    At every position a label is drawn from the model given the context (teacher forcing on the stored tokens), so
+    every position's score has mean zero and the positions are independent: the square of a microbatch's summed
+    gradient is then an unbiased estimate of the sum of its per-token Fishers. Divided by the number of tokens, it
+    is the curvature of the per-token KL(previous || current) at the previous model: KL ~ 1/2 d' F d."""
+    model.eval()
+    params = list(model.parameters())
+    total = [torch.zeros_like(p, dtype=torch.float32) for p in params]
+    generator = torch.Generator(device=device).manual_seed(seed)
+    tokens = 0
+    for start in range(0, len(rows), c['microbatch']):
+        ids, mask = tensors(rows[start:start + c['microbatch']], lengths[start:start + c['microbatch']], device)
+        model.zero_grad(set_to_none=True)
+        with autocast(device):
+            logits = model(ids[:, :-1])
+        logp = F.log_softmax(logits[mask].float(), -1)
+        labels = torch.multinomial(logp.detach().exp(), 1, generator=generator)
+        logp.gather(1, labels).sum().backward()
+        for t, p in zip(total, params):
+            if p.grad is not None:
+                t += p.grad.float() ** 2
+        tokens += int(mask.sum())
+    model.zero_grad(set_to_none=True)
+    return [t / tokens for t in total]
+
+
 def learning_rate(optim, step, total_steps):
     """Linear warmup to the peak, then constant, or cosine decay toward 0 (reached just after the last step)."""
     warmup = optim['warmup_steps']
@@ -143,7 +171,7 @@ def learning_rate(optim, step, total_steps):
 
 def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, stop,
         epochs, monitor, early_stop=False, anchor=None, ce_weight=1.0, optim=None, optimizer_state=None,
-        optimizer_out=None):
+        optimizer_out=None, weight_anchor=None):
     """Train for `epochs` passes (or stop early on the monitor's validation NLL).
 
     Linear warmup, then a constant learning rate (the default, and the only choice with early stopping,
@@ -161,6 +189,10 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
     With optim['matched_masks'] the teacher runs with the student's dropout masks (see common.OPTIMIZER_KEYS).
     With optim['anchor_temperature'] T the KL term compares the two models at temperature T (see token_losses);
     the reported train_kl is then that tempered KL, while the monitor's validation KL stays at temperature 1.
+
+    `weight_anchor` (center, precision), lists of tensors like the parameters: a weight-space anchor
+    strength * 1/2 sum_j precision_j (theta_j - center_j)^2 is added to every step's loss (in place of the KL, which
+    needs teacher None); its value is reported as train_penalty.
 
     Warm start: `optimizer_state` (used only when no checkpoint exists, i.e. at the start of the fit) loads
     the AdamW state the previous fit ended with, keeping this fit's weight decay. `optimizer_out` saves the
@@ -252,12 +284,21 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
                     raise RuntimeError(f'Matched dropout masks are not shared (KL per token {per_token:.2e} at the '
                                        f'warm start; expected ~0). Stopping before training on a wrong objective.')
                 check_masks = False
+        penalty_value = None
+        if weight_anchor is not None and strength > 0:
+            center, precision = weight_anchor
+            penalty = 0.5 * sum((w * (p.float() - c0) ** 2).sum()
+                                for p, c0, w in zip(model.parameters(), center, precision))
+            (strength * penalty).backward()
+            penalty_value = penalty.item()
         nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
         optimizer.step()
         epoch_end = (step + 1) % steps_per_epoch == 0
         if epoch_end:
             record = dict(epoch=current + 1, step=step + 1, train_ce=ce_sum / denominator,
                           train_kl=kl_sum / kl_denominator, **monitor(model))
+            if penalty_value is not None:
+                record['train_penalty'] = penalty_value
             history.append(record)
             print(f'  epoch {current + 1}/{epochs}: ' + ', '.join(
                 f'{k}={v:.5f}' for k, v in record.items() if isinstance(v, float)), flush=True)

@@ -445,7 +445,7 @@ For any mask $m$ and context $c$, $\KL(p_{\theta_{n-1},m}(\cdot\mid c)\|p_{\thet
 \begin{figure}[h]
   \centering
   \includegraphics[width=0.8\textwidth]{fig_lm_loss.pdf}
-  \caption{Test cross-entropy by generation for the learners of \cref{fig:lm-warm} (growing anchor, $N=10{,}000$, $f=0.5$). (a)~Anchored learners; matched masks: mean of 3 seeds, band from the lowest to the highest seed. Dotted: models trained on $N$, $2N$, $3N$ and $4N$ real stories only, the learning curve that converts test cross-entropy into $\meff$. (b)~Copy-only controls (no fresh data, KL term only), 1 seed each.}
+  \caption{Test cross-entropy by generation for the learners of \cref{fig:lm-warm} (growing anchor, $N=10{,}000$, $f=0.5$). (a)~Anchored learners; matched masks: mean of 3 seeds, band from the lowest to the highest seed. Dotted: models trained on $N$, $2N$, $3N$ and $4N$ real stories only, the learning curve that converts test cross-entropy into $\meff$. Dashed: the exact-copy theory for this anchor, $\meff/N=1+n/4$, read off that curve; beyond $4N$ (generation 12) it is extrapolated with a power law fitted to the curve (thin). (b)~Copy-only controls (no fresh data, KL term only), 1 seed each.}
   \label{fig:lm-loss}
 \end{figure}
 

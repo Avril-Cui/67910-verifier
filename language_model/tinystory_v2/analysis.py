@@ -125,6 +125,10 @@ def describe(c, task):
     if v.get('batch') == 'cumulative':   # theory key 'archive': m_eff/N = 1 + n f, every real story kept
         extras.append('early stopping' if v.get('early_stop') else 'fixed epochs')
         return f'All real data so far, no anchor ({", ".join(extras)})', 'archive'
+    if v.get('anchor_space', 'kl') != 'kl':
+        extras.append({'ewc': 'EWC weight-space anchor (diagonal Fisher)', 'l2': 'L2 weight-space anchor (mean Fisher)'}[v['anchor_space']])
+    if 'shrink_perturb' in v:
+        extras.append(f'shrink {v["shrink_perturb"][0]:g}, perturb {v["shrink_perturb"][1]:g}')
     if v.get('batch') == 'fresh':
         extras.append('fresh rows only')
     if 'fresh_count' in v:     # a batch of its own size: the m_eff/N = 1 + ... lines do not apply

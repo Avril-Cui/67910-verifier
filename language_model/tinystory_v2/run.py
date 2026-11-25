@@ -8,11 +8,11 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from .common import (DIAGNOSTIC_KEYS, check_data, check_recursion, config, digest, file_hash, fresh_count, fresh_rows, read,
+from .common import (DIAGNOSTIC_KEYS, FISHER_STORIES, check_data, check_recursion, config, digest, file_hash, fresh_count, fresh_rows, read,
                      reference_rows, rows_needed,
                      optimizer_settings, source_hash, tasks, variant, variant_epochs, variant_strength,
                      write)
-from .model import atomic_save, evaluate, fit, load_model, sample, seed_all, story_statistics
+from .model import atomic_save, diagonal_fisher, evaluate, fit, load_model, sample, seed_all, story_statistics
 
 
 def load_split(data, split, count):
@@ -138,7 +138,31 @@ def run_recursion(c, data, root, folder, task, device, stop, evaluation):
         strength = variant_strength(c, v, generation) if v is not None and generation else 0.0
         ce_weight = 1.0 if v is None or v['ce'] or not generation else 0.0
         epochs = variant_epochs(c, v) if v is not None and generation else c['epochs']
-        anchor = teacher if v is not None and strength > 0 else None
+        space = v.get('anchor_space', 'kl') if v is not None and generation else 'kl'
+        anchor = teacher if v is not None and strength > 0 and space == 'kl' else None
+        weight_anchor = None
+        if space != 'kl' and strength > 0:
+            # Weight-space anchor (common.DIAGNOSTIC_KEYS): the previous weights and its diagonal Fisher per token on
+            # the training and anchor contexts (saved, so a requeued fit uses the same estimate).
+            fisher_path = current / 'fisher.pt'
+            if fisher_path.exists():
+                precision = torch.load(fisher_path, map_location=device, weights_only=True)
+            else:
+                pool_rows = batch if extra is None else np.concatenate([batch, extra[0]])
+                pool_sizes = sizes if extra is None else np.concatenate([sizes, extra[1]])
+                pick = np.sort(np.random.default_rng(seed + 31337).permutation(len(pool_rows))[:FISHER_STORIES])
+                scorer = load_model(c, device, previous)
+                precision = diagonal_fisher(scorer, pool_rows[pick], pool_sizes[pick], c, device, seed + 31337)
+                del scorer
+                atomic_save(fisher_path, precision)
+            total = sum(float(w.sum()) for w in precision)
+            count = sum(w.numel() for w in precision)
+            diagnostics['fisher_mean'] = total / count
+            if space == 'l2':
+                precision = [torch.full_like(w, total / count) for w in precision]
+            center = [p.detach().float().clone() for p in teacher.parameters()]
+            weight_anchor = (center, precision)
+            print(f'  weight-space anchor ({space}): mean Fisher per token {total / count:.3e}', flush=True)
         warm = bool(generation) and v is not None and v.get('init', 'scratch') == 'warm'
         optim = optimizer_settings(c, v if generation else None)
         early = bool(generation) and v is not None and v.get('early_stop', False)
@@ -146,6 +170,18 @@ def run_recursion(c, data, root, folder, task, device, stop, evaluation):
             epochs = c['max_epochs']
         seed_all(seed)
         model = load_model(c, device, previous if warm else None)  # random parameters unless warm-started
+        if warm and 'shrink_perturb' in v:
+            # weights <- s * previous + e * fresh random initialization (its own seed per generation, so the training
+            # run's random stream is unchanged); the teacher keeps the previous model as it was.
+            shrink, noise = v['shrink_perturb']
+            with torch.random.fork_rng(devices=[torch.cuda.current_device()] if device.type == 'cuda' else []):
+                seed_all(seed + 7919 * generation)
+                init = load_model(c, device)
+            with torch.no_grad():
+                for p, q in zip(model.parameters(), init.parameters()):
+                    p.mul_(shrink).add_(q, alpha=noise)
+            del init
+            print(f'  shrink and perturb: {shrink:g} x previous + {noise:g} x fresh initialization', flush=True)
         print(f'  {"warm start from previous model" if warm else "random initialization"}; stories={len(batch):,} ({int(fresh.sum()):,} reference); '
               f'anchor contexts={0 if extra is None else len(extra[0]):,}; lambda={strength:g}; '
               f'CE weight={ce_weight:g}; epochs={epochs}; lr={optim["learning_rate"]:g} ({optim["lr_decay"]}); '
@@ -168,12 +204,14 @@ def run_recursion(c, data, root, folder, task, device, stop, evaluation):
         # Generation 0 always keeps its final AdamW state (so any later run can carry it); others only when carrying.
         save_optimizer = current / 'optimizer.pt' if generation == 0 or carry else None
         complete, history = fit(model, anchor, batch, sizes, strength, c, seed, current / 'training.pt', device,
-                                stop, epochs, monitor, early_stop=early, anchor=extra, ce_weight=ce_weight,
-                                optim=optim, optimizer_state=state, optimizer_out=save_optimizer)
+                                stop, epochs, monitor, early_stop=early, anchor=extra if space == 'kl' else None,
+                                ce_weight=ce_weight, optim=optim, optimizer_state=state, optimizer_out=save_optimizer,
+                                weight_anchor=weight_anchor)
         if not complete:
             return False
         train_seconds = time.monotonic() - clock
         atomic_save(current / 'model.pt', model.state_dict())
+        (current / 'fisher.pt').unlink(missing_ok=True)
         if early:
             diagnostics['best_epoch'] = next(r['epoch'] for r in history if r['selected'])
             epochs = len(history)        # epochs actually run, for the compute accounting below
