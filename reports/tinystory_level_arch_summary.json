@@ -1,0 +1,149 @@
+{
+  "config": {
+    "dataset": "roneneldan/TinyStories",
+    "split_seed": 7910,
+    "tokenizer_stories": 4096,
+    "vocab_size": 8192,
+    "length": 512,
+    "layers": 8,
+    "width": 256,
+    "heads": 4,
+    "dropout": 0.1,
+    "seeds": [
+      3100
+    ],
+    "learning_rate": 0.0003,
+    "weight_decay": 0.1,
+    "warmup_steps": 100,
+    "microbatch": 16,
+    "accumulation": 2,
+    "generation_batch": 256,
+    "eval_batch": 32,
+    "eval_stories": 4096,
+    "checkpoint_steps": 200,
+    "sweep_sizes": [
+      2500,
+      3750,
+      5000,
+      7500,
+      10000,
+      15000,
+      20000,
+      30000,
+      40000
+    ],
+    "max_epochs": 60,
+    "patience": 4,
+    "stories": 10000,
+    "fresh_fraction": 0.5,
+    "generations": 1,
+    "epochs": 21,
+    "baselines": [],
+    "variants": [
+      {
+        "name": "wlarch_n025",
+        "lambda": 8.64,
+        "anchor_factor": 2,
+        "epoch_factor": 2,
+        "fresh": true,
+        "ce": true,
+        "init": "warm",
+        "learning_rate": 0.0001,
+        "weight_decay": 0,
+        "warmup_steps": 50,
+        "lr_decay": "cosine",
+        "matched_masks": true,
+        "batch": "fresh",
+        "fresh_count": 2500,
+        "fresh_start": 25000
+      },
+      {
+        "name": "wlarch_n05",
+        "lambda": 4.32,
+        "anchor_factor": 2,
+        "epoch_factor": 2,
+        "fresh": true,
+        "ce": true,
+        "init": "warm",
+        "learning_rate": 0.0001,
+        "weight_decay": 0,
+        "warmup_steps": 50,
+        "lr_decay": "cosine",
+        "matched_masks": true,
+        "batch": "fresh",
+        "fresh_count": 5000,
+        "fresh_start": 25000
+      },
+      {
+        "name": "wlarch_n1",
+        "lambda": 2.16,
+        "anchor_factor": 2,
+        "epoch_factor": 2,
+        "fresh": true,
+        "ce": true,
+        "init": "warm",
+        "learning_rate": 0.0001,
+        "weight_decay": 0,
+        "warmup_steps": 50,
+        "lr_decay": "cosine",
+        "matched_masks": true,
+        "batch": "fresh",
+        "fresh_count": 10000,
+        "fresh_start": 25000
+      }
+    ]
+  },
+  "sweep": "/orcd/pool/007/avrilcui/recursive-lm/ts2-sweep",
+  "generation0_test_nll": 1.929683090362893,
+  "sweep_ce_at_N": 2.2107288768743905,
+  "methods": {
+    "KL $\\lambda=8.64$ (warm start, +2N KL contexts, 2x epochs, lr 0.0001 cosine, matched dropout masks, wd 0, fresh rows only, 2,500 fresh stories per generation) [wlarch_n025]": {
+      "seeds": 1,
+      "seeds_per_generation": [
+        1,
+        1
+      ],
+      "test_nll": [
+        1.929683090362893,
+        1.8977957031087473
+      ],
+      "standard_error": null,
+      "measured_meff_over_N": [
+        2.160151001788436,
+        2.406535190325612
+      ]
+    },
+    "KL $\\lambda=4.32$ (warm start, +2N KL contexts, 2x epochs, lr 0.0001 cosine, matched dropout masks, wd 0, fresh rows only, 5,000 fresh stories per generation) [wlarch_n05]": {
+      "seeds": 1,
+      "seeds_per_generation": [
+        1,
+        1
+      ],
+      "test_nll": [
+        1.929683090362893,
+        1.8732479519690453
+      ],
+      "standard_error": null,
+      "measured_meff_over_N": [
+        2.160151001788436,
+        2.6151903970385524
+      ]
+    },
+    "KL $\\lambda=2.16$ (warm start, +2N KL contexts, 2x epochs, lr 0.0001 cosine, matched dropout masks, wd 0, fresh rows only, 10,000 fresh stories per generation) [wlarch_n1]": {
+      "seeds": 1,
+      "seeds_per_generation": [
+        1,
+        1
+      ],
+      "test_nll": [
+        1.929683090362893,
+        1.8340244138728867
+      ],
+      "standard_error": null,
+      "measured_meff_over_N": [
+        2.160151001788436,
+        2.9867804588757236
+      ]
+    }
+  }
+}

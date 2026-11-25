@@ -187,27 +187,33 @@
     "KL $\\lambda=2.06$ (warm start, +2N KL contexts, 2x epochs, lr 0.0001 cosine, matched dropout masks, wd 0, AdamW state carried, fresh rows only, 10,000 fresh stories per generation) [wb6_n1]": {
       "seeds": 1,
       "seeds_per_generation": [
+        1,
         1
       ],
       "test_nll": [
-        1.9433858745827064
+        1.9433858745827064,
+        1.8786922138670792
       ],
       "standard_error": null,
       "measured_meff_over_N": [
-        2.062179946623691
+        2.062179946623691,
+        2.5674057129106105
       ]
     },
     "KL $\\lambda=1.03$ (warm start, +2N KL contexts, 2x epochs, lr 0.0001 cosine, matched dropout masks, wd 0, AdamW state carried, fresh rows only, 20,000 fresh stories per generation) [wb6_n2]": {
       "seeds": 1,
       "seeds_per_generation": [
+        1,
         1
       ],
       "test_nll": [
-        1.9433858745827064
+        1.9433858745827064,
+        1.8239361494840207
       ],
       "standard_error": null,
       "measured_meff_over_N": [
-        2.062179946623691
+        2.062179946623691,
+        3.0989763110273643
       ]
     }
   }
