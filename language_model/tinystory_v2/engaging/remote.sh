@@ -240,10 +240,16 @@ case "${2:-predict}" in
   # The level test from the fresh-only EWC learner at generation 6 (2.22N): anchored updates without self-distillation.
   level_ewc)  CONFIG=language_model/tinystory_v2/config_level_ewc.json; RUN=ts2-level-ewc; PARALLEL=2
               START_FROM='ts2-ewc-f50 we_ewcfresh_s{seed}/g06' ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, temperature, kltemp, contexts, epochs, oracles, smallsweep, small, batch0, batch6, batch, level_ref2, level_ref3, level_arch, level_six, level, fixes, level2_ref2, level2_six, level_fresh, levelmore, ewc, constlam, level_recipe, ewc_strong, level_ewc" >&2; exit 2 ;;
+  # WikiText-103 paragraphs (prepare.py, unit "paragraph"; data in wikitext103-data-v1): its own sweep, then the
+  # warm start with matched masks (wm_grow and its copy-only control wmcp), seed 3100, 10 generations.
+  wikisweep) CONFIG=language_model/tinystory_v2/config_wikitext_sweep.json; RUN=wt2-sweep; STAGE=sweep
+             DATA_DIR=wikitext103-data-v1 ;;
+  wikiwarm)  CONFIG=language_model/tinystory_v2/config_wikitext_warm.json; RUN=wt2-warmmatch-f50
+             DATA_DIR=wikitext103-data-v1; SWEEP=wt2-sweep ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, temperature, kltemp, contexts, epochs, oracles, smallsweep, small, batch0, batch6, batch, level_ref2, level_ref3, level_arch, level_six, level, fixes, level2_ref2, level2_six, level_fresh, levelmore, ewc, constlam, level_recipe, ewc_strong, level_ewc, wikisweep, wikiwarm" >&2; exit 2 ;;
 esac
 STAGE="${STAGE:-recursion}"
-export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
+export TS_DATA="$HOME/orcd/pool/recursive-lm/${DATA_DIR:-tinystory-data-v1}"
 export SWEEP_OUT="$HOME/orcd/pool/recursive-lm/${SWEEP:-ts2-sweep}"
 export OUT="$HOME/orcd/pool/recursive-lm/$RUN"
 export TOKENIZERS_PARALLELISM=false

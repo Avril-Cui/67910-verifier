@@ -1,4 +1,13 @@
-"""Same preparation as language_model/tinystory: an existing prepared folder can be reused as is."""
+"""Same preparation as language_model/tinystory: an existing prepared folder can be reused as is.
+
+With "unit": "paragraph" (WikiText-103, "dataset": "Salesforce/wikitext", "dataset_config": "wikitext-103-raw-v1"), one
+row is one paragraph instead of one story. Lines are grouped into articles at the top-level " = Title = " headings;
+section headings are dropped, the @-@ / @,@ / @.@ escapes are undone, and paragraphs under MIN_WORDS words are dropped.
+The official validation and test articles are too few for eval_stories per split, so the held-out pool is those
+articles plus "heldout_articles" training articles chosen with split_seed; the pool is split in half by article (no
+article contributes to two splits). Paragraphs are shuffled within every split; the tokenizer is trained on the first
+tokenizer_stories training paragraphs, which are then excluded from model training, as with TinyStories.
+"""
 import argparse
 import fcntl
 import hashlib
@@ -8,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .common import BOS, DATA_KEYS, EOS, PAD, check_data, config, file_hash, write
+from .common import BOS, EOS, PAD, check_data, config, file_hash, preparation, write
 
 
 def unique_texts(split, seen):
@@ -18,6 +27,47 @@ def unique_texts(split, seen):
         if text and key not in seen:
             seen.add(key)
             yield text
+
+
+ARTICLE = re.compile(r'^= [^=].* =$')
+ESCAPES = ((' @-@ ', '-'), (' @,@ ', ','), (' @.@ ', '.'))
+MIN_WORDS = 5
+
+
+def articles(split):
+    """WikiText lines -> list of articles, each a list of paragraphs."""
+    out, current = [], None
+    for row in split:
+        line = row['text'].strip()
+        if not line:
+            continue
+        if ARTICLE.match(line):
+            current = []
+            out.append(current)
+        elif not line.startswith('=') and current is not None:
+            for old, new in ESCAPES:
+                line = line.replace(old, new)
+            if len(line.split()) >= MIN_WORDS:
+                current.append(line)
+    return out
+
+
+def paragraph_splits(c, dataset):
+    rng = np.random.default_rng(c['split_seed'])
+    train = articles(dataset['train'])
+    pick = rng.permutation(len(train))
+    held = articles(dataset['validation']) + articles(dataset['test']) + [train[i] for i in pick[:c['heldout_articles']]]
+    train = [train[i] for i in np.sort(pick[c['heldout_articles']:])]
+    held = [held[i] for i in rng.permutation(len(held))]
+    middle = len(held) // 2
+    seen = set()
+
+    def flat(group):
+        texts = list(unique_texts(({'text': t} for a in group for t in a), seen))
+        return [texts[i] for i in rng.permutation(len(texts))]
+
+    return dict(validation=flat(held[:middle]), test=flat(held[middle:])), flat(train), dict(
+        heldout_articles=len(held), train_articles=len(train))
 
 
 def encode(texts, tokenizer, length):
@@ -80,14 +130,27 @@ def prepare(c, out):
     if any(out.glob('*.npy')) or (out / 'tokenizer.json').exists():
         raise ValueError('Incomplete preparation already published files. Use a new data directory.')
     revision = HfApi().dataset_info(c['dataset']).sha
-    dataset = load_dataset(c['dataset'], revision=revision)
-    seen = set()
-    heldout = list(unique_texts(dataset['validation'], seen))
-    order = np.random.default_rng(c['split_seed']).permutation(len(heldout))
-    middle = len(order) // 2
-    evaluation = {'validation': [heldout[i] for i in order[:middle]],
-                  'test': [heldout[i] for i in order[middle:]]}
-    training = iter(unique_texts(dataset['train'], seen))
+    dataset = load_dataset(c['dataset'], c.get('dataset_config'), revision=revision)
+    extra = {}
+    if c.get('unit', 'story') == 'paragraph':
+        evaluation, paragraphs, extra = paragraph_splits(c, dataset)
+        capacity = len(paragraphs)
+        training = iter(paragraphs)
+        split_rule = (f'WikiText paragraphs (>= {MIN_WORDS} words, headings dropped); held-out pool = official '
+                      f'validation + test articles + {c["heldout_articles"]} training articles (split_seed), split in '
+                      'half by article into validation/test; everything deduplicated; paragraphs shuffled per split; '
+                      'tokenizer-only paragraphs excluded from model training.')
+    else:
+        seen = set()
+        heldout = list(unique_texts(dataset['validation'], seen))
+        order = np.random.default_rng(c['split_seed']).permutation(len(heldout))
+        middle = len(order) // 2
+        evaluation = {'validation': [heldout[i] for i in order[:middle]],
+                      'test': [heldout[i] for i in order[middle:]]}
+        training = iter(unique_texts(dataset['train'], seen))
+        capacity = len(dataset['train'])
+        split_rule = ('Official validation deduplicated, shuffled, split equally into validation/test; '
+                      'training deduplicated against both; tokenizer-only stories excluded from model training.')
     calibration = [next(training) for _ in range(c['tokenizer_stories'])]
     tokenizer = Tokenizer(models.BPE(unk_token='<unk>'))
     tokenizer.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
@@ -103,10 +166,8 @@ def prepare(c, out):
         counts = {}
         for split, texts in evaluation.items():
             counts[split] = save_split(folder, split, texts, len(texts), tokenizer, c['length'])
-        counts['train'] = save_split(folder, 'train', training, len(dataset['train']), tokenizer, c['length'])
-        manifest = dict(preparation={k: c[k] for k in DATA_KEYS}, dataset_revision=revision,
-            split_rule='Official validation deduplicated, shuffled, split equally into validation/test; '
-                       'training deduplicated against both; tokenizer-only stories excluded from model training.',
+        counts['train'] = save_split(folder, 'train', training, capacity, tokenizer, c['length'])
+        manifest = dict(preparation=preparation(c), dataset_revision=revision, split_rule=split_rule, **extra,
             tokenizer_stories=c['tokenizer_stories'], tokenizer_corpus_hash=hashlib.sha256(
                 '\n'.join(calibration).encode()).hexdigest(), counts=counts,
             files={p.name: file_hash(p) for p in folder.iterdir()})

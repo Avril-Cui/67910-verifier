@@ -52,4 +52,29 @@ class FixedBudgetTests(unittest.TestCase):
             np.testing.assert_allclose(a[m]['mean'], a['fresh_only']['mean'], atol=1e-14)
             np.testing.assert_allclose(a[m]['covariance'], a['fresh_only']['covariance'], atol=1e-14)
 
+
+
+class DoseResponseTests(unittest.TestCase):
+
+    def test_raw_moment_fit_equals_gaussian_fit_and_closed_forms_agree(self):
+        from .dose_response import anchored
+        from _shared.multiplicity import aware_strength, efficiency_limit, plateau, recursion
+        rng = np.random.default_rng(4)
+        X = rng.normal(size=(50, 3)) + [1., 0., -2.]
+        previous = (np.array([.5, 1., 0.]), np.diag([1.5, .7, 1.]))
+        for lam in (0., 3.):
+            mu, cov = anchored(X.mean(0), X.T @ X / len(X), previous, lam)
+            ref = gaussian_fit(X, previous, lam)
+            np.testing.assert_allclose(mu, ref[0], atol=1e-12)
+            np.testing.assert_allclose(cov, ref[1], atol=1e-12)
+        f = .2
+        for M in (1, 4, float('inf')):
+            self.assertAlmostEqual(recursion(f, M, [0.] * 400)[-1], plateau(f, M), places=6)
+            grow = recursion(f, M, [aware_strength(f, M, n) for n in range(1, 301)])
+            s = f + (1 - f) / M if M != float('inf') else f
+            np.testing.assert_allclose(grow, 1 + np.arange(301) * f * f / s, rtol=1e-10)
+            self.assertAlmostEqual(efficiency_limit(f, M), f / s)
+        self.assertAlmostEqual(aware_strength(f, 1, 7), (1 + 7 * f * f) / f - 1)
+
+
 if __name__=='__main__': unittest.main()

@@ -9,7 +9,8 @@ import torch
 from torch.nn import functional as F
 
 from .analysis import Curve
-from .common import (BOS, DATA_KEYS, EOS, check_recursion, config, file_hash, growing_meff, lossy_meff,
+from .common import (BOS, DATA_KEYS, EOS, check_recursion, config, effective_step, file_hash, growing_meff,
+                     lossy_meff, multiplicity_noise,
                      read, reference_rows, rows_needed, tasks, theory_meff, variant,
                      variant_strength, write)
 from .diversity import precision_recall
@@ -110,6 +111,23 @@ class TinyStoryV2Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_recursion(dict(c, epochs=3, variants=[dict(grow, name='nolam', schedule='constant')]))
         self.assertLess(lossy_meff(.5, 5, [.2] * 4)[-1], lossy_meff(.5, 5, [.1] * 4)[-1])
+        # Synthetic multiplicity: M = 1 is the paper's recursion; the optimal schedule gives 1 + n f^2 / s.
+        np.testing.assert_allclose(lossy_meff(.5, 5, [0.0] * 4, noise=multiplicity_noise(.5, 1)),
+                                   lossy_meff(.5, 5, [0.0] * 4))
+        s = multiplicity_noise(.5, 4)
+        values, optimal = [1.0], []
+        for n in range(1, 5):
+            a = .5 * values[-1] / (s + .25 * values[-1])
+            optimal.append(1 / a - 1)
+            values.append(1 / lossy_meff(.5, optimal, [0.0] * n, noise=s)[-1])
+        np.testing.assert_allclose(1 / np.array(values), [1 + n * .25 / s for n in range(5)])
+        # effective_step inverts one step of lossy_meff (short root for an undershooting step).
+        for a, tau2, noise in ((.1, 0., 1.), (.3, .05, 1.), (.05, 0., .625)):
+            previous = 0.6
+            current = (1 - .5 * a) ** 2 * (previous + tau2) + a * a * noise
+            short, long = effective_step(.5, previous, current, noise, tau2)
+            self.assertAlmostEqual(short if a <= .5 * (previous + tau2) / (noise + .25 * (previous + tau2)) else long, a)
+        self.assertTrue(np.isnan(effective_step(.5, 1.0, 0.5)[0]))
         many = dict(c, seeds=[3100, 3101])
         self.assertNotIn('distill_s3101', [t['id'] for t in tasks(many, 'recursion')])
         self.assertIn('kl5_s3101', [t['id'] for t in tasks(many, 'recursion')])
@@ -963,6 +981,41 @@ class TinyStoryV2Tests(unittest.TestCase):
             self.assertIn('--array=0,1,2,3,4,5%3', calls[0])
             self.assertIn('--dependency=afterok:101', calls[1])
             self.assertTrue((out / 'code/language_model/tinystory_v2/model.py').exists())
+
+
+class WikiTextPrepareTests(unittest.TestCase):
+    def test_articles_and_splits(self):
+        from .prepare import articles, paragraph_splits
+
+        def wiki(names, paragraphs=3):
+            rows = []
+            for n in names:
+                rows += [{'text': f' = {n} = \n'}, {'text': ''}, {'text': ' = = Section = = \n'}]
+                rows += [{'text': f' {n} paragraph {k} has one @-@ two words here . \n'} for k in range(paragraphs)]
+                rows += [{'text': ' too short \n'}]
+            return rows
+
+        parsed = articles(wiki(['A', 'B']))
+        self.assertEqual(len(parsed), 2)
+        self.assertEqual(parsed[0][0], 'A paragraph 0 has one-two words here .')
+        self.assertEqual(len(parsed[0]), 3)
+        data = dict(train=wiki([f't{i}' for i in range(40)]), validation=wiki(['v0', 'v1']), test=wiki(['x0', 'x1']))
+        c = dict(split_seed=1, heldout_articles=6)
+        evaluation, train, extra = paragraph_splits(c, data)
+        self.assertEqual(extra, dict(heldout_articles=10, train_articles=34))
+        self.assertEqual(len(train), 34 * 3)
+        title = lambda t: t.split()[0]
+        val, test = {title(t) for t in evaluation['validation']}, {title(t) for t in evaluation['test']}
+        self.assertFalse(val & test or (val | test) & {title(t) for t in train})
+        self.assertTrue({'v0', 'v1', 'x0', 'x1'} <= val | test)
+        self.assertEqual(paragraph_splits(c, data), (evaluation, train, extra))
+
+    def test_tinystories_manifest_keys_unchanged(self):
+        from .common import preparation
+        c = config(Path(__file__).with_name('config.json'))
+        self.assertEqual(preparation(c), {k: c[k] for k in DATA_KEYS})
+        w = config(Path(__file__).with_name('config_wikitext_warm.json'))
+        self.assertEqual(preparation(w)['dataset_config'], 'wikitext-103-raw-v1')
 
 
 if __name__ == '__main__':

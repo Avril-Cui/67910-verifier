@@ -1,0 +1,139 @@
+{
+ "run": "wt2-warmmatch-f50",
+ "sweep": "wt2-sweep",
+ "data": "wikitext103-data-v1",
+ "tasks": {
+  "initial_s3100": [
+   {
+    "generation": 0,
+    "strength": 0.0,
+    "validation_nll": 4.617006941473595,
+    "test_nll": 4.567673947391951
+   }
+  ],
+  "wmcp_s3100": [
+   {
+    "generation": 1,
+    "strength": 1,
+    "validation_nll": 4.6169439803103405,
+    "test_nll": 4.567634761360214
+   },
+   {
+    "generation": 2,
+    "strength": 1,
+    "validation_nll": 4.617007042289665,
+    "test_nll": 4.567692453622657
+   },
+   {
+    "generation": 3,
+    "strength": 1,
+    "validation_nll": 4.6169832252568765,
+    "test_nll": 4.567672379715383
+   },
+   {
+    "generation": 4,
+    "strength": 1,
+    "validation_nll": 4.616926832413337,
+    "test_nll": 4.56762816711844
+   },
+   {
+    "generation": 5,
+    "strength": 1,
+    "validation_nll": 4.616940033208447,
+    "test_nll": 4.567680218098223
+   },
+   {
+    "generation": 6,
+    "strength": 1,
+    "validation_nll": 4.616916906612987,
+    "test_nll": 4.56766950613188
+   },
+   {
+    "generation": 7,
+    "strength": 1,
+    "validation_nll": 4.616904448190756,
+    "test_nll": 4.567657494141066
+   },
+   {
+    "generation": 8,
+    "strength": 1,
+    "validation_nll": 4.616928017765918,
+    "test_nll": 4.567672229712559
+   },
+   {
+    "generation": 9,
+    "strength": 1,
+    "validation_nll": 4.616966236221559,
+    "test_nll": 4.567713124599993
+   },
+   {
+    "generation": 10,
+    "strength": 1,
+    "validation_nll": 4.6170232706219085,
+    "test_nll": 4.567727839582862
+   }
+  ],
+  "wm_grow_s3100": [
+   {
+    "generation": 1,
+    "strength": 1.5,
+    "validation_nll": 4.491656905023392,
+    "test_nll": 4.442662997185829
+   },
+   {
+    "generation": 2,
+    "strength": 2.0,
+    "validation_nll": 4.410764558891445,
+    "test_nll": 4.360691426250376
+   },
+   {
+    "generation": 3,
+    "strength": 2.5,
+    "validation_nll": 4.3493545272501075,
+    "test_nll": 4.2998621429932795
+   },
+   {
+    "generation": 4,
+    "strength": 3.0,
+    "validation_nll": 4.30205310276914,
+    "test_nll": 4.25187859859715
+   },
+   {
+    "generation": 5,
+    "strength": 3.5,
+    "validation_nll": 4.260368382897528,
+    "test_nll": 4.210377102686639
+   },
+   {
+    "generation": 6,
+    "strength": 4.0,
+    "validation_nll": 4.223653760857341,
+    "test_nll": 4.174385682554025
+   },
+   {
+    "generation": 7,
+    "strength": 4.5,
+    "validation_nll": 4.192729402873627,
+    "test_nll": 4.143062041461957
+   },
+   {
+    "generation": 8,
+    "strength": 5.0,
+    "validation_nll": 4.1651920065883115,
+    "test_nll": 4.116054602204277
+   },
+   {
+    "generation": 9,
+    "strength": 5.5,
+    "validation_nll": 4.141266944798448,
+    "test_nll": 4.091894665076048
+   },
+   {
+    "generation": 10,
+    "strength": 6.0,
+    "validation_nll": 4.119508365363108,
+    "test_nll": 4.071030150273417
+   }
+  ]
+ }
+}
