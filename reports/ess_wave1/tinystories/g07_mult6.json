@@ -1,0 +1,82 @@
+{
+  "name": "mult6",
+  "generation": 7,
+  "strength": 4.5,
+  "epochs": 7,
+  "anchor_contexts": 20000,
+  "resample": "none",
+  "resample_seed": 1,
+  "batch": "mixed",
+  "rows": 60000,
+  "fresh_rows": 5000,
+  "multiplicity": 6,
+  "dropout": 0.1,
+  "relative_dropout": false,
+  "test_nll": 1.9223987727904313,
+  "validation_nll": 1.9306787122038322,
+  "test_kl_to_previous": 0.00872545186494281,
+  "lineage_test_nll": 1.9260959956079788,
+  "previous_test_nll": 1.9447463734747148,
+  "history": [
+    {
+      "epoch": 1,
+      "step": 1875,
+      "train_ce": 2.0232242079851948,
+      "train_kl": 0.014829871592302191,
+      "validation_nll": 1.938523090840693,
+      "validation_kl_to_previous": 0.011513615802354263
+    },
+    {
+      "epoch": 2,
+      "step": 3750,
+      "train_ce": 1.9034585483510367,
+      "train_kl": 0.015146306456049127,
+      "validation_nll": 1.936436326333736,
+      "validation_kl_to_previous": 0.011971847734120349
+    },
+    {
+      "epoch": 3,
+      "step": 5625,
+      "train_ce": 1.8880322273055852,
+      "train_kl": 0.015559963214127118,
+      "validation_nll": 1.9340657568929907,
+      "validation_kl_to_previous": 0.011425699740508418
+    },
+    {
+      "epoch": 4,
+      "step": 7500,
+      "train_ce": 1.8777252476511437,
+      "train_kl": 0.013934986887414472,
+      "validation_nll": 1.9326816034936396,
+      "validation_kl_to_previous": 0.010460010058698578
+    },
+    {
+      "epoch": 5,
+      "step": 9375,
+      "train_ce": 1.7215953712585468,
+      "train_kl": 0.013052002232817671,
+      "validation_nll": 1.9320581443985292,
+      "validation_kl_to_previous": 0.00960053615541653
+    },
+    {
+      "epoch": 6,
+      "step": 11250,
+      "train_ce": 1.770492789453486,
+      "train_kl": 0.013862221996267578,
+      "validation_nll": 1.9307779472237598,
+      "validation_kl_to_previous": 0.00899742199408492
+    },
+    {
+      "epoch": 7,
+      "step": 13125,
+      "train_ce": 1.846649628252788,
+      "train_kl": 0.012177340709587012,
+      "validation_nll": 1.9306787122038322,
+      "validation_kl_to_previous": 0.008859250140952717
+    }
+  ],
+  "curve": "/home/joyzhuo/67910-verifier-ess/reports/tinystory_sweepx_curve.json",
+  "m_before": 20540.3731246027,
+  "m_after": 22158.912264588103,
+  "gain_per_fresh_row": 0.32370782799708103
+}

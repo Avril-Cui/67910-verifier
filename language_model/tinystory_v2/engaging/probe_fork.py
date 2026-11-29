@@ -18,6 +18,11 @@ permutation, lambda, epochs, optimizer settings and seeds. Overrides change one 
   --resample            synthetic: a new (1-f)N synthetic draw from the teacher; fresh: fN real stories from a region
                         no learner of the run touched; both: both. --resample-seed picks the draw.
   --epoch-scale         multiply the variant's epochs (the cosine schedule stretches with it)
+  --batch fresh         update-only control: drop the synthetic rows and train on --fresh-rows B of the generation's
+                        own fresh rows (never seen by theta_{G-1}); with --strength-rule meff the anchor is the
+                        theory-optimal lambda = m_{G-1} / B, m_{G-1} read from theta_{G-1}'s test NLL through --curve
+  --multiplicity M      synthetic multiplicity at fixed weights: the fresh rows tiled M times, M independent synthetic
+                        draws from the teacher (the saved one first), epochs divided by M (same number of steps)
 Outputs RUN/<task>/gG/fork_<name>/{model.pt, result.json}; result.json has test and validation NLL and
 KL(theta_{G-1} || fork) on the test split.
 """
@@ -35,9 +40,25 @@ from ..run import load_split
 from .probe_kl import compare, ensemble_nll, stats
 
 
+def curve_size(curve, nll):
+    """m (stories) whose plain-fit test NLL equals `nll`: log-linear interpolation of a learning-curve json."""
+    c = json.loads(Path(curve).read_text())
+    sizes, nlls = np.array(c['sizes'], float), np.array(c['test_nll'], float)
+    if not nlls[-1] <= nll <= nlls[0]:
+        raise ValueError(f'test NLL {nll:.4f} outside the learning curve [{nlls[-1]:.4f}, {nlls[0]:.4f}]')
+    return float(np.exp(np.interp(-nll, -nlls, np.log(sizes))))
+
+
+def tile(rows, sizes, m):
+    """The fresh rows repeated m times (multiplicity at fixed weight: each copy is seen epochs/m times)."""
+    return np.concatenate([rows] * m), np.concatenate([sizes] * m)
+
+
 def setup(args):
     root = args.out.expanduser().resolve()
     c = config(root / 'config.json')
+    if getattr(args, 'dropout', None) is not None:      # one dropout rate for teacher and student (masks still matched)
+        c = dict(c, dropout=args.dropout)
     plan = json.loads((root / 'tasks.json').read_text())
     task = next(t for t in plan['tasks'] if t['id'] == args.task)
     folder = root / task['id']
@@ -48,6 +69,8 @@ def setup(args):
 
 def run(args):
     root, c, plan, task, folder, g, previous = setup(args)
+    if args.curve is not None:
+        args.curve = args.curve.expanduser()
     v = variant(c, task['variant'])
     current = folder / f'g{g:02d}'
     dest = current / f'fork_{args.name}'
@@ -71,45 +94,77 @@ def run(args):
         if task['method'] == 'fresh_reset' or start + fresh > len(order):
             raise ValueError('no unused real region for a fresh redraw')
         indices = order[start:start + fresh]
+    if args.batch == 'fresh':
+        if args.resample in ('synthetic', 'both') or args.multiplicity != 1:
+            raise ValueError('--batch fresh takes only --resample fresh (no synthetic rows, no multiplicity)')
+        indices = indices[:args.fresh_rows or len(indices)]
     batch, sizes = np.array(rows[indices]), np.array(lengths[indices])
-    if args.resample in ('synthetic', 'both'):
-        synthetic = sample(teacher, c['stories'] - len(batch), c, 7_000_000 + 1000 * g + args.resample_seed, dest,
+    synthetic_count = c['stories'] - fresh
+    if args.batch == 'fresh':
+        synthetic = None
+    elif args.resample in ('synthetic', 'both'):
+        synthetic = sample(teacher, synthetic_count, c, 7_000_000 + 1000 * g + args.resample_seed, dest,
                            device, never)
     else:
         synthetic = (np.load(current / 'synthetic.npy'), np.load(current / 'synthetic_lengths.npy'))
-    batch = np.concatenate([batch, np.asarray(synthetic[0])])
-    sizes = np.concatenate([sizes, np.asarray(synthetic[1])])
+    if synthetic is not None and args.multiplicity > 1:
+        draws = [synthetic] + [sample(teacher, synthetic_count, c, 8_000_000 + 1000 * g + 100 * args.multiplicity + k,
+                                      dest, device, never, prefix=f'synthetic_m{k}')
+                               for k in range(1, args.multiplicity)]
+        synthetic = (np.concatenate([np.asarray(d[0]) for d in draws]),
+                     np.concatenate([np.asarray(d[1]) for d in draws]))
+        batch, sizes = tile(batch, sizes, args.multiplicity)
+    if synthetic is not None:
+        batch = np.concatenate([batch, np.asarray(synthetic[0])])
+        sizes = np.concatenate([sizes, np.asarray(synthetic[1])])
     extra = (np.load(current / 'anchor.npy'), np.load(current / 'anchor_lengths.npy')) if v['anchor_factor'] > 0 \
         else None
     permutation = np.random.default_rng(seed).permutation(len(batch))
     batch, sizes = batch[permutation], sizes[permutation]
-    strength = variant_strength(c, v, g) if args.strength is None else args.strength
-    epochs = round(variant_epochs(c, v) * args.epoch_scale)
+    previous_test_nll = evaluate(teacher, *evaluation['test'], c, device)
+    m_before = curve_size(args.curve, previous_test_nll) if args.curve else None
+    if args.strength_rule == 'meff':
+        if args.batch != 'fresh' or m_before is None:
+            raise ValueError('--strength-rule meff needs --batch fresh and --curve')
+        strength = m_before / len(batch)
+    else:
+        strength = variant_strength(c, v, g) if args.strength is None else args.strength
+    base = round(variant_epochs(c, v) * args.epoch_scale)      # as before: the epoch scale is rounded
+    epochs = base // args.multiplicity
+    if epochs * args.multiplicity != base:
+        raise ValueError(f'{base} epochs do not divide by multiplicity {args.multiplicity}')
     optim = optimizer_settings(c, v)
     state = torch.load(previous.parent / 'optimizer.pt', map_location=device, weights_only=False) \
         if optim['carry_optimizer'] else None
     seed_all(seed)
     model = load_model(c, device, previous)  # warm start
     print(f'fork {args.name}: g{g:02d}, lambda={strength:g}, epochs={epochs}, anchor contexts='
-          f'{0 if extra is None else len(extra[0]):,}, resample={args.resample}:{args.resample_seed}', flush=True)
+          f'{0 if extra is None else len(extra[0]):,}, resample={args.resample}:{args.resample_seed}, batch={args.batch} '
+          f'({len(batch):,} rows), multiplicity={args.multiplicity}', flush=True)
     monitor = lambda m: dict(zip(('validation_nll', 'validation_kl_to_previous'),
                                  evaluate(m, *evaluation['validation'], c, device, teacher)))
     complete, history = fit(model, teacher if strength > 0 else None, batch, sizes, strength, c,
                             seed, dest / 'training.pt', device, never, epochs, monitor,
-                            anchor=extra, ce_weight=1.0 if v['ce'] else 0.0, optim=optim, optimizer_state=state)
+                            anchor=extra, ce_weight=1.0 if v['ce'] else 0.0, optim=optim, optimizer_state=state,
+                            relative_dropout=args.relative_dropout)
     assert complete
     torch.save(model.state_dict(), dest / 'model.pt')
     (dest / 'training.pt').unlink(missing_ok=True)
     test_nll, test_kl = evaluate(model, *evaluation['test'], c, device, teacher)
-    saved = json.loads((current / 'metrics.json').read_text())
+    saved = json.loads((current / 'metrics.json').read_text()) if (current / 'metrics.json').exists() else {}
     result = dict(name=args.name, generation=g, strength=strength, epochs=epochs,
                   anchor_contexts=0 if extra is None else len(extra[0]), resample=args.resample,
-                  resample_seed=args.resample_seed,
-                  test_nll=test_nll, validation_nll=evaluate(model, *evaluation['validation'], c, device),
-                  test_kl_to_previous=test_kl, lineage_test_nll=saved['test_nll'],
-                  previous_test_nll=evaluate(teacher, *evaluation['test'], c, device), history=history)
+                  resample_seed=args.resample_seed, batch=args.batch, rows=len(batch),
+                  fresh_rows=len(indices), multiplicity=args.multiplicity,
+                  dropout=c['dropout'], relative_dropout=args.relative_dropout, test_nll=test_nll, validation_nll=evaluate(model, *evaluation['validation'], c, device),
+                  test_kl_to_previous=test_kl, lineage_test_nll=saved.get('test_nll'),
+                  previous_test_nll=previous_test_nll, history=history)
+    if args.curve:
+        m_after = curve_size(args.curve, test_nll)
+        result.update(curve=str(args.curve), m_before=m_before, m_after=m_after,
+                      gain_per_fresh_row=(m_after - m_before) / len(indices))
     write(dest / 'result.json', result)
-    print(f'fork {args.name}: test NLL {test_nll:.5f} (lineage {saved["test_nll"]:.5f}), '
+    print(f'fork {args.name}: test NLL {test_nll:.5f} (lineage {saved.get("test_nll")}), '
           f'KL to previous {test_kl:.4f}', flush=True)
 
 
@@ -171,6 +226,13 @@ def main():
     p.add_argument('--resample', choices=('none', 'synthetic', 'fresh', 'both'), default='none')
     p.add_argument('--resample-seed', type=int, default=1)
     p.add_argument('--epoch-scale', type=float, default=1.0)
+    p.add_argument('--batch', choices=('mixed', 'fresh'), default='mixed')
+    p.add_argument('--fresh-rows', type=int, help='with --batch fresh: how many of the fresh rows (default all fN)')
+    p.add_argument('--strength-rule', choices=('variant', 'meff'), default='variant')
+    p.add_argument('--curve', type=Path, help='learning-curve json for m_eff (sizes, test_nll)')
+    p.add_argument('--multiplicity', type=int, default=1)
+    p.add_argument('--dropout', type=float, help='dropout rate for this fork (teacher and student)')
+    p.add_argument('--relative-dropout', action='store_true', help='CE without dropout; dropout only inside the KL')
     p = sub.choices['ensemble']
     p.add_argument('--names', nargs='+', required=True, help="fork names; 'lineage' is the saved gG model")
     p.add_argument('--label', required=True)

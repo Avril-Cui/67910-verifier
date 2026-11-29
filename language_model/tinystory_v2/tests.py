@@ -1018,5 +1018,26 @@ class WikiTextPrepareTests(unittest.TestCase):
         self.assertEqual(preparation(w)['dataset_config'], 'wikitext-103-raw-v1')
 
 
+class ProbeForkHelperTests(unittest.TestCase):
+    def test_curve_size_inverts_the_learning_curve(self):
+        from .engaging.probe_fork import curve_size
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'curve.json'
+            sizes = [2500, 5000, 10000, 20000]
+            path.write_text(__import__('json').dumps(dict(sizes=sizes, test_nll=[3.0, 2.5, 2.2, 1.95])))
+            for m, nll in zip(sizes, [3.0, 2.5, 2.2, 1.95]):
+                self.assertAlmostEqual(curve_size(path, nll), m, places=6)
+            self.assertTrue(10000 < curve_size(path, 2.1) < 20000)
+            with self.assertRaises(ValueError):
+                curve_size(path, 1.5)
+
+    def test_tile_keeps_relative_weight(self):
+        from .engaging.probe_fork import tile
+        rows, sizes = np.arange(6).reshape(3, 2), np.array([1, 2, 3])
+        r, s = tile(rows, sizes, 3)
+        self.assertEqual(r.shape, (9, 2))
+        np.testing.assert_array_equal(s, [1, 2, 3] * 3)
+
+
 if __name__ == '__main__':
     unittest.main()

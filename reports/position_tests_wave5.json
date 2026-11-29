@@ -1,0 +1,18 @@
+{
+  "W1_kappa_compensated_anchor": {
+    "fork": "reports/ess_wave1/tinystories/g07_lam175.json",
+    "strength": 1.75,
+    "measured_meff_over_N": 2.1301,
+    "two_factor_prediction": [
+      2.135,
+      2.165
+    ],
+    "one_parameter_prediction": 2.248,
+    "lineage_at_lambda_4.5": 2.188,
+    "passed_two_factor": true,
+    "note": "0.005N below the two-factor range (tolerance 0.03N); 0.118N from the one-parameter prediction"
+  },
+  "W2_ewc_level_test": "blocked: collaborator checkpoints",
+  "W3_portability": "blocked: collaborator checkpoints",
+  "W4_seed": "blocked: collaborator checkpoints"
+}
