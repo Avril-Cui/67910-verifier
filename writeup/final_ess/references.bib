@@ -1,0 +1,594 @@
+% ---------------------------------------------------------------------------
+% References for the writeup. Every entry was checked against the publisher or
+% arXiv page (authors, title, venue) in October 2026.
+% ---------------------------------------------------------------------------
+
+% ----- Model collapse: foundations -----
+
+@article{shumailov2024collapse,
+  title   = {{AI} models collapse when trained on recursively generated data},
+  author  = {Shumailov, Ilia and Shumaylov, Zakhar and Zhao, Yiren and Papernot, Nicolas and Anderson, Ross and Gal, Yarin},
+  journal = {Nature},
+  volume  = {631},
+  pages   = {755--759},
+  year    = {2024}
+}
+
+@inproceedings{alemohammad2024mad,
+  title     = {Self-Consuming Generative Models Go {MAD}},
+  author    = {Alemohammad, Sina and Casco-Rodriguez, Josue and Luzi, Lorenzo and Humayun, Ahmed Imtiaz and Babaei, Hossein and LeJeune, Daniel and Siahkoohi, Ali and Baraniuk, Richard G.},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2024}
+}
+
+@inproceedings{gerstgrasser2024inevitable,
+  title     = {Is Model Collapse Inevitable? {B}reaking the Curse of Recursion by Accumulating Real and Synthetic Data},
+  author    = {Gerstgrasser, Matthias and Schaeffer, Rylan and Dey, Apratim and Rafailov, Rafael and others},
+  booktitle = {Conference on Language Modeling (COLM)},
+  year      = {2024},
+  note      = {arXiv:2404.01413}
+}
+
+@inproceedings{kazdan2025collapse,
+  title     = {Collapse or Thrive: Perils and Promises of Synthetic Data in a Self-Generating World},
+  author    = {Kazdan, Joshua and Schaeffer, Rylan and Dey, Apratim and Gerstgrasser, Matthias and Rafailov, Rafael and Donoho, David L. and Koyejo, Sanmi},
+  booktitle = {Proceedings of the 42nd International Conference on Machine Learning},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {267},
+  pages     = {29469--29494},
+  year      = {2025}
+}
+
+% ----- Model collapse: theory and scaling laws -----
+
+@inproceedings{dohmatob2024tale,
+  title     = {A Tale of Tails: Model Collapse as a Change of Scaling Laws},
+  author    = {Dohmatob, Elvis and Feng, Yunzhen and Yang, Pu and Charton, Francois and Kempe, Julia},
+  booktitle = {Proceedings of the 41st International Conference on Machine Learning},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {235},
+  pages     = {11165--11197},
+  year      = {2024}
+}
+
+@inproceedings{dohmatob2024demystified,
+  title     = {Model Collapse Demystified: The Case of Regression},
+  author    = {Dohmatob, Elvis and Feng, Yunzhen and Kempe, Julia},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2024}
+}
+
+@inproceedings{khelifa2026quantifying,
+  title     = {Quantifying Error Propagation and Model Collapse in Diffusion Models},
+  author    = {Khelifa, Na{\"\i}l B. and Turner, Richard E. and Venkataramanan, Ramji},
+  booktitle = {International Conference on Machine Learning (ICML)},
+  year      = {2026},
+  note      = {arXiv:2602.16601}
+}
+
+@article{kaplan2020scaling,
+  title   = {Scaling Laws for Neural Language Models},
+  author  = {Kaplan, Jared and McCandlish, Sam and Henighan, Tom and Brown, Tom B. and Chess, Benjamin and Child, Rewon and Gray, Scott and Radford, Alec and Wu, Jeffrey and Amodei, Dario},
+  journal = {arXiv preprint arXiv:2001.08361},
+  year    = {2020}
+}
+
+% ----- Verification, filtering and editing -----
+
+@inproceedings{feng2025beyond,
+  title     = {Beyond Model Collapse: Scaling Up with Synthesized Data Requires Verification},
+  author    = {Feng, Yunzhen and Dohmatob, Elvis and Yang, Pu and Charton, Francois and Kempe, Julia},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2025},
+  note      = {arXiv:2406.07515}
+}
+
+@inproceedings{yi2026escaping,
+  title     = {Escaping Model Collapse via Synthetic Data Verification: Near-term Improvements and Long-term Convergence},
+  author    = {Yi, Bingji and Liu, Qiyuan and Cheng, Yuwei and Xu, Haifeng},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2026},
+  note      = {arXiv:2510.16657}
+}
+
+@inproceedings{fu2025selfverification,
+  title     = {Self-Verification Provably Prevents Model Collapse in Recursive Synthetic Training},
+  author    = {Fu, Shi and Wang, Yingjie and Chen, Yuzhu and Shen, Li and Tao, Dacheng},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2025}
+}
+
+@inproceedings{cai2026stabilizing,
+  title     = {Stabilizing Self-Consuming Diffusion Models with Latent Space Filtering},
+  author    = {Cai, Zhongteng and Wang, Yaxuan and Liu, Yang and Zhang, Xueru},
+  booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},
+  volume    = {40},
+  note      = {No. 24},
+  pages     = {19844--19852},
+  year      = {2026}
+}
+
+@inproceedings{zhu2025synthesize,
+  title     = {How to Synthesize Text Data without Model Collapse?},
+  author    = {Zhu, Xuekai and Cheng, Daixuan and Li, Hengli and Zhang, Kaiyan and Hua, Ermo and Lv, Xingtai and Ding, Ning and Lin, Zhouhan and Zheng, Zilong and Zhou, Bowen},
+  booktitle = {Proceedings of the 42nd International Conference on Machine Learning},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {267},
+  year      = {2025}
+}
+
+% ----- Synthetic data in practice -----
+
+@inproceedings{thompson2024shocking,
+  title     = {A Shocking Amount of the Web is Machine Translated: Insights from Multi-Way Parallelism},
+  author    = {Thompson, Brian and Dhaliwal, Mehak and Frisch, Peter and Domhan, Tobias and Federico, Marcello},
+  booktitle = {Findings of the Association for Computational Linguistics: {ACL} 2024},
+  pages     = {1763--1775},
+  year      = {2024}
+}
+
+@article{veselovsky2023artificial,
+  title   = {Artificial Artificial Artificial Intelligence: Crowd Workers Widely Use Large Language Models for Text Production Tasks},
+  author  = {Veselovsky, Veniamin and Ribeiro, Manoel Horta and West, Robert},
+  journal = {arXiv preprint arXiv:2306.07899},
+  year    = {2023}
+}
+
+@inproceedings{villalobos2024position,
+  title     = {Position: Will We Run Out of Data? {L}imits of {LLM} Scaling Based on Human-Generated Data},
+  author    = {Villalobos, Pablo and Ho, Anson and Sevilla, Jaime and Besiroglu, Tamay and Heim, Lennart and Hobbhahn, Marius},
+  booktitle = {Proceedings of the 41st International Conference on Machine Learning},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {235},
+  pages     = {49523--49544},
+  year      = {2024}
+}
+
+@article{jordon2022synthetic,
+  title   = {Synthetic Data -- What, Why and How?},
+  author  = {Jordon, James and Szpruch, Lukasz and Houssiau, Florimond and Bottarelli, Mirko and Cherubin, Giovanni and Maple, Carsten and Cohen, Samuel N. and Weller, Adrian},
+  journal = {arXiv preprint arXiv:2205.03257},
+  year    = {2022}
+}
+
+@article{liu2024bestpractices,
+  title   = {Best Practices and Lessons Learned on Synthetic Data},
+  author  = {Liu, Ruibo and Wei, Jerry and Liu, Fangyu and Si, Chenglei and Zhang, Yanzhe and Rao, Jinmeng and Zheng, Steven and Peng, Daiyi and Yang, Diyi and Zhou, Denny and Dai, Andrew M.},
+  journal = {arXiv preprint arXiv:2404.07503},
+  year    = {2024}
+}
+
+@inproceedings{wang2023selfinstruct,
+  title     = {Self-Instruct: Aligning Language Models with Self-Generated Instructions},
+  author    = {Wang, Yizhong and Kordi, Yeganeh and Mishra, Swaroop and Liu, Alisa and Smith, Noah A. and Khashabi, Daniel and Hajishirzi, Hannaneh},
+  booktitle = {Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)},
+  pages     = {13484--13508},
+  year      = {2023}
+}
+
+% ----- Generative models -----
+
+@inproceedings{ho2020ddpm,
+  title     = {Denoising Diffusion Probabilistic Models},
+  author    = {Ho, Jonathan and Jain, Ajay N. and Abbeel, Pieter},
+  booktitle = {Advances in Neural Information Processing Systems},
+  volume    = {33},
+  pages     = {6840--6851},
+  year      = {2020}
+}
+
+% ----- Stochastic approximation and anchoring to a previous model -----
+% Checked against publisher / proceedings pages, October 2026.
+
+@article{robbins1951stochastic,
+  title   = {A Stochastic Approximation Method},
+  author  = {Robbins, Herbert and Monro, Sutton},
+  journal = {The Annals of Mathematical Statistics},
+  volume  = {22},
+  number  = {3},
+  pages   = {400--407},
+  year    = {1951}
+}
+
+@article{polyak1992acceleration,
+  title   = {Acceleration of Stochastic Approximation by Averaging},
+  author  = {Polyak, Boris T. and Juditsky, Anatoli B.},
+  journal = {SIAM Journal on Control and Optimization},
+  volume  = {30},
+  number  = {4},
+  pages   = {838--855},
+  year    = {1992}
+}
+
+@article{rockafellar1976monotone,
+  title   = {Monotone Operators and the Proximal Point Algorithm},
+  author  = {Rockafellar, R. Tyrrell},
+  journal = {SIAM Journal on Control and Optimization},
+  volume  = {14},
+  number  = {5},
+  pages   = {877--898},
+  year    = {1976}
+}
+
+@inproceedings{moulines2011nonasymptotic,
+  title     = {Non-Asymptotic Analysis of Stochastic Approximation Algorithms for Machine Learning},
+  author    = {Moulines, Eric and Bach, Francis},
+  booktitle = {Advances in Neural Information Processing Systems},
+  volume    = {24},
+  year      = {2011}
+}
+
+@article{li2018lwf,
+  title   = {Learning without Forgetting},
+  author  = {Li, Zhizhong and Hoiem, Derek},
+  journal = {IEEE Transactions on Pattern Analysis and Machine Intelligence},
+  volume  = {40},
+  number  = {12},
+  pages   = {2935--2947},
+  year    = {2018}
+}
+
+@article{kirkpatrick2017ewc,
+  title   = {Overcoming Catastrophic Forgetting in Neural Networks},
+  author  = {Kirkpatrick, James and Pascanu, Razvan and Rabinowitz, Neil and Veness, Joel and Desjardins, Guillaume and Rusu, Andrei A. and Milan, Kieran and Quan, John and Ramalho, Tiago and Grabska-Barwinska, Agnieszka and Hassabis, Demis and Clopath, Claudia and Kumaran, Dharshan and Hadsell, Raia},
+  journal = {Proceedings of the National Academy of Sciences},
+  volume  = {114},
+  number  = {13},
+  pages   = {3521--3526},
+  year    = {2017}
+}
+
+@article{eldan2023tinystories,
+  title   = {{TinyStories}: How Small Can Language Models Be and Still Speak Coherent {English}?},
+  author  = {Eldan, Ronen and Li, Yuanzhi},
+  journal = {arXiv preprint arXiv:2305.07759},
+  year    = {2023}
+}
+
+% ----- Introduction: premise (added Nov 2026) -----
+% Every entry in this block and the two below was checked against the arXiv API
+% (title, full author list, venue in the comments field) on 2026-11-05; Dohare
+% et al. was checked against Crossref. Entries with >30 authors keep "and others".
+
+@inproceedings{ash2020warmstart,
+  title     = {On Warm-Starting Neural Network Training},
+  author    = {Ash, Jordan T. and Adams, Ryan P.},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2020},
+  note      = {arXiv:1910.08475}
+}
+
+@article{dohare2024loss,
+  title   = {Loss of plasticity in deep continual learning},
+  author  = {Dohare, Shibhansh and Hernandez-Garcia, J. Fernando and Lan, Qingfeng and Rahman, Parash and Mahmood, A. Rupam and Sutton, Richard S.},
+  journal = {Nature},
+  volume  = {632},
+  pages   = {768--774},
+  year    = {2024}
+}
+
+% Proceedings (ICML 2026, PMLR 306) title differs from the arXiv
+% title; replace with the proceedings title once confirmed.
+@inproceedings{schaeffer2026position,
+  title     = {Position: Model Collapse Does Not Mean What You Think},
+  author    = {Schaeffer, Rylan and Kazdan, Joshua and Arulandu, Alvan Caleb and Koyejo, Sanmi},
+  booktitle = {International Conference on Machine Learning (ICML)},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {306},
+  year      = {2026},
+  note      = {arXiv:2503.03150}
+}
+
+@inproceedings{hoffmann2022training,
+  title     = {Training Compute-Optimal Large Language Models},
+  author    = {Hoffmann, Jordan and Borgeaud, Sebastian and Mensch, Arthur and Buchatskaya, Elena and Cai, Trevor and Rutherford, Eliza and de Las Casas, Diego and Hendricks, Lisa Anne and Welbl, Johannes and Clark, Aidan and Hennigan, Tom and Noland, Eric and Millican, Katie and van den Driessche, George and Damoc, Bogdan and Guy, Aurelia and Osindero, Simon and Simonyan, Karen and Elsen, Erich and Rae, Jack W. and Vinyals, Oriol and Sifre, Laurent},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2022},
+  note      = {arXiv:2203.15556}
+}
+
+@inproceedings{muennighoff2023scaling,
+  title     = {Scaling Data-Constrained Language Models},
+  author    = {Muennighoff, Niklas and Rush, Alexander M. and Barak, Boaz and Le Scao, Teven and Piktus, Aleksandra and Tazi, Nouamane and Pyysalo, Sampo and Wolf, Thomas and Raffel, Colin},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2023},
+  note      = {arXiv:2305.16264}
+}
+
+@article{grattafiori2024llama3,
+  title   = {The {Llama} 3 Herd of Models},
+  author  = {Grattafiori, Aaron and others},
+  journal = {arXiv preprint arXiv:2407.21783},
+  year    = {2024}
+}
+
+@article{qwen2024qwen25,
+  title   = {{Qwen2.5} Technical Report},
+  author  = {{Qwen Team}},
+  journal = {arXiv preprint arXiv:2412.15115},
+  year    = {2024}
+}
+
+@article{yang2025qwen3,
+  title   = {{Qwen3} Technical Report},
+  author  = {Yang, An and others},
+  journal = {arXiv preprint arXiv:2505.09388},
+  year    = {2025}
+}
+
+@article{nvidia2025nemotronh,
+  title   = {Nemotron-{H}: A Family of Accurate and Efficient Hybrid {M}amba-{T}ransformer Models},
+  author  = {{NVIDIA}},
+  journal = {arXiv preprint arXiv:2504.03624},
+  year    = {2025}
+}
+
+@inproceedings{su2024nemotroncc,
+  title     = {Nemotron-{CC}: Transforming {Common Crawl} into a Refined Long-Horizon Pretraining Dataset},
+  author  = {Su, Dan and Kong, Kezhi and Lin, Ying and Jennings, Joseph and Norick, Brandon and Kliegl, Markus and Patwary, Mostofa and Shoeybi, Mohammad and Catanzaro, Bryan},
+  booktitle = {Proceedings of the 63rd Annual Meeting of the Association for Computational Linguistics (ACL)},
+  year      = {2025},
+  note      = {arXiv:2412.02595}
+}
+
+@article{abdin2024phi4,
+  title   = {{Phi-4} Technical Report},
+  author  = {Abdin, Marah and Aneja, Jyoti and Behl, Harkirat and Bubeck, S{\'e}bastien and Eldan, Ronen and Gunasekar, Suriya and Harrison, Michael and Hewett, Russell J. and Javaheripi, Mojan and Kauffmann, Piero and Lee, James R. and Lee, Yin Tat and Li, Yuanzhi and Liu, Weishung and Mendes, Caio C. T. and Nguyen, Anh and Price, Eric and de Rosa, Gustavo and Saarikivi, Olli and Salim, Adil and Shah, Shital and Wang, Xin and Ward, Rachel and Wu, Yue and Yu, Dingli and Zhang, Cyril and Zhang, Yi},
+  journal = {arXiv preprint arXiv:2412.08905},
+  year    = {2024}
+}
+
+@inproceedings{maini2024rephrasing,
+  title     = {Rephrasing the Web: A Recipe for Compute and Data-Efficient Language Modeling},
+  author    = {Maini, Pratyush and Seto, Skyler and Bai, He and Grangier, David and Zhang, Yizhe and Jaitly, Navdeep},
+  booktitle = {Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (ACL)},
+  year      = {2024},
+  note      = {arXiv:2401.16380}
+}
+
+% The FAIR/Meta rephrasing study.
+@inproceedings{kang2025demystifying,
+  title     = {Demystifying Synthetic Data in {LLM} Pre-training: A Systematic Study of Scaling Laws, Benefits, and Pitfalls},
+  author    = {Kang, Feiyang and Ardalani, Newsha and Kuchnik, Michael and Emad, Youssef and Elhoushi, Mostafa and Sengupta, Shubhabrata and Li, Shang-Wen and Raghavendra, Ramya and Jia, Ruoxi and Wu, Carole-Jean},
+  booktitle = {Proceedings of the Conference on Empirical Methods in Natural Language Processing (EMNLP)},
+  year      = {2025},
+  note      = {arXiv:2510.01631}
+}
+
+% ----- Introduction: the fixed-budget plateau (added Nov 2026) -----
+
+@inproceedings{dohmatob2025strong,
+  title     = {Strong Model Collapse},
+  author    = {Dohmatob, Elvis and Feng, Yunzhen and Subramonian, Arjun and Kempe, Julia},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2025},
+  note      = {arXiv:2410.04840}
+}
+
+% arXiv v6 title; accepted at JRSS-B (doi:10.1093/jrsssb/qkag099).
+@article{he2025recursive,
+  title   = {Recursive Learning Without Collapse: A Weighting-Based Stabilization Framework},
+  author  = {He, Hengzhi and Xu, Shirong and Cheng, Guang},
+  journal = {Journal of the Royal Statistical Society Series B: Statistical Methodology},
+  year    = {2026},
+  doi     = {10.1093/jrsssb/qkag099},
+  note    = {arXiv:2502.18049}
+}
+
+@article{bakshi2026collapse,
+  title   = {From Collapse to Improvement: Statistical Perspectives on the Evolutionary Dynamics of Iterative Training on Contaminated Sources},
+  author  = {Bakshi, Soham and Chakraborty, Sunrit},
+  journal = {arXiv preprint arXiv:2602.10531},
+  year    = {2026}
+}
+
+@article{dale2026synthetic,
+  title   = {Synthetic Data, Information, and Prior Knowledge: Why Synthetic Data Augmentation to Boost Sample Doesn't Work for Statistical Inference},
+  author  = {Dale, Reid and Rodu, Jordan and Baiocchi, Mike},
+  journal = {arXiv preprint arXiv:2603.18345},
+  year    = {2026}
+}
+
+% ----- Related Work: distillation, continual learning, collapse (added Nov 2026) -----
+
+@inproceedings{qin2022knowledge,
+  title     = {Knowledge Inheritance for Pre-trained Language Models},
+  author    = {Qin, Yujia and Lin, Yankai and Yi, Jing and Zhang, Jiajie and Han, Xu and Zhang, Zhengyan and Su, Yusheng and Liu, Zhiyuan and Li, Peng and Sun, Maosong and Zhou, Jie},
+  booktitle = {Proceedings of the Conference of the North American Chapter of the Association for Computational Linguistics (NAACL)},
+  year      = {2022},
+  note      = {arXiv:2105.13880}
+}
+
+@inproceedings{shin2017generative,
+  title     = {Continual Learning with Deep Generative Replay},
+  author    = {Shin, Hanul and Lee, Jung Kwon and Kim, Jaehong and Kim, Jiwon},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2017},
+  note      = {arXiv:1705.08690}
+}
+
+@inproceedings{buzzega2020dark,
+  title     = {Dark Experience for General Continual Learning: a Strong, Simple Baseline},
+  author    = {Buzzega, Pietro and Boschini, Matteo and Porrello, Angelo and Abati, Davide and Calderara, Simone},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2020},
+  note      = {arXiv:2004.07211}
+}
+
+@inproceedings{jain2024scaling,
+  title     = {Scaling Laws for Learning with Real and Surrogate Data},
+  author    = {Jain, Ayush and Montanari, Andrea and Sasoglu, Eren},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2024},
+  note      = {arXiv:2402.04376}
+}
+
+@inproceedings{stanton2021distillation,
+  title     = {Does Knowledge Distillation Really Work?},
+  author    = {Stanton, Samuel and Izmailov, Pavel and Kirichenko, Polina and Alemi, Alexander A. and Wilson, Andrew Gordon},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2021},
+  note      = {arXiv:2106.05945}
+}
+
+@inproceedings{beyer2022knowledge,
+  title     = {Knowledge Distillation: A Good Teacher is Patient and Consistent},
+  author    = {Beyer, Lucas and Zhai, Xiaohua and Royer, Am{\'e}lie and Markeeva, Larisa and Anil, Rohan and Kolesnikov, Alexander},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2022},
+  note      = {arXiv:2106.05237}
+}
+
+@inproceedings{mobahi2020selfdistillation,
+  title     = {Self-Distillation Amplifies Regularization in {Hilbert} Space},
+  author    = {Mobahi, Hossein and Farajtabar, Mehrdad and Bartlett, Peter L.},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2020},
+  note      = {arXiv:2002.05715}
+}
+
+@inproceedings{furlanello2018born,
+  title     = {Born Again Neural Networks},
+  author    = {Furlanello, Tommaso and Lipton, Zachary C. and Tschannen, Michael and Itti, Laurent and Anandkumar, Anima},
+  booktitle = {Proceedings of the 35th International Conference on Machine Learning (ICML)},
+  year      = {2018},
+  note      = {arXiv:1805.04770}
+}
+
+@inproceedings{kim2016sequence,
+  title     = {Sequence-Level Knowledge Distillation},
+  author    = {Kim, Yoon and Rush, Alexander M.},
+  booktitle = {Proceedings of the Conference on Empirical Methods in Natural Language Processing (EMNLP)},
+  year      = {2016},
+  note      = {arXiv:1606.07947}
+}
+
+@inproceedings{agarwal2024onpolicy,
+  title     = {On-Policy Distillation of Language Models: Learning from Self-Generated Mistakes},
+  author    = {Agarwal, Rishabh and Vieillard, Nino and Zhou, Yongchao and Stanczyk, Piotr and Ramos, Sabela and Geist, Matthieu and Bachem, Olivier},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2024},
+  note      = {arXiv:2306.13649}
+}
+
+@article{hinton2015distilling,
+  title   = {Distilling the Knowledge in a Neural Network},
+  author  = {Hinton, Geoffrey and Vinyals, Oriol and Dean, Jeff},
+  journal = {arXiv preprint arXiv:1503.02531},
+  note    = {NIPS 2014 Deep Learning Workshop},
+  year    = {2015}
+}
+
+@inproceedings{charikar2024quantifying,
+  title     = {Quantifying the Gain in Weak-to-Strong Generalization},
+  author    = {Charikar, Moses and Pabbaraju, Chirag and Shiragur, Kirankumar},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2024},
+  note      = {arXiv:2405.15116}
+}
+
+@inproceedings{busbridge2025distillation,
+  title   = {Distillation Scaling Laws},
+  author  = {Busbridge, Dan and Shidani, Amitis and Weers, Floris and Ramapuram, Jason and Littwin, Etai and Webb, Russ},
+  booktitle = {International Conference on Machine Learning (ICML)},
+  note    = {arXiv:2502.08606},
+  year    = {2025}
+}
+
+@article{dey2024universality,
+  title   = {Universality of the $\pi^2/6$ Pathway in Avoiding Model Collapse},
+  author  = {Dey, Apratim and Donoho, David},
+  journal = {arXiv preprint arXiv:2410.22812},
+  year    = {2024}
+}
+
+@article{marchi2024heat,
+  title   = {Heat Death of Generative Models in Closed-Loop Learning},
+  author  = {Marchi, Matteo and Soatto, Stefano and Chaudhari, Pratik and Tabuada, Paulo},
+  journal = {arXiv preprint arXiv:2404.02325},
+  year    = {2024}
+}
+
+@inproceedings{schmidt2011inexact,
+  title     = {Convergence Rates of Inexact Proximal-Gradient Methods for Convex Optimization},
+  author    = {Schmidt, Mark and Le Roux, Nicolas and Bach, Francis},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2011},
+  note      = {arXiv:1109.2415}
+}
+
+@inproceedings{shenfeld2026selfdistillation,
+  title     = {Self-Distillation Enables Continual Learning},
+  author    = {Shenfeld, Idan and Damani, Mehul and H{\"u}botter, Jonas and Agrawal, Pulkit},
+  booktitle = {International Conference on Machine Learning (ICML)},
+  year      = {2026},
+  note      = {arXiv:2601.19897}
+}
+
+@inproceedings{liang2021rdrop,
+  title     = {{R-Drop}: Regularized Dropout for Neural Networks},
+  author    = {Liang, Xiaobo and Wu, Lijun and Li, Juntao and Wang, Yue and Meng, Qi and Qin, Tao and Chen, Wei and Zhang, Min and Liu, Tie-Yan},
+  booktitle = {Advances in Neural Information Processing Systems},
+  year      = {2021}
+}
+
+@inproceedings{tarvainen2017mean,
+  title     = {Mean Teachers Are Better Role Models: Weight-Averaged Consistency Targets Improve Semi-Supervised Deep Learning Results},
+  author    = {Tarvainen, Antti and Valpola, Harri},
+  booktitle = {Advances in Neural Information Processing Systems},
+  year      = {2017}
+}
+
+@article{srivastava2014dropout,
+  title   = {Dropout: A Simple Way to Prevent Neural Networks from Overfitting},
+  author  = {Srivastava, Nitish and Hinton, Geoffrey and Krizhevsky, Alex and Sutskever, Ilya and Salakhutdinov, Ruslan},
+  journal = {Journal of Machine Learning Research},
+  volume  = {15},
+  number  = {56},
+  pages   = {1929--1958},
+  year    = {2014}
+}
+
+% ----- Related Work (ESS framing, added 2026-11-29) -----
+% Both checked against the arXiv API (title, authors, comments) on 2026-11-29.
+@article{kanabar2025noncollapse,
+  title   = {Model Non-Collapse: Minimax Bounds for Recursive Discrete Distribution Estimation},
+  author  = {Kanabar, Millen and Gastpar, Michael},
+  journal = {arXiv preprint arXiv:2501.19273},
+  year    = {2025},
+  note    = {Accepted to IEEE Transactions on Information Theory; shorter version at IEEE ISIT 2025}
+}
+
+@inproceedings{bertrand2024stability,
+  title     = {On the Stability of Iterative Retraining of Generative Models on their own Data},
+  author    = {Bertrand, Quentin and Bose, Avishek Joey and Duplessis, Alexandre and Jiralerspong, Marco and Gidel, Gauthier},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2024},
+  note      = {arXiv:2310.00429}
+}
+
+% Added 2026-11-29 (literature search); checked against the arXiv API and, for
+% Suresh et al., the PMLR page.
+@article{seddik2024bad,
+  title   = {How Bad is Training on Synthetic Data? {A} Statistical Analysis of Language Model Collapse},
+  author  = {Seddik, Mohamed El Amine and Chen, Suei-Wen and Hayou, Soufiane and Youssef, Pierre and Debbah, Merouane},
+  journal = {arXiv preprint arXiv:2404.05090},
+  year    = {2024}
+}
+
+@inproceedings{suresh2025rate,
+  title     = {Rate of Model Collapse in Recursive Training},
+  author    = {Suresh, Ananda Theertha and Thangaraj, Andrew and Khandavally, Aditya Nanda Kishore},
+  booktitle = {Proceedings of the 28th International Conference on Artificial Intelligence and Statistics (AISTATS)},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {258},
+  pages     = {1396--1404},
+  year      = {2025}
+}
+
+@article{xu2025probabilistic,
+  title   = {A Probabilistic Perspective on Model Collapse},
+  author  = {Xu, Shirong and He, Hengzhi and Cheng, Guang},
+  journal = {arXiv preprint arXiv:2505.13947},
+  year    = {2025}
+}
