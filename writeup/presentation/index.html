@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beyond the Plateau — 6.7910 talk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<script src="data.js"></script>
+<style>
+:root{
+  --page:#ffffff; --band:#f5f5f7; --fill:#e8e8ed; --hair:#d2d2d7;
+  --ink:#1d1d1f; --ink2:#6e6e73; --ink3:#aeaeb2; --blue:#0071e3;
+  --display:"Inter Tight","Inter","Helvetica Neue",Arial,sans-serif;
+  --text:"Inter","Helvetica Neue",Arial,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.28,.11,.32,1);
+  /* one meaning per colour, every slide:
+     gold = growing anchor / exact copy (the hero), purple = constant anchor, red = no anchor / copy loss,
+     slate = eval-mode teacher, grey = from scratch / reference lines. Blue is UI only. */
+  --gold:#c08a1e; --gold-bg:#fbf3e2; --purple:#5b4aa6; --red:#d9614a; --slate:#6b7a8f; --grey:#aeaeb2;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased;letter-spacing:-.011em;font-feature-settings:"cv11","ss01"}
+
+/* ---------- stage: fixed 1600x900 canvas scaled to fit ---------- */
+#stage{position:absolute;left:50%;top:50%;width:1600px;height:900px;transform-origin:50% 50%}
+.slide{position:absolute;inset:0;background:var(--page);padding:88px 120px 84px;display:flex;flex-direction:column;
+  opacity:0;visibility:hidden;transform:translateY(16px);transition:opacity .5s var(--ease),transform .5s var(--ease),visibility 0s .5s}
+.slide.on{opacity:1;visibility:visible;transform:none;transition:opacity .5s var(--ease),transform .5s var(--ease)}
+.slide.band{background:var(--band)}
+.slide .notes{display:none}
+
+/* ---------- type ---------- */
+.eyebrow{font:600 24px/1.2 var(--display);letter-spacing:-.01em;margin:0 0 12px;color:var(--ink2)}
+.eyebrow.blue{color:var(--blue)}
+.hx{font:600 60px/1.06 var(--display);letter-spacing:-.015em;margin:0;text-wrap:balance}
+.hero{font:600 112px/1.02 var(--display);letter-spacing:-.02em;margin:0}
+.lede{font:400 28px/1.36 var(--text);color:var(--ink2);margin:18px 0 0;max-width:1200px;text-wrap:pretty}
+.lede b{color:var(--ink);font-weight:500}
+.grow{flex:1;min-height:0}
+.center{display:flex;align-items:center;justify-content:center}
+.g{color:var(--gold)} .r{color:var(--red)} .p{color:var(--purple)}
+
+/* ---------- boxes ---------- */
+.ph{border-radius:28px;background:var(--band);padding:24px;overflow:hidden}
+.band .ph,.band .card{background:#fff}
+.card{border-radius:28px;background:var(--band);padding:30px 34px}
+.card.hot{box-shadow:inset 0 0 0 3px var(--gold);background:var(--gold-bg)!important}
+.label{font:600 20px/1.2 var(--display);color:var(--ink2);margin-bottom:12px;letter-spacing:-.005em}
+.card.hot .label{color:var(--gold)}
+.card h3{font:600 34px/1.12 var(--display);margin:0;letter-spacing:-.01em}
+.stat{font:600 72px/1 var(--display);letter-spacing:-.02em}
+.stat small{font-size:34px;color:var(--ink2);font-weight:600}
+.stat-l{font-size:22px;color:var(--ink2);margin-top:12px;line-height:1.35}
+.eq{font-size:36px}
+.eq-sm{font-size:28px}
+.row{display:grid;gap:28px}
+.authors{font:500 26px/1.3 var(--text);color:var(--ink)}
+.authors span{color:var(--ink3);margin:0 12px}
+
+/* ---------- flow diagram ---------- */
+.flow{display:flex;align-items:center;gap:22px}
+.node{border-radius:24px;background:#fff;padding:26px 30px;text-align:center;font:600 30px/1.2 var(--display)}
+.node .sub{display:block;font:400 19px/1.35 var(--text);color:var(--ink2);margin-top:8px}
+.node.ink{background:var(--ink);color:#fff}.node.ink .sub{color:var(--ink3)}
+.node.fresh{background:#dbebfd}
+.node.gold{background:var(--gold-bg);box-shadow:inset 0 0 0 3px var(--gold)}
+.arrow{font:400 44px/1 var(--text);color:var(--ink3)}
+.stack{display:flex;flex-direction:column;gap:16px}
+.big-sym{font:600 96px/1 var(--display);width:90px;text-align:center}
+
+/* ---------- legend list ---------- */
+.legend{display:flex;flex-direction:column;gap:22px}
+.legend .it{display:grid;grid-template-columns:34px 1fr;gap:4px 14px;align-items:center}
+.legend .sw{width:34px;height:6px;border-radius:3px}
+.legend .nm{font:600 28px/1.15 var(--display)}
+.legend .cd{grid-column:2;font-size:24px;color:var(--ink2)}
+
+/* ---------- table ---------- */
+table{border-collapse:collapse;width:100%;font-size:24px}
+th,td{padding:14px 14px;text-align:left;border-bottom:1px solid var(--hair)}
+th{font:600 17px/1.2 var(--text);color:var(--ink2)}
+td.c,th.c{text-align:center}
+.y{color:var(--gold);font-weight:600}.n{color:var(--ink3);font-weight:600}.q{color:var(--ink2);font-weight:600}
+tr.hi td{background:var(--gold-bg)}
+
+/* ---------- chrome ---------- */
+#nav{position:fixed;z-index:10;left:50%;bottom:14px;transform:translateX(-50%);height:44px;display:flex;align-items:center;gap:14px;padding:0 8px 0 18px;border-radius:16px;
+  background:rgba(255,255,255,.78);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 0 0 1px rgba(0,0,0,.06),0 6px 24px rgba(0,0,0,.06);
+  font:500 13px/1 var(--text);color:var(--ink);opacity:0;transition:opacity .3s}
+body:hover #nav{opacity:1}
+#nav button{border:0;background:none;width:30px;height:30px;border-radius:999px;font-size:16px;cursor:pointer;color:var(--ink)}
+#nav button:hover{background:var(--band)}
+#bar{position:fixed;left:0;top:0;height:3px;background:var(--blue);transition:width .4s var(--ease);z-index:10}
+#notes{position:fixed;z-index:11;right:16px;top:16px;width:460px;max-height:80vh;overflow:auto;padding:20px 22px;border-radius:18px;
+  background:rgba(29,29,31,.94);color:#f5f5f7;font:400 16px/1.55 var(--text);display:none}
+#notes.on{display:block}
+#notes .t{font:500 12px/1 var(--mono);color:#80b8f1;margin-bottom:12px}
+#notes #clock{float:right;color:var(--ink3)}
+svg.chart{display:block;width:100%;height:100%}
+svg.chart text{font-family:var(--text)}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<div id="stage">
+
+<!-- 1 ─────────────────────────────── TITLE -->
+<section class="slide" data-time="0:10">
+  <div class="grow" style="display:flex;flex-direction:column;justify-content:center">
+    <p class="eyebrow blue">6.7910 · Final project</p>
+    <h1 class="hero">Beyond the Plateau.</h1>
+    <p class="lede" style="font-size:34px">What it takes to avoid collapse when models train on their predecessors' outputs.</p>
+    <p class="authors" style="margin-top:56px">Avril Cui<span>·</span>Joy Zhuo</p>
+  </div>
+  <aside class="notes">Hi, I'm Joy, and this is joint work with Avril. Language models are increasingly trained on text written by earlier models. We ask what it takes for a lineage like that to keep getting better instead of collapsing.</aside>
+</section>
+
+<!-- 2 ─────────────────────────────── SETTING -->
+<section class="slide band" data-time="0:35">
+  <p class="eyebrow">The setting</p>
+  <h2 class="hx">Each model learns from its predecessor.</h2>
+  <div class="grow center">
+    <div class="flow">
+      <div class="node ink">model $n-1$</div>
+      <div class="arrow">→</div>
+      <div class="stack">
+        <div class="node">$(1-f)\,N$ samples<span class="sub">written by model $n-1$</span></div>
+        <div class="node fresh">$f\,N$ fresh<span class="sub">real data from $P_\star$</span></div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="node">fit on the mix<span class="sub">no labels · no archive</span></div>
+      <div class="arrow">→</div>
+      <div class="node ink">model $n$</div>
+    </div>
+  </div>
+  <aside class="notes">Generation zero trains on N real examples. After that, each generation gets the same budget of N. A fraction f is fresh real data, and the rest is written by the previous model. The learner can't tell which rows are real, and it keeps no archive: after fitting, only the model survives. Prior work shows that in this setting the error settles at a constant multiple of a single fit's error, even though real data keep arriving.</aside>
+</section>
+
+<!-- 3 ─────────────────────────────── EFFECTIVE SAMPLE SIZE (new) -->
+<section class="slide" data-time="0:50">
+  <p class="eyebrow">Measuring progress</p>
+  <h2 class="hx">Count a model in real samples.</h2>
+  <div class="grow" style="display:grid;grid-template-columns:1fr 470px;gap:40px;margin-top:28px;min-height:0">
+    <div class="ph" style="padding:16px 20px 8px"><svg id="ch-ess" class="chart" role="img" aria-label="TinyStories learning curve: test loss against the number of real stories, with two learners at generation 12 read across to their effective sample sizes"></svg></div>
+    <div style="display:flex;flex-direction:column;justify-content:center;gap:30px">
+      <div class="card"><div class="label">Effective sample size</div><div class="eq">$m_{\text{eff}}(n)=\mathcal R_{\text{real}}^{-1}(\mathcal R_n)$</div></div>
+      <div class="card"><div class="label">Efficiency</div><div class="eq">$\eta_n=\dfrac{m_{\text{eff}}(n)}{M_n}$</div>
+        <div class="stat-l" style="font-size:20px">$M_n=N(1+fn)$: all real data received</div></div>
+    </div>
+  </div>
+  <aside class="notes">To say what "better" means, we count every model in real samples. The grey points are measured: plain models trained on 9 different amounts of real TinyStories data, and their test loss. Now take two learners at the same generation, 12. Measure each one's test loss, read across to the curve, then down. With no anchor, the loss is 2.41, which is what a plain fit on 0.66 N real stories gets: worse than where it started. Ours, at 1.86, is worth 2.75 N. By generation 12 the lineage has received 7 N real stories, so efficiency, eta, is 0.09 for the first and 0.39 for ours. Eta equal to one would mean no sample is wasted.</aside>
+</section>
+
+<!-- 4 ─────────────────────────────── LEVELS -->
+<section class="slide band" data-time="0:35">
+  <p class="eyebrow">Definitions · 5-D Gaussian, measured</p>
+  <h2 class="hx">Collapse comes in degrees.</h2>
+  <div class="grow" style="display:grid;grid-template-columns:1fr 460px;gap:40px;margin-top:28px;min-height:0">
+    <div class="ph" style="padding:16px 20px 8px"><svg id="ch-levels" class="chart" role="img" aria-label="5-D Gaussian, 300 generations: no anchor degrades to 0.40N, a constant anchor saturates near 7.8N, a too-fast schedule (theory) grows sublinearly, and the growing anchor grows linearly to 13.1N"></svg></div>
+    <div class="legend" style="justify-content:center">
+      <div class="it"><span class="sw" style="background:var(--red)"></span><span class="nm">Degrades</span><span class="cd">ends below gen 0: $m_{\text{eff}}\lt N$</span></div>
+      <div class="it"><span class="sw" style="background:var(--purple)"></span><span class="nm">Saturates</span><span class="cd">stops growing: $\sup_n m_{\text{eff}}<\infty$</span></div>
+      <div class="it"><span class="sw" style="background:repeating-linear-gradient(90deg,#9d92cf 0 7px,transparent 7px 12px)"></span><span class="nm">Vanishing efficiency</span><span class="cd">grows, but $\eta_n\to0$ <i style="font-size:19px">(theory)</i></span></div>
+      <div class="it"><span class="sw" style="background:var(--gold)"></span><span class="nm">Avoids all three</span><span class="cd">$m_{\text{eff}}$ grows linearly</span></div>
+    </div>
+  </div>
+  <aside class="notes">That gives three degrees of collapse, shown here with measured runs in a 5-D Gaussian. Red, no anchor: it degrades to 0.40 N, worse than generation zero. Most prior work stops here. Purple, a constant anchor: much better, but it saturates near 7.8 N while data keep arriving. The dashed lilac line is the one level we never ran: theory for a schedule that grows too fast. It keeps improving, but more and more slowly, so efficiency goes to zero. Each level implies the next. Gold, our growing anchor, grows linearly to 13.1 N and avoids all three.</aside>
+</section>
+
+<!-- 5 ─────────────────────────────── METHOD -->
+<section class="slide" data-time="0:30">
+  <p class="eyebrow">Method</p>
+  <h2 class="hx">Anchor to the previous model.</h2>
+  <div class="grow center" style="flex-direction:column;gap:36px">
+    <div class="ph" style="width:100%;text-align:center;padding:44px 24px">
+      <div class="eq" style="font-size:42px">$\mathcal L_n(\theta)=\underbrace{\text{NLL}(\theta;\,\text{batch})}_{\text{fit new data}}\;+\;\textcolor{#c08a1e}{\lambda_n}\,\underbrace{D_{\mathrm{KL}}\!\bigl(p_{\theta_{n-1}}\,\|\,p_\theta\bigr)}_{\text{stay close to predecessor}}$</div>
+    </div>
+    <div class="ph" style="width:100%;text-align:center;padding:30px 24px;background:#fff;box-shadow:inset 0 0 0 1px var(--hair)">
+      <div class="label" style="margin-bottom:6px">For a Gaussian mean, the fit is a weighted average</div>
+      <div class="eq">$\hat\mu_n=\textcolor{#c08a1e}{a_n}\,\bar x_{\text{batch}}+(1-\textcolor{#c08a1e}{a_n})\,\hat\mu_{n-1},\qquad \textcolor{#c08a1e}{a_n}=\tfrac{1}{1+\lambda_n}$</div>
+    </div>
+  </div>
+  <aside class="notes">Our method adds one term: a KL penalty that keeps the new model close to the previous one. It needs one stored model and no stored data. Lambda-n is how much we trust the predecessor. For a Gaussian mean, the fit is a weighted average, with a-n on the new batch. So a-n is a step size, and the rest reads like SGD.</aside>
+</section>
+
+<!-- 6 ─────────────────────────────── CONDITION 1 -->
+<section class="slide band" data-time="0:50">
+  <p class="eyebrow">Condition 1 · Theory</p>
+  <h2 class="hx">Trust must grow with the evidence.</h2>
+  <div class="ph" style="margin-top:34px;text-align:center;padding:34px 24px">
+    <div class="eq" style="font-size:42px">$\mathcal R_n=(1-f\textcolor{#c08a1e}{a_n})^2\,\mathcal R_{n-1}\;+\;\textcolor{#c08a1e}{a_n^2}\,\sigma^2$</div>
+    <div style="display:flex;justify-content:center;gap:120px;margin-top:16px;font-size:21px;color:var(--ink2)">
+      <span>error carried forward</span><span>noise of one fresh batch</span>
+    </div>
+  </div>
+  <div class="grow" style="display:flex;align-items:center">
+    <div class="row" style="grid-template-columns:1fr 1fr;width:100%">
+      <div class="card"><div class="label">Constant $\lambda$ · constant step</div><h3>Noise floor: saturates</h3>
+        <div class="eq-sm" style="margin-top:16px">$m_{\text{eff}}\to Nf\,[2(1+\lambda)-f]$</div></div>
+      <div class="card hot"><div class="label">Growing $\lambda_n=(1+nf^2)/f-1$ · optimal</div><h3>Linear growth</h3>
+        <div class="eq-sm" style="margin-top:16px">$m_{\text{eff}}(n)=m_{\text{eff}}(n-1)+f^2N$</div></div>
+    </div>
+  </div>
+  <aside class="notes">For a Gaussian mean the risk follows this recursion exactly, and to first order for any regular model. Sigma-squared is the risk of one fit on N real samples. Only a fraction f of each step points at the truth, because the batch is mostly the old model's own samples. With a constant anchor the step never shrinks, so the batch noise never averages out: a floor, which is saturation. But the predecessor has absorbed every earlier generation's data, while each new batch is equally noisy, so it deserves growing trust. The optimal schedule adds f-squared N effective samples per generation: linear growth, with efficiency tending to f.</aside>
+</section>
+
+<!-- 7 ─────────────────────────────── TRACTABLE -->
+<section class="slide" data-time="0:30">
+  <p class="eyebrow">Check · logistic regression, exact copy</p>
+  <h2 class="hx">The theory holds where copying is exact.</h2>
+  <div class="grow" style="display:grid;grid-template-columns:1fr 360px;gap:36px;margin-top:28px;min-height:0">
+    <div class="ph" style="padding:16px 20px 8px"><svg id="ch-gauss" class="chart" role="img" aria-label="Logistic regression effective sample size over 300 generations: growing anchor reaches 12.7N against 13.0N predicted, constant anchor plateaus near 4.1N against 4.4N predicted, no anchor stays near 0.45N"></svg></div>
+    <div style="display:flex;flex-direction:column;justify-content:center">
+      <div class="card hot"><div class="stat g" id="st-logit">12.7<small>N</small></div><div class="stat-l">measured at gen 300<br>vs <b style="color:var(--ink)" id="st-logit-th">13.0N</b> predicted</div></div>
+    </div>
+  </div>
+  <aside class="notes">Is the theory accurate? Here is a second model, logistic regression, where copying is also exact. The dotted lines are the predictions. The growing anchor tracks its prediction for 300 generations: 12.7 N against 13.0 predicted, with efficiency 0.208 against 0.213. The constant anchor flattens at 4.1 N against 4.4 predicted, and no anchor sits at 0.45 N. Where copying is exact, the recursion predicts the measurements.</aside>
+</section>
+
+<!-- 8 ─────────────────────────────── CONDITION 2 -->
+<section class="slide band" data-time="0:40">
+  <p class="eyebrow">Condition 2 · Theory</p>
+  <h2 class="hx">The copy must be faithful.</h2>
+  <div class="ph" style="margin-top:34px;text-align:center;padding:34px 24px">
+    <div class="eq" style="font-size:42px">$\mathcal R_n=(1-fa_n)^2\bigl(\mathcal R_{n-1}+\textcolor{#d9614a}{\tau_n^2}\bigr)+a_n^2\sigma^2$</div>
+    <div style="margin-top:14px;font-size:21px;color:var(--red)">copy loss: the new model never reproduces the old one exactly</div>
+  </div>
+  <div class="grow" style="display:flex;align-items:center">
+    <div class="row" style="grid-template-columns:1fr 1fr;width:100%">
+      <div class="card"><div class="label">Ceiling for every schedule</div><div class="eq" style="font-size:44px;margin-top:6px">$\dfrac{m_{\text{eff}}}{N}\lesssim \dfrac{f\sigma}{\tau}$</div></div>
+      <div class="card"><div class="label">Measure it: copy-only control</div>
+        <div class="flow" style="gap:14px;margin-top:10px">
+          <div class="node" style="background:var(--band);font-size:22px;padding:16px 18px">no fresh data<span class="sub">KL term only</span></div>
+          <div class="arrow" style="font-size:30px">→</div>
+          <div class="node" style="background:var(--band);font-size:22px;padding:16px 18px">drift <span class="r">= $\tau_n^2$</span><span class="sub">exact copy stays put</span></div>
+        </div></div>
+    </div>
+  </div>
+  <aside class="notes">That assumed the new model inherits the old one exactly, and a neural network can't. Each generation loses a little in copying, tau-squared. It's a photocopy of a photocopy: the data remove only part of the inherited error, but the copy loss is added in full, and a growing anchor leans on the copy more and more. The result is a ceiling, about f sigma over tau, for every schedule. Copy loss is measurable, though. Train a control with no fresh data, only the anchor. An exact copy would stay put, so its drift is tau-squared.</aside>
+</section>
+
+<!-- 9 ─────────────────────────────── LM FROM SCRATCH -->
+<section class="slide" data-time="0:45">
+  <p class="eyebrow">TinyStories · 8.6M GPT · retrained from scratch</p>
+  <h2 class="hx">Copy loss caps the gain.</h2>
+  <div class="grow" style="display:grid;grid-template-columns:1fr 360px;gap:36px;margin-top:28px;min-height:0">
+    <div class="ph" style="padding:16px 20px 8px"><svg id="ch-scratch" class="chart" role="img" aria-label="TinyStories from scratch over 12 generations: anchored learners peak near 1.5N at generation 4 and decline under a 1.79N ceiling; the no-anchor learner falls to about 0.66N"></svg></div>
+    <div style="display:flex;flex-direction:column;justify-content:center;gap:24px">
+      <div class="card"><div class="stat">1.79<small>N</small></div><div class="stat-l">ceiling from measured<br>$\tau^2\approx0.09$ per generation</div></div>
+      <div class="card"><div class="stat" style="font-size:56px">0 <small>fitted params</small></div><div class="stat-l">prediction within 0.10N through gen 6</div></div>
+    </div>
+  </div>
+  <aside class="notes">Now a real network: an 8.6-million-parameter GPT on TinyStories, half fresh stories per generation, retrained from scratch each time. With no anchor, it degrades. The anchor, plus more epochs and extra KL contexts, reverses that, but both schedules peak around generation 4 and then fall. The copy-only control loses about 0.09 per generation, which caps any schedule at 1.79 N, the dashed line. Feeding that measured loss into the recursion, with zero fitted parameters, gives the dash-dot predictions. The bottleneck is the copy, not the schedule.</aside>
+</section>
+
+<!-- 10 ─────────────────────────────── THE FIX -->
+<section class="slide band" data-time="0:35">
+  <p class="eyebrow">The fix</p>
+  <h2 class="hx">Warm start, with matched dropout masks.</h2>
+  <div class="grow center">
+    <div class="row" style="grid-template-columns:1fr 1fr;width:100%;gap:36px">
+      <div class="card" style="padding:40px">
+        <div class="label">Standard: teacher in eval mode</div>
+        <div class="flow" style="justify-content:center;margin:26px 0 24px">
+          <div class="node" style="background:var(--band)">teacher<span class="sub">no dropout</span></div>
+          <div class="big-sym r">≠</div>
+          <div class="node" style="background:var(--band)">student<span class="sub">dropout mask $m$</span></div>
+        </div>
+        <h3 style="text-align:center">Anchor pushes the copy away</h3>
+      </div>
+      <div class="card hot" style="padding:40px">
+        <div class="label">Ours: teacher uses the student's mask</div>
+        <div class="flow" style="justify-content:center;margin:26px 0 24px">
+          <div class="node gold" style="background:#fff">teacher<span class="sub">dropout mask $m$</span></div>
+          <div class="big-sym g">=</div>
+          <div class="node gold" style="background:#fff">student<span class="sub">dropout mask $m$</span></div>
+        </div>
+        <h3 style="text-align:center">The copy is a fixed point</h3>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">So we need a better copy. Start each generation from its predecessor's weights, and an exact copy is there at initialization. But the standard teacher runs in eval mode, without dropout, while the student has dropout on. Even an identical student disagrees with it, so the anchor pushes the copy away. Our fix is to run the teacher with the student's exact dropout mask. Identical weights now give identical outputs, the KL is zero, and the copy is a fixed point, at no extra cost.</aside>
+</section>
+
+<!-- 11 ─────────────────────────────── RESULT -->
+<section class="slide" data-time="0:45">
+  <p class="eyebrow blue">Result</p>
+  <h2 class="hx">Beyond the plateau.</h2>
+  <div class="grow" style="display:grid;grid-template-columns:1fr 360px;gap:36px;margin-top:28px;min-height:0">
+    <div class="ph" style="padding:16px 20px 8px"><svg id="ch-warm" class="chart" role="img" aria-label="TinyStories growing anchor over 20 generations: warm start with matched masks rises to 3.44N; eval-mode teacher stalls near 2N; warm with no anchor reaches 2.2N; from scratch falls to 1.06N"></svg></div>
+    <div style="display:flex;flex-direction:column;justify-content:center;gap:24px">
+      <div class="card hot"><div class="stat g">3.44<small>N</small></div><div class="stat-l">gen 20, still rising<br>3 seeds: 3.40–3.47N</div></div>
+      <div class="card"><div class="stat" style="font-size:56px">$\eta_{20}=0.31$</div><div class="stat-l">theory 0.55: still slowly falling. <b style="color:var(--ink)">Open.</b></div></div>
+    </div>
+  </div>
+  <aside class="notes">With matched masks, the growing anchor improves through all 20 generations, on all three seeds, reaching 3.44 N. Every lossy version stalls: the eval-mode teacher near 2 N, and from scratch back to about 1 N. Warm start alone isn't the reason: with no anchor it reaches 2.2 N and its stories lose diversity. One caveat: efficiency is 0.31 against a predicted 0.55, and still slowly falling. We ruled out the copy, the learning rate and the anchor strength, so this is open.</aside>
+</section>
+
+<!-- 12 ─────────────────────────────── TAKEAWAYS -->
+<section class="slide band" data-time="0:25">
+  <p class="eyebrow">Takeaways</p>
+  <h2 class="hx">Two conditions to escape collapse.</h2>
+  <div class="grow" style="display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-top:36px;min-height:0">
+    <div style="display:flex;flex-direction:column;gap:28px;justify-content:center">
+      <div class="card hot"><div class="label">01</div><h3 style="font-size:44px">Trust grows with<br>the evidence.</h3></div>
+      <div class="card hot"><div class="label">02</div><h3 style="font-size:44px">Inheritance is faithful.</h3></div>
+    </div>
+    <div class="ph center" style="padding:10px 30px">
+      <table>
+        <tr><th></th><th class="c">avoids<br>degrading</th><th class="c">avoids<br>saturating</th><th class="c">avoids<br>$\eta\to0$</th></tr>
+        <tr><td>No anchor</td><td class="c n">✕</td><td class="c n">✕</td><td class="c n">✕</td></tr>
+        <tr><td>Constant anchor</td><td class="c y">✓</td><td class="c n">✕</td><td class="c n">✕</td></tr>
+        <tr><td>Growing, lossy copy</td><td class="c y">✓</td><td class="c n">✕</td><td class="c n">✕</td></tr>
+        <tr class="hi"><td><b>Growing, exact copy</b></td><td class="c y">✓</td><td class="c y">✓</td><td class="c y">✓</td></tr>
+        <tr><td>…in the LM, 20 gens</td><td class="c y">✓</td><td class="c y">✓</td><td class="c q">?</td></tr>
+      </table>
+    </div>
+  </div>
+  <aside class="notes">To sum up: a moderate anchor prevents degradation. Getting past saturation takes two conditions. Trust must grow with the evidence, and inheritance must be faithful. Where both hold, effective sample size grows linearly, with no stored data, no provenance labels and no verifier. Thank you.</aside>
+</section>
+
+<!-- ═════════════ BACKUP (not timed) ═════════════ -->
+<section class="slide" data-time="backup">
+  <p class="eyebrow">Backup · tractable models, full figure</p>
+  <h2 class="hx">Gaussian and logistic regression.</h2>
+  <div class="ph grow center" style="margin-top:28px"><img style="width:100%;height:auto" src="figs/fig_eta.png" alt="Paper figure: effective sample size and efficiency over 300 generations for the Gaussian and logistic regression."></div>
+  <aside class="notes">Gaussian: 13.1N at generation 300 against 13.0N predicted; logistic regression: 12.7N, efficiency 0.208 against 0.213 predicted. The constant anchor plateaus at 7.8N for the Gaussian (8.2N predicted) and 4.1N for logistic regression (4.4N predicted). With no anchor, risk is about 3 times the fresh-only level (theory 2.78).</aside>
+</section>
+
+<section class="slide" data-time="backup">
+  <p class="eyebrow">Backup · from scratch, full figure</p>
+  <h2 class="hx">Copy-only controls and prediction check.</h2>
+  <div class="ph grow center" style="margin-top:28px"><img style="width:100%;height:auto" src="figs/fig_lm.png" alt="Paper figure: from-scratch effective sample size, copy loss of four copy-only controls, and predicted versus measured effective sample size."></div>
+  <aside class="notes">Panel b: copy loss of the copy-only control for each of the four training forms. Panel c: across seven anchored learners, the copy-loss recursion is near the diagonal, while the exact-copy proposition (grey crosses) over-predicts all of them. After generation 6 the control drifts faster than the anchored learners, so the prediction falls too fast.</aside>
+</section>
+
+<section class="slide" data-time="backup">
+  <p class="eyebrow">Backup · warm start, full figure</p>
+  <h2 class="hx">All warm-start variants.</h2>
+  <div class="ph grow center" style="margin-top:28px"><img style="width:100%;height:auto" src="figs/fig_lm_warm.png" alt="Paper figure: effective sample size, efficiency and copy-only controls for warm-start variants over 20 generations."></div>
+  <aside class="notes">Ruled out as the cause of falling efficiency: peak learning rate 2–3×10⁻⁴ or doubled epochs (no gain), and an anchor capped at λ=4 (identical within 0.001 nats). With dropout off, the copy is exact but the learner overfits to 0.74N. The eval-mode learner peaks at 2.06N at generation 13 and ends at 1.96N.</aside>
+</section>
+
+</div>
+
+<div id="nav"><button id="prev" aria-label="Previous">‹</button><span id="count">1 / 12</span><button id="next" aria-label="Next">›</button></div>
+<div id="notes"><div class="t"><span id="ntime"></span><span id="clock">00:00</span></div><div id="ntext"></div></div>
+
+<script>
+/* ================= charts ================= */
+const NS='http://www.w3.org/2000/svg', C={gold:'#c08a1e',purple:'#5b4aa6',lilac:'#9d92cf',red:'#d9614a',slate:'#6b7a8f',grey:'#aeaeb2',ink:'#1d1d1f',ink2:'#6e6e73',hair:'#e8e8ed'};
+/* chart(id, spec): line chart with direct end labels. The x scale can be log. */
+function chart(id,o){
+  /* draw in the container's own CSS pixels, so chart text matches slide text and nothing is letterboxed */
+  const svg=document.getElementById(id), W=Math.round(svg.clientWidth)||1000, H=Math.round(svg.clientHeight)||560;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const L=o.L??84, R=o.R??190, T=o.T??20, B=o.B??70;
+  const tx=v=>o.xlog?Math.log(v):v;
+  const X=v=>L+(tx(v)-tx(o.x[0]))/(tx(o.x[1])-tx(o.x[0]))*(W-L-R);
+  const Y=v=>T+(1-(v-o.y[0])/(o.y[1]-o.y[0]))*(H-T-B);
+  const el=(n,a,txt,parent)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;(parent||svg).appendChild(e);return e};
+  const clip=el('clipPath',{id:id+'-clip'});el('rect',{x:L,y:T-4,width:W-L-R,height:H-T-B+8},null,clip);
+  (o.yticks||[]).forEach(v=>{el('line',{x1:L,x2:W-R,y1:Y(v),y2:Y(v),stroke:C.hair,'stroke-width':1.2});
+    el('text',{x:L-14,y:Y(v)+7,'text-anchor':'end','font-size':20,fill:C.ink2},o.yfmt?o.yfmt(v):v)});
+  (o.xticks||[]).forEach(v=>el('text',{x:X(v),y:H-B+32,'text-anchor':'middle','font-size':20,fill:C.ink2},o.xfmt?o.xfmt(v):v));
+  el('line',{x1:L,x2:W-R,y1:H-B,y2:H-B,stroke:'#d2d2d7','stroke-width':1.5});
+  if(o.xlabel)el('text',{x:(L+W-R)/2,y:H-10,'text-anchor':'middle','font-size':21,fill:C.ink},o.xlabel);
+  if(o.ylabel)el('text',{x:22,y:(T+H-B)/2,'text-anchor':'middle','font-size':21,fill:C.ink,transform:`rotate(-90 22 ${(T+H-B)/2})`},o.ylabel);
+  (o.hlines||[]).forEach(h=>{el('line',{x1:L,x2:W-R,y1:Y(h.y),y2:Y(h.y),stroke:h.color||C.grey,'stroke-width':h.w||2,'stroke-dasharray':h.dash||'6 6'});
+    if(h.label)el('text',{x:h.lx!=null?X(h.lx):L+12,y:Y(h.y)-10,'font-size':19,fill:h.color||C.ink2,'font-weight':h.bold?600:400},h.label)});
+  const labels=[];
+  (o.series||[]).forEach(s=>{
+    const pts=s.x.map((x,i)=>s.y[i]==null?null:[X(x),Y(s.y[i])]).filter(Boolean);
+    if(s.band){const up=s.x.map((x,i)=>[X(x),Y(s.band[1][i])]),lo=s.x.map((x,i)=>[X(x),Y(s.band[0][i])]).reverse();
+      el('polygon',{points:up.concat(lo).map(p=>p.join(',')).join(' '),fill:s.color,opacity:.18,'clip-path':`url(#${id}-clip)`})}
+    el('polyline',{points:pts.map(p=>p.join(',')).join(' '),fill:'none',stroke:s.color,'stroke-width':s.w||3,'stroke-linejoin':'round','stroke-linecap':'round','stroke-dasharray':s.dash||'',opacity:s.op??1,'clip-path':`url(#${id}-clip)`});
+    if(s.dots)pts.forEach(p=>el('circle',{cx:p[0],cy:p[1],r:s.dots,fill:s.color}));
+    if(s.label){const last=pts[pts.length-1];labels.push({s,y:Math.max(T+10,Math.min(H-B,last[1]))})}
+  });
+  labels.sort((a,b)=>a.y-b.y);
+  for(let i=1;i<labels.length;i++)if(labels[i].y-labels[i-1].y<(o.gap||46))labels[i].y=labels[i-1].y+(o.gap||46);
+  labels.forEach(l=>{el('text',{x:W-R+14,y:l.y+4,'font-size':21,'font-weight':600,fill:l.s.color},l.s.label);
+    if(l.s.sub)el('text',{x:W-R+14,y:l.y+26,'font-size':17,fill:C.ink2},l.s.sub)});
+  return {X,Y,el};
+}
+const D=window.DECK_DATA;
+const fmtN=(v,d=1)=>(v<1?v.toFixed(2):v.toFixed(d))+'N';
+const range=(a,b,s=1)=>{const r=[];for(let v=a;v<=b+1e-9;v+=s)r.push(+v.toFixed(6));return r};
+
+/* slide 3: measured learning curve; two learners' measured test loss at the same generation, read across */
+(function(){
+  const c=D.curve, invert=ce=>{const m=c.m_over_N,y=c.test_ce;for(let i=0;i<y.length-1;i++)if(ce<=y[i]&&ce>=y[i+1]){const t=(y[i]-ce)/(y[i]-y[i+1]);return Math.exp(Math.log(m[i])+t*(Math.log(m[i+1])-Math.log(m[i])))}};
+  const g=chart('ch-ess',{x:[0.25,4],xlog:true,y:[1.7,3.05],xticks:[0.25,0.5,1,2,4],xfmt:v=>v+'N',yticks:[1.8,2.0,2.2,2.4,2.6,2.8,3.0],yfmt:v=>v.toFixed(1),
+    xlabel:'real stories in a plain fit (measured, 9 sizes)',ylabel:'test loss',R:40,
+    series:[{x:c.m_over_N,y:c.test_ce,color:C.ink2,w:2,dots:7}]});
+  const x0=g.X(0.25), y0=g.Y(1.7);
+  [[c.unreg_ce,C.red,'no anchor'],[c.matched_ce,C.gold,'ours']].forEach(([ce,col,name])=>{
+    const m=invert(ce), x=g.X(m), y=g.Y(ce);
+    g.el('polyline',{points:`${x0},${y} ${x},${y} ${x},${y0}`,fill:'none',stroke:col,'stroke-width':3,'stroke-dasharray':'8 6'});
+    g.el('circle',{cx:x,cy:y,r:10,fill:col,stroke:'#fff','stroke-width':3});
+    g.el('text',{x:x0+12,y:y-12,'font-size':21,fill:col,'font-weight':600},`${name}, gen ${c.gen}: loss ${ce.toFixed(2)}`);
+    g.el('rect',{x:x-48,y:y0-46,width:96,height:36,rx:10,fill:col});
+    g.el('text',{x:x,y:y0-21,'font-size':21,'font-weight':600,fill:'#fff','text-anchor':'middle'},m.toFixed(2)+'N');
+  });
+})();
+
+/* slide 4: the levels, measured in the 5-D Gaussian; vanishing efficiency is theory only (never run) */
+(function(){
+  const g=D.gauss, x=g.n, last=k=>fmtN(g[k][g[k].length-1]);
+  const ch=chart('ch-levels',{x:[0,300],y:[0,14.5],xticks:[0,100,200,300],yticks:[0,1,4,7,10,13],yfmt:v=>v+'N',xlabel:'generation n',ylabel:'effective sample size',R:96,
+    hlines:[{y:1,color:C.ink2,dash:'2 5',w:1.5,label:'gen 0',lx:230}],
+    series:[
+      {x,y:x.map(k=>1+0.2*k),color:C.grey,w:2.5,dash:'4 6'},
+      {x,y:g.method2_growing,color:C.gold,w:4.5,label:last('method2_growing')},
+      {x,y:g.too_fast_theory,color:C.lilac,w:3.5,dash:'7 5',label:last('too_fast_theory')},
+      {x,y:g.method2,color:C.purple,w:3.5,label:last('method2')},
+      {x,y:g.mixed_unregularized,color:C.red,w:3.5,label:last('mixed_unregularized')},
+    ]});
+  const a=ch.X(30), b=ch.Y(1+0.2*30), ang=Math.atan2(ch.Y(1+0.2*40)-b, ch.X(40)-a)*180/Math.PI;
+  ch.el('text',{x:a+6,y:b-12,'font-size':19,fill:C.ink2,transform:`rotate(${ang} ${a+6} ${b-12})`},'all real data received');
+})();
+
+/* slide 7: logistic regression, 300 generations */
+(function(){
+  const g=D.logistic, x=g.n, last=k=>fmtN(g[k][g[k].length-1]);
+  chart('ch-gauss',{x:[0,300],y:[0,14],xticks:[0,100,200,300],yticks:[0,2,4,6,8,10,12,14],yfmt:v=>v+'N',xlabel:'generation n',ylabel:'effective sample size',
+    series:[
+      {x,y:g.method2_growing_theory,color:C.ink,w:2.5,dash:'3 6',label:'theory',sub:last('method2_growing_theory')},
+      {x,y:g.method2_growing,color:C.gold,w:4.5,label:'growing',sub:last('method2_growing')},
+      {x,y:g.method2_theory,color:C.purple,w:2,dash:'3 6',op:.6},
+      {x,y:g.method2,color:C.purple,w:3.5,label:'constant',sub:last('method2')+' (theory '+last('method2_theory')+')'},
+      {x,y:g.mixed_unregularized,color:C.red,w:3.5,label:'no anchor',sub:last('mixed_unregularized')},
+    ],gap:54,R:220});
+  document.getElementById('st-logit').innerHTML=g.method2_growing[g.n.length-1].toFixed(1)+'<small>N</small>';
+  document.getElementById('st-logit-th').textContent=last('method2_growing_theory');
+})();
+
+/* slide 9: TinyStories from scratch, 12 generations */
+(function(){
+  const s=D.scratch, x=s.n;
+  const g=chart('ch-scratch',{x:[0,12],y:[0.5,2.0],xticks:[0,2,4,6,8,10,12],yticks:[0.5,1.0,1.5,2.0],yfmt:v=>v.toFixed(1)+'N',xlabel:'generation n',ylabel:'effective sample size',
+    hlines:[{y:s.ceiling,color:C.ink,dash:'10 7',w:2.5,label:'ceiling for any schedule: '+s.ceiling.toFixed(2)+'N',bold:true},{y:1,color:C.ink2,dash:'2 5',w:1.5}],
+    series:[
+      {x,y:s.growing_pred,color:C.gold,w:2.5,dash:'10 5 2 5',op:.8},
+      {x,y:s.constant_pred,color:C.purple,w:2.5,dash:'10 5 2 5',op:.8},
+      {x,y:s.growing,color:C.gold,w:5,dots:5,label:'growing'},
+      {x,y:s.constant,color:C.purple,w:4,dots:4.5,label:'constant'},
+      {x,y:s.unreg,color:C.red,w:3.5,dots:4,label:'no anchor'},
+    ]});
+  g.el('text',{x:g.X(5.2),y:g.Y(0.9),'font-size':18,fill:C.ink2},'– · –  predicted from measured copy loss');
+})();
+
+/* slide 11: warm start, 20 generations */
+(function(){
+  const w=D.warm, x=w.n, last=k=>fmtN(w[k][w[k].length-1],2);
+  chart('ch-warm',{x:[0,20],y:[0.5,4.0],xticks:[0,5,10,15,20],yticks:[1,2,3,4],yfmt:v=>v+'N',xlabel:'generation n',ylabel:'effective sample size',R:230,
+    hlines:[{y:1,color:C.ink2,dash:'2 5',w:1.5}],
+    series:[
+      {x,y:w.theory,color:C.ink,w:2.5,dash:'3 6',label:'exact-copy theory',sub:'→ '+w.theory[w.theory.length-1].toFixed(1)+'N at gen 20'},
+      {x,y:w.matched,band:[w.matched_lo,w.matched_hi],color:C.gold,w:5.5,label:'matched masks',sub:last('matched')},
+      {x,y:w.noanchor,color:C.red,w:3,label:'no anchor',sub:last('noanchor')},
+      {x,y:w.evalmode,color:C.slate,w:3,label:'eval-mode teacher',sub:last('evalmode')},
+      {x,y:w.scratch,color:C.grey,w:3.5,label:'from scratch',sub:last('scratch')},
+    ],gap:50});
+})();
+
+/* ================= deck engine ================= */
+const slides=[...document.querySelectorAll('.slide')], stage=document.getElementById('stage');
+const timed=slides.filter(s=>s.dataset.time!=='backup').length;
+let i=0, t0=null;
+function fit(){const s=Math.min(innerWidth/1600,innerHeight/900);stage.style.transform=`translate(-50%,-50%) scale(${s})`;}
+function show(n){
+  i=Math.max(0,Math.min(slides.length-1,n));
+  slides.forEach((s,k)=>s.classList.toggle('on',k===i));
+  const s=slides[i], isB=s.dataset.time==='backup';
+  document.getElementById('count').textContent=isB?`backup ${i-timed+1}`:`${i+1} / ${timed}`;
+  document.getElementById('bar').style.width=(Math.min(i+1,timed)/timed*100)+'%';
+  document.getElementById('ntime').textContent=isB?'backup':`slide ${i+1} · target ${s.dataset.time}`;
+  document.getElementById('ntext').textContent=(s.querySelector('.notes')||{}).textContent||'';
+  history.replaceState(null,'','#'+(i+1));
+}
+addEventListener('keydown',e=>{
+  if(['ArrowRight','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();if(!t0)t0=Date.now();show(i+1)}
+  else if(['ArrowLeft','PageUp','Backspace'].includes(e.key)){e.preventDefault();show(i-1)}
+  else if(e.key==='Home')show(0); else if(e.key==='End')show(timed-1);
+  else if(e.key==='n'||e.key==='N')document.getElementById('notes').classList.toggle('on');
+  else if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
+  else if(e.key==='t'||e.key==='T'){t0=Date.now()}
+});
+document.getElementById('prev').onclick=()=>show(i-1);
+document.getElementById('next').onclick=()=>{if(!t0)t0=Date.now();show(i+1)};
+setInterval(()=>{if(!t0)return;const s=Math.floor((Date.now()-t0)/1000);document.getElementById('clock').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},500);
+addEventListener('resize',fit); fit();
+show((parseInt(location.hash.slice(1))||1)-1);
+const KX={delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false,ignoredClasses:['notes']};
+window.addEventListener('load',()=>{ if(window.renderMathInElement) document.querySelectorAll('.slide').forEach(s=>renderMathInElement(s,KX)); });
+</script>
+</body>
+</html>
