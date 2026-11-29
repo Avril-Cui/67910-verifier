@@ -1,4 +1,5 @@
 import hashlib
+import math
 import json
 from pathlib import Path
 
@@ -6,6 +7,12 @@ import numpy as np
 
 PAD, BOS, EOS = 0, 1, 2
 DATA_KEYS = ('dataset', 'split_seed', 'tokenizer_stories', 'vocab_size', 'length')
+# Optional data keys (prepare.py): recorded only when present, so TinyStories manifests stay valid.
+OPTIONAL_DATA_KEYS = ('dataset_config', 'unit', 'heldout_articles')
+
+
+def preparation(c):
+    return {k: c[k] for k in DATA_KEYS + tuple(k for k in OPTIONAL_DATA_KEYS if k in c)}
 STAGES = ('sweep', 'recursion')
 
 
@@ -305,20 +312,43 @@ def theory_meff(f, lam, n):
     return 1 / (rho ** (2 * n) + (1 - rho ** (2 * n)) * floor)
 
 
-def lossy_meff(f, lam, copy_loss):
-    """Prop. 3.1 recursion with a copying loss: V_n = (1 - f a)^2 (V_{n-1} + tau2_n) + a^2, V = N / m_eff.
+def lossy_meff(f, lam, copy_loss, noise=1.0):
+    """Prop. 3.1 recursion with a copying loss: V_n = (1 - f a)^2 (V_{n-1} + tau2_n) + a^2 s, V = N / m_eff.
 
     tau2_n is the per-generation increase of N/m_eff in a distillation-only control (no fresh data,
     KL only), i.e. what re-learning the previous model from scratch loses. tau2 = 0 gives Prop. 3.1.
+    s (`noise`) is the batch noise in V units: sigma^2 (f + (1 - f) / M) for synthetic multiplicity M
+    (see multiplicity_noise); the paper's setting M = 1 is s = 1.
     Returns m_eff / N for generations 0..len(copy_loss).
     """
     value, out = 1.0, [1.0]
     for n, tau2 in enumerate(copy_loss, start=1):
         strength = lam[n - 1] if isinstance(lam, (list, tuple)) else lam  # per-generation schedule allowed
         a = 1 / (1 + strength)
-        value = (1 - f * a) ** 2 * (value + tau2) + a * a
+        value = (1 - f * a) ** 2 * (value + tau2) + a * a * noise
         out.append(1 / value)
     return out
+
+
+def multiplicity_noise(f, multiplicity, sigma2=1.0):
+    """Batch noise s = sigma^2 (f + (1 - f) / M): fresh rows carry f sigma^2, the synthetic rows (total weight
+    1 - f, M samples per row) carry (1 - f) sigma^2 / M of pure noise. M = inf is an exact KL to the predecessor."""
+    return sigma2 * (f + (1 - f) / multiplicity)
+
+
+def effective_step(f, previous, current, noise=1.0, tau2=0.0):
+    """Invert one step of lossy_meff: the steps a with (1 - f a)^2 (V_prev + tau2) + a^2 s = V_cur.
+
+    Arguments are V = N / m_eff. Returns (short, long) roots, short <= a* <= long, where a* = f V' / (s + f^2 V')
+    (V' = V_prev + tau2) is the optimal step; (nan, nan) if V_cur is below the smallest attainable risk (the
+    generation beat the recursion's optimum). A step that undershoots is the short root."""
+    inherited = previous + tau2
+    A, B, C = f * f * inherited + noise, -2 * f * inherited, inherited - current
+    disc = B * B - 4 * A * C
+    if disc < 0:
+        return math.nan, math.nan
+    root = math.sqrt(disc)
+    return (-B - root) / (2 * A), (-B + root) / (2 * A)
 
 
 def plateau_meff(f, lam, tau2):
@@ -360,7 +390,7 @@ def model_config(c):
 def check_data(c, data, verify=False, required=0):
     data = Path(data)
     manifest = read(data / 'manifest.json')
-    if manifest['preparation'] != {k: c[k] for k in DATA_KEYS}:
+    if manifest['preparation'] != preparation(c):
         raise ValueError('Prepared dataset/tokenizer differs from this configuration.')
     for split in ('train', 'validation', 'test'):
         ids = np.load(data / f'{split}.npy', mmap_mode='r')
