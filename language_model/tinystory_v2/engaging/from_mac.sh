@@ -5,6 +5,8 @@
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" fetch  [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc]  # figures + summary -> reports/
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch diversity  # precision/recall of the saved generations
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch diagnose   # where the learners fall short (saved models, no training)
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch adaptive_probe       # paired g6 probe, seed 3100
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch adaptive_replicates  # unchanged replication, seeds 3101/3102
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch fig4       # evalmode20 + growing20 + control20 together
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch batch      # batch0 + batch6 together (the batch-size test)
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch level      # level_ref2 + level_ref3 + level_arch + level_six together
@@ -62,11 +64,14 @@ case "$WHICH" in
   ewc_strong) RUN="ts2-ewc-strong-f50" ;;
   level_ewc) RUN="ts2-level-ewc" ;;
   diagnose) RUN="ts2-diagnose" ;;
+  ensemble) RUN="ts2-ensemble" ;;
+  adaptive_probe) RUN="ts2-adaptive-probe-g6-v1" ;;
+  adaptive_replicates) RUN="ts2-adaptive-replicates-g6-v1" ;;
   # Fetch only: the warm start with student dropout off (seed 3100), run before the cleanup. Its configuration is
   # config_warm_nodrop.json in the git tag pre-cleanup; the run folder is still in the pool.
   warmnodrop) RUN="ts2-warmnodrop-f50" ;;
   diversity) RUN="ts2-diversity" ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, kltemp, contexts, epochs, oracles, smallsweep, small, batch0, batch6, batch, level_ref2, level_ref3, level_arch, level_six, level, fixes, level2_ref2, level2_six, level_fresh, levelmore, ewc, constlam, level_recipe, ewc_strong, level_ewc, diversity, diagnose, temperature" >&2; exit 2 ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, kltemp, contexts, epochs, oracles, smallsweep, small, batch0, batch6, batch, level_ref2, level_ref3, level_arch, level_six, level, fixes, level2_ref2, level2_six, level_fresh, levelmore, ewc, constlam, level_recipe, ewc_strong, level_ewc, diversity, diagnose, ensemble, temperature" >&2; exit 2 ;;
 esac
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 mkdir -p "$HOME/.ssh"
@@ -100,11 +105,23 @@ case "$ACTION" in
   fetch)
     connect
     mkdir -p "$REPO/reports"
+    if [ "$WHICH" = adaptive_probe ] || [ "$WHICH" = adaptive_replicates ]; then
+      for file in summary.json summary.md; do
+        scp "${OPTS[@]}" -q "$HOST:orcd/pool/recursive-lm/$RUN/$file" "$REPO/reports/tinystory_${WHICH}_$file"
+        echo "saved reports/tinystory_${WHICH}_$file"
+      done
+      exit 0
+    fi
     if [ "$WHICH" = diversity ]; then
       for file in diversity.json diversity.png; do
         scp "${OPTS[@]}" -q "$HOST:orcd/pool/recursive-lm/$RUN/$file" "$REPO/reports/tinystory_$file" \
           && echo "saved reports/tinystory_$file"
       done
+      exit 0
+    fi
+    if [ "$WHICH" = ensemble ]; then
+      scp "${OPTS[@]}" -q "$HOST:orcd/pool/recursive-lm/$RUN/ensemble.json" "$REPO/reports/tinystory_ensemble.json" \
+        && echo "saved reports/tinystory_ensemble.json"
       exit 0
     fi
     if [ "$WHICH" = diagnose ]; then

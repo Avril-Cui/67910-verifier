@@ -1,0 +1,1216 @@
+{
+  "scope": "Read-only numerical audit of saved reports; no LM retraining or checkpoint evaluation.",
+  "date": "2026-11-29",
+  "level_probes": [
+    {
+      "report": "tinystory_level_ref2_summary.json",
+      "variant": "wlref2_n025",
+      "start_meff": 1.9999999999999982,
+      "end_meff": 2.2403239052171844,
+      "fresh_over_N": 0.25,
+      "gain_per_fresh": 0.9612956208687446,
+      "delta_nll": -0.03350031896563177,
+      "fresh_start": 20000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_level_ref2_summary.json",
+      "variant": "wlref2_n05",
+      "start_meff": 1.9999999999999982,
+      "end_meff": 2.443295021453934,
+      "fresh_over_N": 0.5,
+      "gain_per_fresh": 0.8865900429078719,
+      "delta_nll": -0.059104455276117296,
+      "fresh_start": 20000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_level_ref2_summary.json",
+      "variant": "wlref2_n1",
+      "start_meff": 1.9999999999999982,
+      "end_meff": 2.8206964507726764,
+      "fresh_over_N": 1.0,
+      "gain_per_fresh": 0.8206964507726782,
+      "delta_nll": -0.10150969157650458,
+      "fresh_start": 20000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_level_ref3_summary.json",
+      "variant": "wlref3_n025",
+      "start_meff": 3.000000000000001,
+      "end_meff": 3.237804479921841,
+      "fresh_over_N": 0.25,
+      "gain_per_fresh": 0.9512179196873607,
+      "delta_nll": -0.020644383712819847,
+      "fresh_start": 30000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_level_ref3_summary.json",
+      "variant": "wlref3_n05",
+      "start_meff": 3.000000000000001,
+      "end_meff": 3.4485952423808857,
+      "fresh_over_N": 0.5,
+      "gain_per_fresh": 0.8971904847617695,
+      "delta_nll": -0.03771331357093577,
+      "fresh_start": 30000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_level_arch_summary.json",
+      "variant": "wlarch_n025",
+      "start_meff": 2.160151001788436,
+      "end_meff": 2.406535190325612,
+      "fresh_over_N": 0.25,
+      "gain_per_fresh": 0.9855367541487041,
+      "delta_nll": -0.03188738725414564,
+      "fresh_start": 25000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_level_arch_summary.json",
+      "variant": "wlarch_n05",
+      "start_meff": 2.160151001788436,
+      "end_meff": 2.6151903970385524,
+      "fresh_over_N": 0.5,
+      "gain_per_fresh": 0.9100787905002328,
+      "delta_nll": -0.05643513839384773,
+      "fresh_start": 25000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_level_arch_summary.json",
+      "variant": "wlarch_n1",
+      "start_meff": 2.160151001788436,
+      "end_meff": 2.9867804588757236,
+      "fresh_over_N": 1.0,
+      "gain_per_fresh": 0.8266294570872876,
+      "delta_nll": -0.09565867649000626,
+      "fresh_start": 25000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_level_six_summary.json",
+      "variant": "wlsix_n025",
+      "start_meff": 2.062179946623691,
+      "end_meff": 2.187571670225042,
+      "fresh_over_N": 0.25,
+      "gain_per_fresh": 0.5015668944054035,
+      "delta_nll": -0.017426763952358204,
+      "fresh_start": 40000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_level_six_summary.json",
+      "variant": "wlsix_n05",
+      "start_meff": 2.062179946623691,
+      "end_meff": 2.3120546487183953,
+      "fresh_over_N": 0.5,
+      "gain_per_fresh": 0.4997494041894086,
+      "delta_nll": -0.033765923135260056,
+      "fresh_start": 40000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_level2_ref2_summary.json",
+      "variant": "wl2ref2_n025",
+      "start_meff": 1.9999999999999982,
+      "end_meff": 2.2405401071730133,
+      "fresh_over_N": 0.25,
+      "gain_per_fresh": 0.9621604286920604,
+      "delta_nll": -0.033528808358990636,
+      "fresh_start": 20000,
+      "seed": [
+        3101
+      ]
+    },
+    {
+      "report": "tinystory_level2_ref2_summary.json",
+      "variant": "wl2ref2_n05",
+      "start_meff": 1.9999999999999982,
+      "end_meff": 2.4498569903691214,
+      "fresh_over_N": 0.5,
+      "gain_per_fresh": 0.8997139807382464,
+      "delta_nll": -0.05989628366484223,
+      "fresh_start": 20000,
+      "seed": [
+        3101
+      ]
+    },
+    {
+      "report": "tinystory_level2_six_summary.json",
+      "variant": "wl2six_n025",
+      "start_meff": 2.0684335207790516,
+      "end_meff": 2.1956871011286303,
+      "fresh_over_N": 0.25,
+      "gain_per_fresh": 0.5090143213983147,
+      "delta_nll": -0.01762604410996893,
+      "fresh_start": 40000,
+      "seed": [
+        3101
+      ]
+    },
+    {
+      "report": "tinystory_level2_six_summary.json",
+      "variant": "wl2six_n05",
+      "start_meff": 2.0684335207790516,
+      "end_meff": 2.323514853338707,
+      "fresh_over_N": 0.5,
+      "gain_per_fresh": 0.510162665119311,
+      "delta_nll": -0.03433174153898633,
+      "fresh_start": 40000,
+      "seed": [
+        3101
+      ]
+    },
+    {
+      "report": "tinystory_level_recipe_summary.json",
+      "variant": "wlrec_n025",
+      "start_meff": 2.133722542727815,
+      "end_meff": 2.401118608206698,
+      "fresh_over_N": 0.25,
+      "gain_per_fresh": 1.0695842619155336,
+      "delta_nll": -0.03485638677617575,
+      "fresh_start": 35000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_level_recipe_summary.json",
+      "variant": "wlrec_n05",
+      "start_meff": 2.133722542727815,
+      "end_meff": 2.634158836700322,
+      "fresh_over_N": 0.5,
+      "gain_per_fresh": 1.0008725879450147,
+      "delta_nll": -0.062202978717879054,
+      "fresh_start": 35000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_level_fresh_summary.json",
+      "variant": "wlfresh_n025",
+      "start_meff": 2.572635420679515,
+      "end_meff": 2.6712878254122754,
+      "fresh_over_N": 0.25,
+      "gain_per_fresh": 0.3946096189310424,
+      "delta_nll": -0.01110933183137952,
+      "fresh_start": 40000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_level_fresh_summary.json",
+      "variant": "wlfresh_n05",
+      "start_meff": 2.572635420679515,
+      "end_meff": 2.771025221795491,
+      "fresh_over_N": 0.5,
+      "gain_per_fresh": 0.39677960223195274,
+      "delta_nll": -0.0219313555459677,
+      "fresh_start": 40000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_level_ewc_summary.json",
+      "variant": "wlewc_n025",
+      "start_meff": 2.2158763013239624,
+      "end_meff": 2.3746377451423215,
+      "fresh_over_N": 0.25,
+      "gain_per_fresh": 0.6350457752734364,
+      "delta_nll": -0.020428774241243453,
+      "fresh_start": 40000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_level_ewc_summary.json",
+      "variant": "wlewc_n05",
+      "start_meff": 2.2158763013239624,
+      "end_meff": 2.5209248985794255,
+      "fresh_over_N": 0.5,
+      "gain_per_fresh": 0.6100971945109261,
+      "delta_nll": -0.03807769835209096,
+      "fresh_start": 40000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_batch0_summary.json",
+      "variant": "wb0_n0125",
+      "start_meff": 0.9992346945462477,
+      "end_meff": 1.1181091151757987,
+      "fresh_over_N": 0.125,
+      "gain_per_fresh": 0.950995365036408,
+      "delta_nll": -0.043350702224607573,
+      "fresh_start": 10000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_batch0_summary.json",
+      "variant": "wb0_n025",
+      "start_meff": 0.9992346945462477,
+      "end_meff": 1.2184772429079351,
+      "fresh_over_N": 0.25,
+      "gain_per_fresh": 0.8769701934467498,
+      "delta_nll": -0.07646089527944566,
+      "fresh_start": 10000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_batch0_summary.json",
+      "variant": "wb0_n05",
+      "start_meff": 0.9992346945462477,
+      "end_meff": 1.4004850354502612,
+      "fresh_over_N": 0.5,
+      "gain_per_fresh": 0.8025006818080269,
+      "delta_nll": -0.13008274388889074,
+      "fresh_start": 10000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_batch0_summary.json",
+      "variant": "wb0_n1",
+      "start_meff": 0.9992346945462477,
+      "end_meff": 1.7415435204347294,
+      "fresh_over_N": 1.0,
+      "gain_per_fresh": 0.7423088258884817,
+      "delta_nll": -0.2095295571598399,
+      "fresh_start": 10000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_batch0_summary.json",
+      "variant": "wb0_n2",
+      "start_meff": 0.9992346945462477,
+      "end_meff": 2.4408465258842944,
+      "fresh_over_N": 2.0,
+      "gain_per_fresh": 0.7208059156690234,
+      "delta_nll": -0.31746358436576827,
+      "fresh_start": 10000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_batch6_summary.json",
+      "variant": "wb6_n0125",
+      "start_meff": 2.062179946623691,
+      "end_meff": 2.1259964988879325,
+      "fresh_over_N": 0.125,
+      "gain_per_fresh": 0.5105324181139324,
+      "delta_nll": -0.008997613391984238,
+      "fresh_start": 40000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_batch6_summary.json",
+      "variant": "wb6_n025",
+      "start_meff": 2.062179946623691,
+      "end_meff": 2.187577373854711,
+      "fresh_over_N": 0.25,
+      "gain_per_fresh": 0.5015897089240795,
+      "delta_nll": -0.017427533691930064,
+      "fresh_start": 40000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_batch6_summary.json",
+      "variant": "wb6_n05",
+      "start_meff": 2.062179946623691,
+      "end_meff": 2.3113958142762865,
+      "fresh_over_N": 0.5,
+      "gain_per_fresh": 0.498431735305191,
+      "delta_nll": -0.03368178450535275,
+      "fresh_start": 40000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_batch6_summary.json",
+      "variant": "wb6_n1",
+      "start_meff": 2.062179946623691,
+      "end_meff": 2.5674057129106105,
+      "fresh_over_N": 1.0,
+      "gain_per_fresh": 0.5052257662869195,
+      "delta_nll": -0.06469366071562721,
+      "fresh_start": 40000,
+      "seed": [
+        3100
+      ]
+    },
+    {
+      "report": "tinystory_batch6_summary.json",
+      "variant": "wb6_n2",
+      "start_meff": 2.062179946623691,
+      "end_meff": 3.0989763110273643,
+      "fresh_over_N": 2.0,
+      "gain_per_fresh": 0.5183981822018366,
+      "delta_nll": -0.11944972509868568,
+      "fresh_start": 40000,
+      "seed": [
+        3100
+      ]
+    }
+  ],
+  "reference_curve_fits": {
+    "all_sizes": {
+      "source": "tinystory_diagnose.json/reference",
+      "x": "m/N",
+      "sizes": [
+        2500,
+        3750,
+        5000,
+        7500,
+        10000,
+        15000,
+        20000,
+        30000,
+        40000
+      ],
+      "inverse_size": {
+        "offset": 1.8040397143418985,
+        "amplitude": 0.32862450506031715,
+        "rmse": 0.08486277965731256
+      },
+      "power": {
+        "offset": 1.1368397828002224,
+        "amplitude": 1.07503151088132,
+        "exponent": 0.39755227301702717,
+        "rmse": 0.0029194455814618527
+      },
+      "caveat": "Descriptive fit on this finite range; offset is not an identified entropy or asymptotic floor."
+    },
+    "N_to_4N": {
+      "source": "tinystory_diagnose.json/reference",
+      "x": "m/N",
+      "sizes": [
+        10000,
+        15000,
+        20000,
+        30000,
+        40000
+      ],
+      "inverse_size": {
+        "offset": 1.6310244813745718,
+        "amplitude": 0.6000633035270787,
+        "rmse": 0.020546490743935532
+      },
+      "power": {
+        "offset": 1.0644362603915196,
+        "amplitude": 1.1466000973837802,
+        "exponent": 0.3656273361004323,
+        "rmse": 0.0011914147957511564
+      },
+      "caveat": "Descriptive fit on this finite range; offset is not an identified entropy or asymptotic floor."
+    }
+  },
+  "warm_trajectories": {
+    "warmmatch": {
+      "seeds": 1,
+      "seeds_per_generation": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "test_nll": [
+        2.2110798002422425,
+        2.1181287707306895,
+        2.062959847160511,
+        2.023868992076549,
+        1.9918804303433812,
+        1.9661526718260978,
+        1.9433858745827064,
+        1.924764679100674,
+        1.9082264271161273,
+        1.8931652026626327,
+        1.879632590706653,
+        1.867861483743317,
+        1.8566842398888093,
+        1.8463534522309644,
+        1.837314022341716,
+        1.8285972690867964,
+        1.8208343992307696,
+        1.8137517342390563,
+        1.8072275356223735,
+        1.801013860332529,
+        1.7950707620459683
+      ],
+      "standard_error": null,
+      "measured_meff_over_N": [
+        0.9992346945462477,
+        1.2717764880960034,
+        1.467628844317782,
+        1.635428825135495,
+        1.7896309511374326,
+        1.9241389511484885,
+        2.062179946623691,
+        2.1964401061360412,
+        2.322993776077332,
+        2.4445782210743423,
+        2.559240837033313,
+        2.663343023861383,
+        2.766110002459809,
+        2.864617268968926,
+        2.9536845120517254,
+        3.0460586366783162,
+        3.134698916335292,
+        3.217820691198943,
+        3.2963372589697397,
+        3.372897334154925,
+        3.447786720754444
+      ],
+      "theory_meff_over_N": [
+        1.0,
+        1.25,
+        1.5,
+        1.75,
+        2.0,
+        2.25,
+        2.5,
+        2.75,
+        3.0,
+        3.25,
+        3.5,
+        3.75,
+        4.0,
+        4.25,
+        4.5,
+        4.75,
+        5.0,
+        5.25,
+        5.5,
+        5.75,
+        6.0
+      ],
+      "predicted_test_nll": [
+        2.2107288768743905,
+        2.1247810802651768,
+        2.0545566171851886,
+        1.9998305465677368,
+        1.95242466791313,
+        1.9176519934712088,
+        1.886546776242042,
+        1.858408684581665,
+        1.8327206195055492,
+        1.8110588018951372,
+        1.7910030913509758,
+        1.7723316715301412,
+        1.7548657247329666,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "control": "wmcp",
+      "copy_loss": [
+        -0.0001781985126778629,
+        -6.197154368403623e-05,
+        -0.00012497029315738928,
+        -7.065319265486814e-05,
+        9.355323157822504e-06,
+        0.00013020584884215758,
+        -0.00013331199320687492,
+        9.468266917944668e-05,
+        -0.00012792913123416128,
+        -1.293352992537411e-05,
+        -2.408963775035744e-05,
+        -2.884133528413546e-05,
+        0.00011567553894831217,
+        -0.00021777146008594706,
+        -7.087066561384248e-07,
+        -0.00016383692886035028,
+        -4.554906376319501e-05,
+        -2.18061318068008e-05,
+        -0.00018550268471084763,
+        -0.00033333287654357946
+      ],
+      "lossy_meff_over_N": [
+        1.0,
+        1.2501782239200676,
+        1.5002750794862503,
+        1.7505563890495062,
+        2.0007728861729346,
+        2.250735406606348,
+        2.5000760015198207,
+        2.7509094998638575,
+        3.0001931739191923,
+        3.251345080121472,
+        3.5014817611256124,
+        3.751777073866846,
+        4.002183004139018,
+        4.25033103057073,
+        4.504268546948073,
+        4.7542827110104575,
+        5.007988165605142,
+        5.2591300003401384,
+        5.509732373137815,
+        5.765367600492599,
+        6.026463664724341
+      ],
+      "lossy_predicted_test_nll": [
+        2.2107288768743905,
+        2.1247261672327857,
+        2.0544915179406273,
+        1.9997176916944581,
+        1.9523106017083953,
+        1.9175555152260153,
+        1.8865378013131113,
+        1.8583110612805585,
+        1.83270319396024,
+        1.810946819935966,
+        1.7908885423356111,
+        1.7722034548720156,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    "warmmatch2": {
+      "seeds": 1,
+      "seeds_per_generation": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "test_nll": [
+        2.2062816353934798,
+        2.1169180809920247,
+        2.061831625649164,
+        2.0214782046682713,
+        1.9902427879600704,
+        1.9643650397053793,
+        1.9424919529935347,
+        1.9237377302609338,
+        1.9074244104002551,
+        1.8924747428807984,
+        1.879316315777384,
+        1.866941957591205,
+        1.85571745037261,
+        1.8458270000244872,
+        1.8362937178668717,
+        1.8277211892031244,
+        1.8198554439919248,
+        1.8126144112908957,
+        1.8058126075648975,
+        1.7993354691552306,
+        1.7932987312597082
+      ],
+      "standard_error": null,
+      "measured_meff_over_N": [
+        1.011613147710932,
+        1.275780321317565,
+        1.4719340749665004,
+        1.6464794526428257,
+        1.797905337281942,
+        1.9338520907143495,
+        2.0684335207790516,
+        2.204093752480542,
+        2.329313035054487,
+        2.4503021591275433,
+        2.5619840101932048,
+        2.6716513273353577,
+        2.775183136411364,
+        2.869730053404076,
+        2.963910122034016,
+        3.055935339455091,
+        3.1460587318424325,
+        3.2313721299280647,
+        3.313616659919554,
+        3.3938804797288706,
+        3.4704363529304056
+      ],
+      "theory_meff_over_N": [
+        1.0,
+        1.25,
+        1.5,
+        1.75,
+        2.0,
+        2.25,
+        2.5,
+        2.75,
+        3.0,
+        3.25,
+        3.5,
+        3.75,
+        4.0,
+        4.25,
+        4.5,
+        4.75,
+        5.0,
+        5.25,
+        5.5,
+        5.75,
+        6.0
+      ],
+      "predicted_test_nll": [
+        2.2107288768743905,
+        2.1247810802651768,
+        2.0545566171851886,
+        1.9998305465677368,
+        1.95242466791313,
+        1.9176519934712088,
+        1.886546776242042,
+        1.858408684581665,
+        1.8327206195055492,
+        1.8110588018951372,
+        1.7910030913509758,
+        1.7723316715301412,
+        1.7548657247329666,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    "warmmatch3": {
+      "seeds": 1,
+      "seeds_per_generation": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "test_nll": [
+        2.21763961342225,
+        2.1284885421307678,
+        2.0728400538776164,
+        2.031527501273479,
+        1.9995693476393472,
+        1.973326347799995,
+        1.9507742638797634,
+        1.931098958586151,
+        1.9141843174948108,
+        1.8992654926047936,
+        1.885563846064582,
+        1.8733168696196785,
+        1.8613916307719722,
+        1.851378555944004,
+        1.8421031568586406,
+        1.8337821456788979,
+        1.8260160027367154,
+        1.8183425197349488,
+        1.8117473741542165,
+        1.8050919101102372,
+        1.7989710967892298
+      ],
+      "standard_error": null,
+      "measured_meff_over_N": [
+        0.9850361518684958,
+        1.2380257640875842,
+        1.4304604687492541,
+        1.6005267594997497,
+        1.7512880134271298,
+        1.8856488591098082,
+        2.0112119048644894,
+        2.149815998941011,
+        2.2765839030570034,
+        2.3945839939478675,
+        2.5083373973345955,
+        2.6145799784701858,
+        2.7223541103636815,
+        2.8162707260941175,
+        2.906156679254773,
+        2.989232470693903,
+        3.0752511013807173,
+        3.1636957595595576,
+        3.2417413819923624,
+        3.3224527581034082,
+        3.3984530590914344
+      ],
+      "theory_meff_over_N": [
+        1.0,
+        1.25,
+        1.5,
+        1.75,
+        2.0,
+        2.25,
+        2.5,
+        2.75,
+        3.0,
+        3.25,
+        3.5,
+        3.75,
+        4.0,
+        4.25,
+        4.5,
+        4.75,
+        5.0,
+        5.25,
+        5.5,
+        5.75,
+        6.0
+      ],
+      "predicted_test_nll": [
+        2.2107288768743905,
+        2.1247810802651768,
+        2.0545566171851886,
+        1.9998305465677368,
+        1.95242466791313,
+        1.9176519934712088,
+        1.886546776242042,
+        1.858408684581665,
+        1.8327206195055492,
+        1.8110588018951372,
+        1.7910030913509758,
+        1.7723316715301412,
+        1.7548657247329666,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    }
+  },
+  "implied_copy_residual_at_zero_copy_control": [
+    {
+      "generation": 1,
+      "meff_increment": 0.2725417935497557,
+      "residual": -0.02216950329445866,
+      "interpretation": "Model discrepancy, not identified physical copy loss."
+    },
+    {
+      "generation": 2,
+      "meff_increment": 0.19585235622177866,
+      "residual": 0.03487281318504509,
+      "interpretation": "Model discrepancy, not identified physical copy loss."
+    },
+    {
+      "generation": 6,
+      "meff_increment": 0.13804099547520243,
+      "residual": 0.029575574441494723,
+      "interpretation": "Model discrepancy, not identified physical copy loss."
+    },
+    {
+      "generation": 12,
+      "meff_increment": 0.1027669785984262,
+      "residual": 0.01808199236784369,
+      "interpretation": "Model discrepancy, not identified physical copy loss."
+    },
+    {
+      "generation": 20,
+      "meff_increment": 0.07488938659951883,
+      "residual": 0.011767949252274756,
+      "interpretation": "Model discrepancy, not identified physical copy loss."
+    }
+  ],
+  "calibration": {
+    "matched/s3100/g06": {
+      "test_nll": 1.9433858643511388,
+      "test_nll_calibrated": 1.938214072653414,
+      "meff": 2.0621800427666477,
+      "meff_calibrated": 1.9888163276169264,
+      "best_temperature": 1.05
+    },
+    "matched/s3100/g20": {
+      "test_nll": 1.7950707739099772,
+      "test_nll_calibrated": 1.794763212793667,
+      "meff": 3.4477865711716613,
+      "meff_calibrated": 3.3075370430039546,
+      "best_temperature": 1.05
+    }
+  },
+  "ensemble": {
+    "sources": [
+      [
+        "ts2-warmmatch-f50",
+        3100
+      ],
+      [
+        "ts2-warmmatch2-f50",
+        3101
+      ],
+      [
+        "ts2-warmmatch3-f50",
+        3102
+      ]
+    ],
+    "task": "wm_grow",
+    "stories": 10000,
+    "generations": {
+      "0": {
+        "single_nll": [
+          2.2110797899854577,
+          2.206281640981886,
+          2.2176396137600776
+        ],
+        "mixture_nll": [
+          2.037568558051757,
+          1.978995139483347
+        ],
+        "product_nll": [
+          2.037368918757651,
+          1.9854285188550536
+        ],
+        "single_meff": [
+          0.9992347169060265,
+          1.0116131330334348,
+          0.9850361511424964
+        ],
+        "mixture_meff": [
+          1.573522191080934,
+          1.8557785459585674
+        ],
+        "product_meff": [
+          1.574407290776394,
+          1.8224522203859899
+        ],
+        "mean_single_meff": 0.9979553868974306
+      },
+      "1": {
+        "single_nll": [
+          2.118128758574169,
+          2.1169180780584322,
+          2.1284885251437524
+        ],
+        "mixture_nll": [
+          1.9753715664115248,
+          1.9270050019895313
+        ],
+        "product_nll": [
+          1.9735466126031826,
+          1.9307041316935631
+        ],
+        "single_meff": [
+          1.271776528235293,
+          1.2757803310344114,
+          1.2380258186880513
+        ],
+        "mixture_meff": [
+          1.874817040665479,
+          2.179835527749676
+        ],
+        "product_meff": [
+          1.884479299431497,
+          2.152693020416369
+        ],
+        "mean_single_meff": 1.261746580815494
+      },
+      "3": {
+        "single_nll": [
+          2.023868990064791,
+          2.0214782130242797,
+          2.0315275004345614
+        ],
+        "mixture_nll": [
+          1.9062882973392703,
+          1.8667452757169691
+        ],
+        "product_nll": [
+          1.9035072688886052,
+          1.867864224067765
+        ],
+        "single_meff": [
+          1.635428834402911,
+          1.646479413889733,
+          1.6005267632818518
+        ],
+        "mixture_meff": [
+          2.338294144089246,
+          2.6734317923254878
+        ],
+        "product_meff": [
+          2.360424905267754,
+          2.6633183025375637
+        ],
+        "mean_single_meff": 1.6273599816811368
+      },
+      "6": {
+        "single_nll": [
+          1.9433858643511388,
+          1.9424919619181056,
+          1.9507742731795235
+        ],
+        "mixture_nll": [
+          1.8454669015476193,
+          1.8128116393625224
+        ],
+        "product_nll": [
+          1.8421701658238112,
+          1.8124115415033162
+        ],
+        "single_meff": [
+          2.0621800180919827,
+          2.068433458251193,
+          2.011211841510464
+        ],
+        "mixture_meff": [
+          2.873232502793648,
+          3.2290180330172547
+        ],
+        "product_meff": [
+          2.905497129901863,
+          3.233795356459153
+        ],
+        "mean_single_meff": 2.0471137811187896
+      },
+      "12": {
+        "single_nll": [
+          1.8566842396148753,
+          1.855717451734615,
+          1.8613916190481192
+        ],
+        "mixture_nll": [
+          1.7779267098703608,
+          1.7512145676899997
+        ],
+        "product_nll": [
+          1.7744130537248874,
+          1.7497617834801178
+        ],
+        "single_meff": [
+          2.7661100050264222,
+          2.775183123608262,
+          2.7223542184721294
+        ],
+        "mixture_meff": [
+          3.673267457684972,
+          null
+        ],
+        "product_meff": [
+          3.7212696454070313,
+          null
+        ],
+        "mean_single_meff": 2.7544522117345114
+      },
+      "20": {
+        "single_nll": [
+          1.7950707739099772,
+          1.793298736825144,
+          1.7989711016102075
+        ],
+        "mixture_nll": [
+          1.7285616039246858,
+          1.7065170316211216
+        ],
+        "product_nll": [
+          1.7251531070704724,
+          1.7043723670893156
+        ],
+        "single_meff": [
+          3.4477865696077212,
+          3.470436281561319,
+          3.3984529985513166
+        ],
+        "mixture_meff": [
+          null,
+          null
+        ],
+        "product_meff": [
+          null,
+          null
+        ],
+        "mean_single_meff": 3.4387603100916078
+      }
+    }
+  },
+  "controls_at_g6": {
+    "oracles": {
+      "KL growing $\\lambda_n=(1+nf)/f-1$ (warm start, +2N KL contexts, 2x epochs, lr 0.0001 cosine, matched dropout masks, wd 0, AdamW state carried, fresh rows only) [wo_fresh]": {
+        "meff": 2.572635420679515,
+        "nll": 1.878091460347568
+      },
+      "KL growing $\\lambda_n=(1+nf^2)/f-1$ (warm start, +2N KL contexts, 2x epochs, lr 0.0001 cosine, matched dropout masks, wd 0, AdamW state carried, previous real stories as KL contexts) [wr_prev]": {
+        "meff": 2.067167163613741,
+        "nll": 1.9426727548868215
+      },
+      "All real data so far, no anchor (warm start, early stopping) [wo_cumulative]": {
+        "meff": 3.636809271919226,
+        "nll": 1.7806261881528476
+      },
+      "All real data so far, no anchor (warm start, 2x epochs, lr 0.0001 cosine, wd 0, AdamW state carried, fixed epochs) [wo_recipe]": {
+        "meff": 2.4851953873203487,
+        "nll": 1.8883002589557416
+      }
+    },
+    "fixes": {
+      "KL growing $\\lambda_n=(1+nf^2)/f-1$ (warm start, +2N KL contexts, 2x epochs, lr 0.0001 cosine, matched dropout masks, wd 0.1, AdamW state carried) [wx_wd]": {
+        "meff": 2.0729863134289466,
+        "nll": 1.9418428492196023
+      },
+      "KL growing $\\lambda_n=(1+nf^2)/f-1$ (warm start, +2N KL contexts, 2x epochs, lr 0.0001 cosine, matched dropout masks, wd 0, AdamW state carried, shrink 0.9, perturb 0.01) [wx_sp9]": {
+        "meff": 2.0629135695926872,
+        "nll": 1.9432808660782805
+      },
+      "KL growing $\\lambda_n=(1+nf^2)/f-1$ (warm start, +2N KL contexts, 2x epochs, lr 0.0001 cosine, matched dropout masks, wd 0, AdamW state carried, shrink 0.7, perturb 0.01) [wx_sp7]": {
+        "meff": 1.8374179471665135,
+        "nll": 1.9825250754064876
+      },
+      "All real data so far, no anchor (warm start, 2x epochs, lr 0.0001 cosine, wd 0.1, AdamW state carried, fixed epochs) [wo_recipewd]": {
+        "meff": 3.2211995596227174,
+        "nll": 1.8134677104949246
+      }
+    },
+    "ewc": {
+      "KL growing $\\lambda_n=(1+nf^2)/f-1$ (warm start, 2x epochs, lr 0.0001 cosine, wd 0, AdamW state carried, EWC weight-space anchor (diagonal Fisher)) [we_ewc]": {
+        "meff": 1.7972769657270165,
+        "nll": 1.9903668887146373
+      },
+      "KL growing $\\lambda_n=(1+nf)/f-1$ (warm start, 2x epochs, lr 0.0001 cosine, wd 0, AdamW state carried, EWC weight-space anchor (diagonal Fisher), fresh rows only) [we_ewcfresh]": {
+        "meff": 2.2158763013239624,
+        "nll": 1.9221637245730414
+      },
+      "KL growing $\\lambda_n=(1+nf)/f-1$ (warm start, 2x epochs, lr 0.0001 cosine, wd 0, AdamW state carried, L2 weight-space anchor (mean Fisher), fresh rows only) [we_l2fresh]": {
+        "meff": 2.1625752334854225,
+        "nll": 1.9293519578797784
+      }
+    },
+    "ewc_strong": {
+      "KL growing $\\lambda_n=(1+nf)/f-1$ (warm start, 2x epochs, lr 0.0001 cosine, wd 0, AdamW state carried, anchor strength x4, EWC weight-space anchor (diagonal Fisher), fresh rows only) [we_ewcfresh4]": {
+        "meff": 2.0676245715819603,
+        "nll": 1.9426074365023092
+      },
+      "KL growing $\\lambda_n=(1+nf)/f-1$ (warm start, 2x epochs, lr 0.0001 cosine, wd 0, AdamW state carried, anchor strength x16, EWC weight-space anchor (diagonal Fisher), fresh rows only) [we_ewcfresh16]": {
+        "meff": 1.7143873706459225,
+        "nll": 2.007129686824616
+      }
+    },
+    "epochs": {
+      "KL growing $\\lambda_n=(1+nf^2)/f-1$ (warm start, +2N KL contexts, lr 0.0001 cosine, matched dropout masks, wd 0, AdamW state carried) [we_e1]": {
+        "meff": 2.0266014794846834,
+        "nll": 1.9485238218912382
+      },
+      "KL growing $\\lambda_n=(1+nf^2)/f-1$ (warm start, +2N KL contexts, 0.5x epochs, lr 0.0001 cosine, matched dropout masks, wd 0, AdamW state carried) [we_e05]": {
+        "meff": 1.900767412133282,
+        "nll": 1.9704912829634538
+      },
+      "KL growing $\\lambda_n=(1+nf^2)/f-1$ (warm start, +2N KL contexts, 0.25x epochs, lr 0.0001 cosine, matched dropout masks, wd 0, AdamW state carried) [we_e025]": {
+        "meff": 1.753031751997634,
+        "nll": 1.9992160371759022
+      }
+    },
+    "constlam": {
+      "KL $\\lambda=0$ (warm start, 2x epochs, lr 0.0001 cosine, matched dropout masks, wd 0, AdamW state carried) [wk_c0]": {
+        "meff": 1.0252357648766537,
+        "nll": 2.201129484019683
+      }
+    }
+  },
+  "verification": {
+    "unittest": "python -m unittest language_model.tinystory_v2.tests",
+    "tests_passed": 25,
+    "toy_probe": {
+      "description": "Random tiny repository GPT, width 16, one block, dropout .1; 256 masks, seed 7. These are not trained checkpoint measurements.",
+      "matched_mask_KL_gradient_norm": 1.8672398738317497e-08,
+      "mean_soft_synthetic_CE_gradient_norm": 0.005218956619501114,
+      "eval_to_eval_KL_gradient_norm": 3.362086431479838e-08,
+      "eval_to_dropout_mean_KL": 0.0003486246710906471
+    },
+    "adamw_scalar_counterexample": {
+      "description": "lr .1, weight decay 0, one preceding unit-gradient update; next loss has exact zero gradient at its center.",
+      "zero_gradient": 0,
+      "next_parameter_movement": -0.06700581312179565
+    }
+  }
+}

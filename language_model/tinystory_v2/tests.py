@@ -833,6 +833,39 @@ class TinyStoryV2Tests(unittest.TestCase):
         check_recursion(good)
         self.assertIn('anchor strength x16', describe(good, dict(method='kl', variant='a'))[0])
 
+    def test_ensemble_scores_averages(self):
+        """ensemble.py: single-model NLLs match the saved ones, averaging a model with itself changes nothing, and
+        the mixture of different models is never worse than their mean NLL (Jensen)."""
+        from .ensemble import analyze
+        c = dict(tiny_config(), baselines=[], seeds=[3100, 3101])
+        c['variants'] = [{k: x for k, x in v.items() if k != 'control'} for v in c['variants'] if v['name'] == 'wmgrow']
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data, pool = root / 'data', root / 'pool'
+            fixture(data, c)
+            with patch('language_model.tinystory_v2.run.signal.signal'), \
+                 patch('torch.cuda.is_available', return_value=False), patch('builtins.print'):
+                plan(c, 'sweep', data, pool / 'sweep')
+                for task in tasks(c, 'sweep'):
+                    self.assertTrue(run(c, 'sweep', data, pool / 'sweep', task, 9999, allow_cpu=True))
+                plan(c, 'recursion', data, pool / 'run', pool / 'sweep')
+                resolved, value = inputs(pool / 'run')
+                for task in value['tasks']:
+                    self.assertTrue(run(resolved, 'recursion', data, pool / 'run', task, 9999, allow_cpu=True))
+                kw = dict(task='wmgrow', generations=(0, 2, 9), sweep='sweep')
+                two = analyze(pool, data, root / 'a', torch.device('cpu'), [('run', 3100), ('run', 3101)], **kw)
+                same = analyze(pool, data, root / 'b', torch.device('cpu'), [('run', 3100), ('run', 3100)], **kw)
+            self.assertEqual(sorted(two['generations']), ['0', '2'])                   # generation 9 does not exist
+            for g, folder in (('0', 'initial_s{}/g00'), ('2', 'wmgrow_s{}/g02')):
+                row = two['generations'][g]
+                saved = [read(pool / 'run' / folder.format(s) / 'metrics.json')['test_nll'] for s in (3100, 3101)]
+                np.testing.assert_allclose(row['single_nll'], saved, atol=1e-5)
+                self.assertLessEqual(row['mixture_nll'][0], np.mean(saved) + 1e-9)
+                again = same['generations'][g]
+                np.testing.assert_allclose(again['mixture_nll'], again['single_nll'][:1], atol=1e-9)
+                np.testing.assert_allclose(again['product_nll'], again['single_nll'][:1], atol=1e-9)
+            self.assertEqual(read(root / 'a/ensemble.json'), two)
+
     def test_diagnose_scores_saved_models(self):
         """diagnose.py: per-token sums reproduce each model's test NLL, groups partition the test tokens, a rerun
         rescores nothing, and runs that do not exist are skipped (or replaced by their fallback)."""

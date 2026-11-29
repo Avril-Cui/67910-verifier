@@ -4,6 +4,9 @@ The language-model experiments of the report. A GPT (8 layers, width 256, ~8.6M 
 TinyStories stories per generation, with fresh fraction f = 0.5: each generation sees fN new real stories and
 (1 − f)N stories sampled from its own previous model, with no archive of earlier data and no provenance labels.
 
+For the generation-6 evidence-adaptive anchor probe, controls, and Engaging launch/resume commands, see
+[ADAPTIVE_EXPERIMENT.md](ADAPTIVE_EXPERIMENT.md).
+
 Two protocols:
 
 * **From scratch** (`config_overnight.json`, `config.json`, `config_long.json`, `config_growing.json`,

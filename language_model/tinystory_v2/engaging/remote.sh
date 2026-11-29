@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs on Engaging (called by from_mac.sh through ssh; also usable directly after logging in):
-#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc|diversity|diagnose] [noreuse]
+#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc|diversity|diagnose|ensemble] [noreuse]
 #   cancel RUN: cancel that run's queued and running jobs (finished generations and checkpoints are kept).
 #   resume RUN [after OTHER]: continue RUN from what it has saved, now or once OTHER's jobs have ended.
 #   launch RUN after OTHER: plan and submit RUN once OTHER's jobs have ended (a recursion run after its sweep).
@@ -30,6 +30,34 @@ if [ -n "$GROUP" ]; then
 fi
 module load miniforge
 source activate recursive-lm
+if [ "${2:-}" = adaptive_probe ] || [ "${2:-}" = adaptive_replicates ]; then
+  if [ -n "${3:-}" ]; then echo "Adaptive runs do not use noreuse/after; resume their frozen plan instead." >&2; exit 2; fi
+  bash language_model/tinystory_v2/engaging/adaptive_remote.sh "${1:-}" "$2"
+  exit 0
+fi
+if [ "${2:-}" = ensemble ]; then
+  # Does averaging predictions pool data (ensemble.py)? One short GPU job that scores saved models, no training.
+  export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
+  export TS_OUT="$HOME/orcd/pool/recursive-lm/ts2-ensemble"
+  mkdir -p logs "$TS_OUT"
+  case "${1:-}" in
+    launch)
+      if squeue -h -u "$USER" -n story2-ensemble | grep -q .; then
+        echo "An ensemble job is already queued or running:"
+      else
+        sbatch --export=ALL language_model/tinystory_v2/engaging/ensemble.sbatch
+      fi
+      squeue -u "$USER"
+      ;;
+    status)
+      squeue -u "$USER"
+      LOG="$(ls -t logs/ensemble-*.out 2>/dev/null | head -1 || true)"
+      if [ -n "$LOG" ]; then echo ">>> $LOG"; tail -n 40 "$LOG"; else echo "(no ensemble log yet)"; fi
+      ;;
+    *) echo "usage: remote.sh launch|status ensemble" >&2; exit 2 ;;
+  esac
+  exit 0
+fi
 if [ "${2:-}" = diagnose ]; then
   # Where the learners fall short of the reference models (diagnose.py); GPU jobs that score saved models, no training.
   export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"

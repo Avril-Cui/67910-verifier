@@ -51,14 +51,19 @@ class GPT(nn.Module):
             if isinstance(module, nn.Linear):
                 nn.init.zeros_(module.bias)
 
-    def forward(self, ids, past=None, use_cache=False):
+    def forward(self, ids, past=None, use_cache=False, features_only=False):
         offset = 0 if past is None else past[0][0].size(2)
         x = self.drop(self.tokens(ids) + self.positions(torch.arange(offset, offset + ids.size(1), device=ids.device)))
         cache = []
         for index, block in enumerate(self.blocks):
             x, pair = block(x, None if past is None else past[index])
             cache.append(pair)
-        logits = F.linear(self.norm(x), self.tokens.weight)
+        x = self.norm(x)
+        if features_only:
+            if use_cache:
+                raise ValueError('features_only does not return a decoding cache.')
+            return x
+        logits = F.linear(x, self.tokens.weight)
         logits[..., :2] = -1e9  # PAD and BOS are structural, never output targets.
         return (logits, cache) if use_cache else logits
 
@@ -86,24 +91,28 @@ def atomic_save(path, value):
     temporary.replace(path)
 
 
-# The trainer sees token rows and lengths only; every valid target gets the same loss.
-def token_losses(logits, targets, mask, teacher=None, temperature=1.0):
+# CE treats all valid targets equally; optional frozen context weights affect only the KL anchor.
+def token_losses(logits, targets, mask, teacher=None, temperature=1.0, kl_weights=None):
     """Summed cross-entropy and forward KL(previous || current) over the masked tokens, full vocabulary.
 
     `temperature` T applies to the KL term only: both sets of logits are divided by T before the softmax (T > 1
     softens the two distributions, T < 1 sharpens them) and the KL is multiplied by T^2, the usual distillation
     scaling, which keeps its curvature at an exact copy on the scale of T = 1. The KL is still zero with zero
-    gradient at an exact copy, for every T."""
+    gradient at an exact copy, for every T. Optional detached `kl_weights` multiply token KLs only;
+    the caller still normalizes by the original, unweighted token count."""
     logits, targets = logits[mask].float(), targets[mask]
     logp = F.log_softmax(logits, -1)
     ce = F.nll_loss(logp, targets, reduction='sum')
     kl = ce.new_zeros(())
     if teacher is not None and temperature == 1:
         logq = F.log_softmax(teacher.detach()[mask].float(), -1)
-        kl = (logq.exp() * (logq - logp)).sum()  # forward KL(previous || current), full vocabulary
+        terms = logq.exp() * (logq - logp)
+        kl = terms.sum() if kl_weights is None else (terms.sum(-1) * kl_weights[mask].detach().float()).sum()
     elif teacher is not None:
         logq = F.log_softmax(teacher.detach()[mask].float() / temperature, -1)
-        kl = temperature ** 2 * (logq.exp() * (logq - F.log_softmax(logits / temperature, -1))).sum()
+        terms = logq.exp() * (logq - F.log_softmax(logits / temperature, -1))
+        kl = temperature ** 2 * (terms.sum() if kl_weights is None else
+                                (terms.sum(-1) * kl_weights[mask].detach().float()).sum())
     return ce, kl
 
 
@@ -171,7 +180,7 @@ def learning_rate(optim, step, total_steps):
 
 def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, stop,
         epochs, monitor, early_stop=False, anchor=None, ce_weight=1.0, optim=None, optimizer_state=None,
-        optimizer_out=None, weight_anchor=None):
+        optimizer_out=None, weight_anchor=None, kl_weights=None):
     """Train for `epochs` passes (or stop early on the monitor's validation NLL).
 
     Linear warmup, then a constant learning rate (the default, and the only choice with early stopping,
@@ -186,6 +195,9 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
     sampled from the teacher, used only in the KL term). Without anchor rows T_kl = T_train,
     which is the original objective (CE + lambda KL) / T.
 
+    `kl_weights` optionally supplies frozen (train, extra) arrays aligned to target positions, including
+    padding. They multiply token KLs before summation; T_kl remains the unweighted token count.
+
     With optim['matched_masks'] the teacher runs with the student's dropout masks (see common.OPTIMIZER_KEYS).
     With optim['anchor_temperature'] T the KL term compares the two models at temperature T (see token_losses);
     the reported train_kl is then that tempered KL, while the monitor's validation KL stays at temperature 1.
@@ -198,6 +210,16 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
     the AdamW state the previous fit ended with, keeping this fit's weight decay. `optimizer_out` saves the
     final AdamW state.
     """
+    # Frozen (train, extra) arrays align with TARGET positions; denominator is never sum(weights).
+    train_weights, extra_weights = (None, None) if kl_weights is None else kl_weights
+    if kl_weights is not None:
+        if teacher is None or weight_anchor is not None:
+            raise ValueError('Token KL weights need a predictive teacher anchor.')
+        for weights, source in ((train_weights, rows), (extra_weights, anchor[0] if anchor is not None else rows[:0])):
+            if weights is None or weights.shape != (len(source), c['length']):
+                raise ValueError('KL weights must have shape (stories, context length), including padding.')
+            if not np.isfinite(weights).all() or np.any(weights < 0) or np.any(weights > 1):
+                raise ValueError('KL weights must be finite and in [0, 1].')
     model.train()
     if teacher is not None:
         teacher.eval().requires_grad_(False)
@@ -252,11 +274,11 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
             group['lr'] = learning_rate(optim, step, total_steps)
         optimizer.zero_grad(set_to_none=True)
         ce_sum, kl_sum = 0.0, 0.0
-        chunks = [(rows, lengths, selected[i:i + c['microbatch']], ce_weight)
+        chunks = [(rows, lengths, selected[i:i + c['microbatch']], ce_weight, train_weights)
                   for i in range(0, len(selected), c['microbatch'])]
-        chunks += [(anchor_rows, anchor_lengths, anchor_selected[i:i + c['microbatch']], 0.0)
+        chunks += [(anchor_rows, anchor_lengths, anchor_selected[i:i + c['microbatch']], 0.0, extra_weights)
                    for i in range(0, len(anchor_selected), c['microbatch'])]
-        for source, source_lengths, indices, weight in chunks:
+        for source, source_lengths, indices, weight, source_weights in chunks:
             ids, mask = tensors(source[indices], source_lengths[indices], device)
             if matched:
                 # Teacher in training mode on a forked random stream: the student's forward below then draws the same
@@ -270,7 +292,11 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
                     with torch.no_grad():
                         q = teacher(ids[:, :-1]) if teacher is not None else None
             with autocast(device):
-                ce, kl = token_losses(model(ids[:, :-1]), ids[:, 1:], mask, q, temperature)
+                logits = model(ids[:, :-1])
+                token_weights = None if source_weights is None else torch.as_tensor(
+                    np.array(source_weights[indices, :mask.size(1)]), device=device)
+                ce, kl = token_losses(logits, ids[:, 1:], mask, q, temperature) if token_weights is None else \
+                    token_losses(logits, ids[:, 1:], mask, q, temperature, token_weights)
                 loss = weight * ce / denominator + strength * kl / kl_denominator
             if not torch.isfinite(loss):
                 raise RuntimeError('Nonfinite training loss.')
@@ -278,7 +304,10 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
             ce_sum += ce.item() if weight else 0.0
             kl_sum += kl.item()
             if check_masks:
-                per_token = kl.item() / max(int(mask.sum()), 1)
+                # A small weight must not hide an incorrectly shared dropout mask.
+                raw_kl = kl.detach() if token_weights is None else token_losses(
+                    logits.detach(), ids[:, 1:], mask, q, temperature)[1]
+                per_token = raw_kl.item() / max(int(mask.sum()), 1)
                 print(f'  matched masks: KL per token at the warm start = {per_token:.2e}', flush=True)
                 if per_token > 1e-4:
                     raise RuntimeError(f'Matched dropout masks are not shared (KL per token {per_token:.2e} at the '
