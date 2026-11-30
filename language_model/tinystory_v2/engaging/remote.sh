@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs on Engaging (called by from_mac.sh through ssh; also usable directly after logging in):
-#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc|diversity|diagnose|ensemble] [noreuse]
+#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc|diversity|diagnose|ensemble|memory] [noreuse]
 #   cancel RUN: cancel that run's queued and running jobs (finished generations and checkpoints are kept).
 #   resume RUN [after OTHER]: continue RUN from what it has saved, now or once OTHER's jobs have ended.
 #   launch RUN after OTHER: plan and submit RUN once OTHER's jobs have ended (a recursion run after its sweep).
@@ -12,6 +12,7 @@ case "${2:-}" in
   batch) GROUP="batch0 batch6" ;;                   # the batch-size test from both starting models
   level) GROUP="level_ref2 level_ref3 level_arch level_six" ;;   # the same update from models trained on real data only
   levelmore) GROUP="level2_ref2 level2_six level_fresh" ;;          # second seed of the level test, and wo_fresh
+  warm40all) GROUP="warm40 warm40s2 warm40s3" ;;                    # the matched-mask learner to 40 generations, three seeds
 esac
 if [ -n "$GROUP" ]; then
   failed=""
@@ -55,6 +56,30 @@ if [ "${2:-}" = ensemble ]; then
       if [ -n "$LOG" ]; then echo ">>> $LOG"; tail -n 40 "$LOG"; else echo "(no ensemble log yet)"; fi
       ;;
     *) echo "usage: remote.sh launch|status ensemble" >&2; exit 2 ;;
+  esac
+  exit 0
+fi
+if [ "${2:-}" = memory ]; then
+  # Does remembering counts help (memory.py)? One GPU job beside the saved seed-3100 lineage, no LM training.
+  export TS_DATA="$HOME/orcd/pool/recursive-lm/tinystory-data-v1"
+  export TS_OUT="$HOME/orcd/pool/recursive-lm/ts2-memory"
+  mkdir -p logs "$TS_OUT"
+  case "${1:-}" in
+    launch)
+      if squeue -h -u "$USER" -n story2-memory | grep -q .; then
+        echo "A memory job is already queued or running:"
+      else
+        sbatch --export=ALL language_model/tinystory_v2/engaging/memory.sbatch
+      fi
+      squeue -u "$USER"
+      ;;
+    status)
+      squeue -u "$USER"
+      LOG="$(ls -t logs/memory-*.out 2>/dev/null | head -1 || true)"
+      if [ -n "$LOG" ]; then echo ">>> $LOG"; grep -v 'sampled' "$LOG" | tail -n 40; else echo "(no memory log yet)"; fi
+      ;;
+    cancel) scancel -u "$USER" -n story2-memory; squeue -u "$USER" ;;
+    *) echo "usage: remote.sh launch|status|cancel memory" >&2; exit 2 ;;
   esac
   exit 0
 fi
@@ -143,6 +168,15 @@ case "${2:-predict}" in
   temperature) CONFIG=language_model/tinystory_v2/config_temperature.json; RUN=ts2-temperature-f50 ;;
   warmmatch2) CONFIG=language_model/tinystory_v2/config_warm_matched_s2.json; RUN=ts2-warmmatch2-f50 ;;
   warmmatch3) CONFIG=language_model/tinystory_v2/config_warm_matched_s3.json; RUN=ts2-warmmatch3-f50 ;;
+  # The matched-mask growing anchor continued from generation 20 to 40 (README: past generation 20). Each run copies
+  # generations 0-20 of its seed's warmmatch run and trains 21-40. The learning curve on Engaging stops at 4N, so
+  # m_eff is blank once the learner passes it; test cross-entropy is reported for every generation.
+  warm40)   CONFIG=language_model/tinystory_v2/config_warm40.json; RUN=ts2-warmmatch-g40-f50; PARALLEL=1
+            REUSE_FROM=ts2-warmmatch-f50; REUSE_VARIANTS='wm_grow'; REUSE_FLAGS='--allow-code-change' ;;
+  warm40s2) CONFIG=language_model/tinystory_v2/config_warm40_s2.json; RUN=ts2-warmmatch2-g40-f50; PARALLEL=1
+            REUSE_FROM=ts2-warmmatch2-f50; REUSE_VARIANTS='wm_grow'; REUSE_FLAGS='--allow-code-change' ;;
+  warm40s3) CONFIG=language_model/tinystory_v2/config_warm40_s3.json; RUN=ts2-warmmatch3-g40-f50; PARALLEL=1
+            REUSE_FROM=ts2-warmmatch3-f50; REUSE_VARIANTS='wm_grow'; REUSE_FLAGS='--allow-code-change' ;;
   # Fig. 4 of the report with every learner at 20 generations (`fig4` handles all three). Each run continues an
   # earlier run from its saved generations (engaging/reuse.py) and trains only the missing ones:
   #   evalmode20  warm start with an eval-mode teacher (wf_grow, seeds 3100 and 3101) and its copy-only control (wcp)
@@ -246,7 +280,7 @@ case "${2:-predict}" in
              DATA_DIR=wikitext103-data-v1 ;;
   wikiwarm)  CONFIG=language_model/tinystory_v2/config_wikitext_warm.json; RUN=wt2-warmmatch-f50
              DATA_DIR=wikitext103-data-v1; SWEEP=wt2-sweep ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, temperature, kltemp, contexts, epochs, oracles, smallsweep, small, batch0, batch6, batch, level_ref2, level_ref3, level_arch, level_six, level, fixes, level2_ref2, level2_six, level_fresh, levelmore, ewc, constlam, level_recipe, ewc_strong, level_ewc, wikisweep, wikiwarm" >&2; exit 2 ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, warm40, warm40s2, warm40s3, evalmode20, growing20, control20, fig4, warmtune, temperature, kltemp, contexts, epochs, oracles, smallsweep, small, batch0, batch6, batch, level_ref2, level_ref3, level_arch, level_six, level, fixes, level2_ref2, level2_six, level_fresh, levelmore, ewc, constlam, level_recipe, ewc_strong, level_ewc, wikisweep, wikiwarm" >&2; exit 2 ;;
 esac
 STAGE="${STAGE:-recursion}"
 export TS_DATA="$HOME/orcd/pool/recursive-lm/${DATA_DIR:-tinystory-data-v1}"
@@ -425,7 +459,7 @@ for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
 PY
     ;;
   *)
-    echo "usage: remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc] [noreuse | after OTHER]" >&2
+    echo "usage: remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc] [noreuse | after OTHER]" >&2
     exit 2
     ;;
 esac

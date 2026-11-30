@@ -6,7 +6,9 @@ World. A curve is a sum of terms k = 1, 2, 3, ... of shrinking size, theta_k^2 =
 every term with unit noise. A learner with m stories keeps the first K terms (K chosen to minimise test error, so K
 grows with m) and stores 0 for the rest. Its error is noise in the K kept terms plus the terms not yet kept.
 The learning curve is a power law with exponent alpha = 1 - 1/beta; alpha is the one number taken from the language
-model (0.39). Nothing else is fitted. All quantities are exact expectations, so there is no sampling noise.
+model (0.40, the power-law fit to its nine learning-curve points). Nothing else is fitted. All quantities are exact
+expectations, so there is no sampling noise. The recursion has the closed form of the report's corollary,
+m_eff/N = [(1 - alpha) + alpha/(1 + n b)]^(-1/alpha); the simulated terms are discrete, so the two agree to about 0.01.
 
 Learners without an archive start from a teacher and see a fresh batch of b stories:
   average-only : kept terms get the precision-weighted average of teacher and batch (weight w on the batch);
@@ -79,11 +81,13 @@ class Model:
 def recursion(world, b):
     """m_eff, noise and gain per generation of the average-only learner, growing anchor (weight b/(1+nb))."""
     model = Model(world, 1)
-    rows = [dict(generation=0, theory=1.0, average_only=world.meff(model.loss), loss=model.loss, noise=model.noise)]
+    rows = [dict(generation=0, theory=1.0, average_only=world.meff(model.loss), closed_form=1.0, loss=model.loss,
+                 noise=model.noise)]
     for n in range(1, GENERATIONS + 1):
         w = b/(1 + n*b)
         after = model.update(b, w)
         rows.append(dict(generation=n, theory=1 + n*b, average_only=world.meff(after.loss), loss=after.loss,
+                         closed_form=((1 - world.alpha) + world.alpha/(1 + n*b))**(-1/world.alpha),
                          noise=after.noise, weight=w, gain=model.loss - after.loss,
                          gain_over_weight_times_noise=(model.loss - after.loss)/(w*model.noise)))
         model = after
@@ -97,14 +101,16 @@ def level_test(world, start, m0):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--alpha', type=float, default=0.39, help='learning-curve exponent (0.39 for the LM)')
+    parser.add_argument('--alpha', type=float, default=0.40, help='learning-curve exponent (0.40 for the LM)')
     parser.add_argument('--out', type=Path, default=Path(__file__).parent / 'results/average_only.json')
     args = parser.parse_args()
     world = World(args.alpha)
     out = dict(alpha=args.alpha, generations=GENERATIONS, batches=BATCHES,
                limit_of_averaging=world.meff(Model(world, 1).not_learned),
+               limit_closed_form=(1 - args.alpha)**(-1/args.alpha),
                noise_share_real_data={str(m): Model(world, m).noise/Model(world, m).loss for m in (1, 2, 3, 4)})
-    print(f'alpha = {args.alpha}; a learner that can only average levels off at {out["limit_of_averaging"]:.2f} N')
+    print(f'alpha = {args.alpha}; a learner that can only average levels off at {out["limit_of_averaging"]:.2f} N '
+          f'(closed form {out["limit_closed_form"]:.2f} N)')
     print('noise share of models trained on real data (N, 2N, 3N, 4N):',
           ' '.join(f'{v:.2f}' for v in out['noise_share_real_data'].values()))
     shown = (1, 2, 3, 6, 8, 12, 20)
@@ -114,6 +120,7 @@ def main():
         print(f'\n{name} (b = {b} N)   generation ' + ' '.join(f'{n:5d}' for n in shown))
         print('  theory (all noise, or archive) ' + ' '.join(f'{rows[n]["theory"]:5.2f}' for n in shown))
         print('  average-only                   ' + ' '.join(f'{rows[n]["average_only"]:5.2f}' for n in shown))
+        print('  closed form                    ' + ' '.join(f'{rows[n]["closed_form"]:5.2f}' for n in shown))
         print('  noise share                    ' + ' '.join(f'{rows[n]["noise"]/rows[n]["loss"]:5.2f}' for n in shown))
         print('  gain / (weight x noise)        ' + ' '.join(f'{rows[n]["gain_over_weight_times_noise"]:5.2f}' for n in shown))
     six = Model(world, 1)

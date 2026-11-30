@@ -89,7 +89,7 @@ def main():
     b.set_ylabel('Gain per fresh story from one update')
     b.set_title('Same-quality models learn differently\ndepending on how they were built',
                 loc='left', fontsize=11.5, fontweight='bold', pad=12)
-    handles = [Line2D([0], [0], color=TOY, lw=2.2, label=f'Toy (curve fitting, α = {toy["alpha"]:g}, nothing fitted)'),
+    handles = [Line2D([0], [0], color=TOY, lw=2.2, label=f'Toy (curve fitting, α = {toy["alpha"]:.2f}, nothing fitted)'),
                Line2D([0], [0], marker='o', color='none', markerfacecolor=LM, markeredgecolor='white', ms=7,
                       label='Language model (measured)')]
     fig.legend(handles=handles, loc='upper left', bbox_to_anchor=(0.045, 0.995), ncol=2, frameon=False, fontsize=9.5)

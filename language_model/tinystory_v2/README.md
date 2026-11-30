@@ -448,6 +448,90 @@ warm start with no anchor (2.20N); its control falls to 0.37N. The from-scratch 
 generation 12 to 1.06N. The from-scratch control is at 0.27N at generation 17 and below 0.25N (the smallest
 learning-curve size, so not measurable) afterwards.
 
+## Past generation 20 (`warm40`, `config_warm40.json`, `_s2`, `_s3`)
+
+Does the matched-mask learner's gain per generation level off or keep shrinking? At generation 20 it gains about
+0.08N per generation (3.44N, three seeds). These runs continue `wm_grow` from generation 20 to 40 with nothing else
+changed: each one copies generations 0-20 of its seed's `warmmatch` run (`engaging/reuse.py`) and trains 21-40. The
+copy-only control is not continued (it was flat through generation 20).
+
+| Launch name | Seed | Continues | Output on Engaging |
+|---|---|---|---|
+| `warm40` | 3100 | `ts2-warmmatch-f50` | `ts2-warmmatch-g40-f50` |
+| `warm40s2` | 3101 | `ts2-warmmatch2-f50` | `ts2-warmmatch2-g40-f50` |
+| `warm40s3` | 3102 | `ts2-warmmatch3-f50` | `ts2-warmmatch3-g40-f50` |
+
+```bash
+bash language_model/tinystory_v2/engaging/from_mac.sh launch warm40      # seed 3100; `warm40all` for all three seeds
+bash language_model/tinystory_v2/engaging/from_mac.sh status warm40      # finished generations so far
+bash language_model/tinystory_v2/engaging/from_mac.sh fetch warm40       # reports/tinystory_warm40_*
+```
+
+Each seed is one chain of 20 fits on one GPU. `status` and `fetch` work while it runs, so the trend can be read
+before generation 40.
+
+Reading the result. The learning curve on Engaging stops at 4N, which the learner passes near generation 27, so the
+m_eff column is blank from there on; test cross-entropy is reported for every generation. Convert it with the 8N curve
+in `reports/tinystory_sweepx_curve.json` (1.661 at 6N, 1.610 at 8N). What to compare at generation 40:
+
+| If the learner... | m_eff at generation 40 | Gain per generation, 30-40 |
+|---|---|---|
+| keeps gaining 0.085N per generation (efficiency stays positive) | about 5.1N | 0.085N |
+| follows m_eff^2 = 1 + 0.54 n, as it has for 20 generations (efficiency falls slowly to zero) | about 4.8N | 0.06N |
+| saturates | levels off below about 4N | falls toward 0 |
+
+## A count memory beside the learner (`memory`, `memory.py`)
+
+Can evidence the model has not absorbed be kept beside it, without stories and without provenance? `memory` trains no
+LM and changes no run. It scores the saved seed-3100 `wm_grow` lineage (generations 0-20 of `ts2-warmmatch-f50`) with
+and without a small table of counts.
+
+- **Fixed map.** Every context goes to one of G groups: the nearest of G centers in the final-layer features of the
+  generation-0 model, fitted once on the generation-0 stories. The map never changes, so old counts stay valid.
+- **Memory.** A G x V table: how often each next token followed each group in real stories. G = 1024 is 8.4M numbers
+  (one model's worth; the LM has 8.55M parameters), G = 4096 is four models' worth.
+- **No provenance.** counts(real) = counts(batch) - counts(synthetic); the second term is estimated from the run's
+  independent sample of the previous model (its 2N extra KL contexts), scaled to (1-f)N stories. Unbiased, with
+  about twice the variance of counting the real stories alone, sometimes negative; stored unclipped.
+- **Predictor.** p(y | c) is proportional to p_LM(y | c) (O + k) / (E + k) for the context's group: O the memory's
+  count, E the count the LM expects (the group's total times the LM's average prediction in that group, measured on
+  the validation contexts). The strength k is chosen on validation by two-fold cross-fitting; a memory that does not
+  beat the LM on validation is not used.
+
+| Arm | What is carried forward |
+|---|---|
+| LM | the saved model |
+| `reset` | LM + the corrected counts of the current batch only |
+| `cumulative` | LM + the corrected counts of every batch so far |
+| `oracle` | LM + the counts of every real story so far (true provenance; a ceiling, diagnostic only) |
+
+```bash
+bash language_model/tinystory_v2/engaging/from_mac.sh launch memory   # one GPU job, about 1-2 hours
+bash language_model/tinystory_v2/engaging/from_mac.sh status memory   # one line per finished generation
+bash language_model/tinystory_v2/engaging/from_mac.sh fetch memory    # reports/tinystory_memory.json
+```
+
+Each status line gives the LM's test NLL and, per memory size and arm, the test gain over the LM in millinats
+(0 = not used). For scale: near generation 20 one more N of real data is worth about 80 millinats, and the learner is
+about 185 millinats above the 8N reference.
+
+Reading the result:
+
+| Outcome | Meaning |
+|---|---|
+| `cumulative` gain grows with the generation and pulls away from `reset` | retained evidence helps; worth feeding the combined predictor back into generation |
+| `cumulative` close to `reset`, both small, `oracle` small too | group-by-token counts in this map hold little that the LM lacks: the missing structure is finer than the map |
+| `oracle` clearly above `cumulative` | the provenance-free correction is the limit, not the map |
+| G = 4096 clearly above G = 1024 | memory size is the limit |
+
+Caveats. The LM's average prediction per group comes from 4,096 validation stories, so its noise does not shrink as
+the memory grows; the JSON keeps the full grid over k on validation (cross-fitted, half the stories on the model
+side) and on test (all of them) to see whether that binds. `cumulative` holds more data than `reset` by design, so
+the comparison shows the value of keeping evidence, and `oracle` shows how much of it the correction loses. If the
+run's `synthetic.npy` / `anchor.npy` files are gone, the job resamples them from the saved models with the run's
+seeds (`samples` in the JSON says which; allow about an hour more). A rerun continues after the last finished
+generation (`state.pt`).
+
 ## Precision and recall of the generated stories (`diversity.py`)
 
 A read-only check of quality and diversity over generations; nothing is retrained. For every saved

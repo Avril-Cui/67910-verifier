@@ -1,10 +1,11 @@
 #!/bin/bash
 # Run on your Mac from anywhere:
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc]  # sync code, plan + submit
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc]  # progress + redraw figures
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" fetch  [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc]  # figures + summary -> reports/
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc]  # sync code, plan + submit
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc]  # progress + redraw figures
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" fetch  [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc]  # figures + summary -> reports/
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch diversity  # precision/recall of the saved generations
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch diagnose   # where the learners fall short (saved models, no training)
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch memory     # a count memory beside the saved lineage (no LM training)
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch adaptive_probe       # paired g6 probe, seed 3100
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch adaptive_replicates  # unchanged replication, seeds 3101/3102
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch adaptive_v2  # preparation only; inspect evidence
@@ -13,6 +14,8 @@
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch adaptive_threeway  # select weak/standard/strong per context group
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" train adaptive_threeway  # final controlled fits after inspecting choices
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch fig4       # evalmode20 + growing20 + control20 together
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch warm40     # matched-mask learner, generations 21-40 (seed 3100)
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch warm40all  # warm40 + warm40s2 + warm40s3 (seeds 3100, 3101, 3102)
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch batch      # batch0 + batch6 together (the batch-size test)
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch level      # level_ref2 + level_ref3 + level_arch + level_six together
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch levelmore  # level2_ref2 + level2_six + level_fresh together
@@ -39,6 +42,10 @@ case "$WHICH" in
   temperature) RUN="ts2-temperature-f50" ;;
   warmmatch2) RUN="ts2-warmmatch2-f50" ;;
   warmmatch3) RUN="ts2-warmmatch3-f50" ;;
+  warm40) RUN="ts2-warmmatch-g40-f50" ;;
+  warm40s2) RUN="ts2-warmmatch2-g40-f50" ;;
+  warm40s3) RUN="ts2-warmmatch3-g40-f50" ;;
+  warm40all) RUN="" ;;  # the three runs above, handled together
   evalmode20) RUN="ts2-warmeval-g20-f50" ;;
   growing20) RUN="ts2-growing-ctx2ep2-g20" ;;
   control20) RUN="ts2-scratchcontrol-g20" ;;
@@ -70,6 +77,7 @@ case "$WHICH" in
   level_ewc) RUN="ts2-level-ewc" ;;
   diagnose) RUN="ts2-diagnose" ;;
   ensemble) RUN="ts2-ensemble" ;;
+  memory) RUN="ts2-memory" ;;
   adaptive_probe) RUN="ts2-adaptive-probe-g6-v1" ;;
   adaptive_replicates) RUN="ts2-adaptive-replicates-g6-v1" ;;
   adaptive_v2) RUN="ts2-adaptive-paired-g6-v2" ;;
@@ -79,7 +87,7 @@ case "$WHICH" in
   # config_warm_nodrop.json in the git tag pre-cleanup; the run folder is still in the pool.
   warmnodrop) RUN="ts2-warmnodrop-f50" ;;
   diversity) RUN="ts2-diversity" ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, evalmode20, growing20, control20, fig4, warmtune, kltemp, contexts, epochs, oracles, smallsweep, small, batch0, batch6, batch, level_ref2, level_ref3, level_arch, level_six, level, fixes, level2_ref2, level2_six, level_fresh, levelmore, ewc, constlam, level_recipe, ewc_strong, level_ewc, diversity, diagnose, ensemble, temperature" >&2; exit 2 ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, warm40, warm40s2, warm40s3, evalmode20, growing20, control20, fig4, warmtune, kltemp, contexts, epochs, oracles, smallsweep, small, batch0, batch6, batch, level_ref2, level_ref3, level_arch, level_six, level, fixes, level2_ref2, level2_six, level_fresh, levelmore, ewc, constlam, level_recipe, ewc_strong, level_ewc, diversity, diagnose, ensemble, memory, temperature" >&2; exit 2 ;;
 esac
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 mkdir -p "$HOME/.ssh"
@@ -133,6 +141,11 @@ case "$ACTION" in
         && echo "saved reports/tinystory_ensemble.json"
       exit 0
     fi
+    if [ "$WHICH" = memory ]; then
+      scp "${OPTS[@]}" -q "$HOST:orcd/pool/recursive-lm/$RUN/memory.json" "$REPO/reports/tinystory_memory.json" \
+        && echo "saved reports/tinystory_memory.json"
+      exit 0
+    fi
     if [ "$WHICH" = diagnose ]; then
       # diagnose.npz (summed NLL by token id, for other groupings) stays on Engaging in ~/orcd/pool/recursive-lm/ts2-diagnose
       scp "${OPTS[@]}" -q "$HOST:orcd/pool/recursive-lm/$RUN/diagnose.json" "$REPO/reports/tinystory_diagnose.json" \
@@ -150,6 +163,8 @@ case "$ACTION" in
       PAIRS=("evalmode20 ts2-warmeval-g20-f50" "growing20 ts2-growing-ctx2ep2-g20" "control20 ts2-scratchcontrol-g20")
     elif [ "$WHICH" = batch ]; then
       PAIRS=("batch0 ts2-batch0-f50" "batch6 ts2-batch6-f50")
+    elif [ "$WHICH" = warm40all ]; then
+      PAIRS=("warm40 ts2-warmmatch-g40-f50" "warm40s2 ts2-warmmatch2-g40-f50" "warm40s3 ts2-warmmatch3-g40-f50")
     elif [ "$WHICH" = level ]; then
       PAIRS=("level_ref2 ts2-level-ref2" "level_ref3 ts2-level-ref3" "level_arch ts2-level-arch" "level_six ts2-level-six")
     elif [ "$WHICH" = levelmore ]; then
@@ -171,7 +186,7 @@ case "$ACTION" in
     done
     ;;
   *)
-    echo "usage: bash from_mac.sh launch|status|fetch|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc]" >&2
+    echo "usage: bash from_mac.sh launch|status|fetch|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc]" >&2
     exit 2
     ;;
 esac
