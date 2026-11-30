@@ -140,6 +140,57 @@ def token_weights(groups, weights):
     return out
 
 
+def debiased_gate_statistics(sums, counts, folds, reference_sums, reference_counts, fresh_fraction, settings):
+    """Estimate real-component weak-vs-strong gain without story provenance.
+
+    Arrays contain per-STORY group sums/counts, including zeros. Under M=f R+(1-f)Q,
+    E_M[S]-(1-f)E_Q[S] = f E_R[S]. Subtract counts too: story fractions are not token fractions.
+    Reference stories must be independent of pilot fitting. Each fold has its own pilot-pair scores on that
+    reference corpus. Ratio SEs include both mixture and reference sampling variability; shared pilots,
+    learned groups and reference reuse mean these remain heuristic, not simultaneous coverage guarantees.
+    """
+    if not 0 < fresh_fraction <= 1 or sums.shape != counts.shape or len(folds) != len(sums) \
+            or set(np.unique(folds)) != {0, 1} or reference_sums.shape != reference_counts.shape \
+            or reference_sums.ndim != 3 or reference_sums.shape[0] != 2 \
+            or reference_sums.shape[2] != sums.shape[1] or reference_sums.shape[1] < 2:
+        raise ValueError('Invalid mixture/reference evidence arrays.')
+    if any(not np.isfinite(x).all() for x in (sums, counts, reference_sums, reference_counts)) \
+            or np.any(counts < 0) or np.any(reference_counts < 0):
+        raise ValueError('Invalid evidence values.')
+    synthetic_fraction = 1 - fresh_fraction
+    weights, table = [], []
+    for g in range(sums.shape[1]):
+        stats = []
+        for fold in (0, 1):
+            sm, cm = sums[folds == fold, g], counts[folds == fold, g]
+            sq, cq = reference_sums[fold, :, g], reference_counts[fold, :, g]
+            denominator = float(cm.mean() - synthetic_fraction * cq.mean())
+            numerator = float(sm.mean() - synthetic_fraction * sq.mean())
+            mean = numerator / denominator if denominator > 0 else None
+            se = float(np.sqrt(np.var(sm - mean*cm, ddof=1)/len(sm) + synthetic_fraction**2 *
+                       np.var(sq - mean*cq, ddof=1)/len(sq)) / denominator) \
+                if mean is not None and len(sm) > 1 else None
+            # Refuse unstable ratios whose estimated real-context mass is indistinguishable from zero.
+            mass_se = float(np.sqrt(np.var(cm, ddof=1)/len(cm) + synthetic_fraction**2 *
+                                   np.var(cq, ddof=1)/len(cq))) if len(cm) > 1 else None
+            enough = (int((cm > 0).sum()) >= settings['min_stories_per_fold'] and
+                      denominator*len(cm) >= settings['min_tokens_per_fold'] and mass_se is not None and
+                      denominator > settings['confidence_z']*mass_se)
+            lower = mean - settings['confidence_z']*se if enough and se is not None else None
+            stats.append(dict(fold=fold, stories=int((cm > 0).sum()), tokens=int(cm.sum()),
+                              reference_stories=len(sq), reference_tokens=int(cq.sum()),
+                              mixed_mean_gain=float(sm.sum()/cm.sum()) if cm.sum() else None,
+                              synthetic_mean_gain=float(sq.sum()/cq.sum()) if cq.sum() else None,
+                              estimated_real_tokens=denominator*len(cm), real_mass_se=mass_se,
+                              mean_gain=mean, story_cluster_se=se, lower_bound=lower))
+        evidence = max(0., min(x['lower_bound'] for x in stats)) \
+            if all(x['lower_bound'] is not None for x in stats) else 0.
+        weight = settings['weight_floor'] + (1-settings['weight_floor'])*np.exp(-evidence/settings['gate_temperature'])
+        weights.append(float(weight))
+        table.append(dict(group=g, folds=stats, evidence=evidence, weight=float(weight)))
+    return np.asarray(weights, dtype=np.float32), table
+
+
 def control_weights(train_groups, extra_groups, weights, seed):
     """Exact marginal-matched control: shuffle weights among valid tokens within each context pool.
 
@@ -157,3 +208,35 @@ def control_weights(train_groups, extra_groups, weights, seed):
         out[m] = rng.permutation(w[m])
         shuffled.append(out)
     return dict(adaptive=adaptive, uniform=uniform, shuffled=tuple(shuffled)), mean
+
+
+def threeway_gate_statistics(candidate_sums, counts, folds, candidate_reference_sums, reference_counts,
+                            fresh_fraction, settings):
+    """Select weak/standard/strong by paired evidence, retaining standard when no clear winner exists.
+
+    Input scores are weak-minus-standard and strong-minus-standard on the SAME stories. Subtract the raw
+    per-story scores before estimating weak-versus-strong uncertainty, preserving covariance. A nonstandard
+    choice must beat BOTH other choices in BOTH folds by a positive heuristic lower bound. No forced routing.
+    """
+    if set(candidate_sums) != {'weak', 'strong'} or set(candidate_reference_sums) != {'weak', 'strong'}:
+        raise ValueError('Three-way selection needs weak and strong scores relative to standard.')
+    comparisons = {}
+    for name in ('weak', 'strong'):
+        _, comparisons[name + '_vs_standard'] = debiased_gate_statistics(
+            candidate_sums[name], counts, folds, candidate_reference_sums[name], reference_counts,
+            fresh_fraction, settings)
+    difference = candidate_sums['weak'] - candidate_sums['strong']
+    reference_difference = candidate_reference_sums['weak'] - candidate_reference_sums['strong']
+    for name, sign in (('weak_vs_strong', 1.), ('strong_vs_weak', -1.)):
+        _, comparisons[name] = debiased_gate_statistics(sign*difference, counts, folds,
+            sign*reference_difference, reference_counts, fresh_fraction, settings)
+    factors = dict(weak=settings['pilot_strength_factor'], standard=1., strong=settings['strong_pilot_strength_factor'])
+    weights, table = [], []
+    for g in range(counts.shape[1]):
+        weak_wins = comparisons['weak_vs_standard'][g]['evidence'] > 0 and comparisons['weak_vs_strong'][g]['evidence'] > 0
+        strong_wins = comparisons['strong_vs_standard'][g]['evidence'] > 0 and comparisons['strong_vs_weak'][g]['evidence'] > 0
+        choice = 'weak' if weak_wins else 'strong' if strong_wins else 'standard'
+        weights.append(factors[choice])
+        table.append(dict(group=g, choice=choice, weight=factors[choice],
+                          comparisons={name: values[g] for name, values in comparisons.items()}))
+    return np.asarray(weights, dtype=np.float32), table

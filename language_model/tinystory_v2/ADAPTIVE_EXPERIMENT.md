@@ -1,5 +1,8 @@
 # Evidence-adaptive anchor: Engaging experiment
 
+For the revised paired-pilot gate after the inactive v1 result, use [ADAPTIVE_V2.md](ADAPTIVE_V2.md).
+The instructions below describe the original v1 experiment.
+
 This is a paired **generation 6 → 7 probe**, starting from the saved `wm_grow` model. It tests whether
 relaxing the teacher constraint where independent training evidence favors an update improves held-out NLL.
 It does not yet establish a better recursive trajectory or resolve the theory gap.

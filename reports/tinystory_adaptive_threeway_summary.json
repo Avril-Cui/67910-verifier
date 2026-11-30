@@ -1,0 +1,2498 @@
+{
+  "settings": {
+    "sources": [
+      {
+        "run": "ts2-warmmatch-f50",
+        "seed": 3100
+      }
+    ],
+    "source_variant": "wm_grow",
+    "source_generation": 6,
+    "final_epochs": 42,
+    "pilot_epochs": 10,
+    "pilot_strength_factor": 0.5,
+    "anchor_factor": 2,
+    "groups": 16,
+    "cluster_tokens": 32768,
+    "cluster_iterations": 20,
+    "min_stories_per_fold": 64,
+    "min_tokens_per_fold": 512,
+    "confidence_z": 2.0,
+    "gate_temperature": 0.005,
+    "weight_floor": 0.5,
+    "arms": [
+      "baseline",
+      "fixed_weak",
+      "fixed_strong",
+      "adaptive",
+      "uniform",
+      "shuffled",
+      "compute",
+      "copy"
+    ],
+    "copy_epochs": 1,
+    "optimizer": {
+      "learning_rate": 0.0001,
+      "weight_decay": 0.0,
+      "warmup_steps": 50,
+      "lr_decay": "cosine",
+      "matched_masks": true
+    },
+    "carry_optimizer": true,
+    "gate_method": "threeway",
+    "reference_factor": 2,
+    "strong_pilot_strength_factor": 2
+  },
+  "gates": {
+    "3100": {
+      "gate_method": "threeway",
+      "group_weights": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "groups": [
+        {
+          "group": 0,
+          "choice": "standard",
+          "weight": 1.0,
+          "comparisons": {
+            "weak_vs_standard": {
+              "group": 0,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4818,
+                  "tokens": 34230,
+                  "reference_stories": 20000,
+                  "reference_tokens": 140156,
+                  "mixed_mean_gain": -0.007505189584267579,
+                  "synthetic_mean_gain": -0.013322174027238882,
+                  "estimated_real_tokens": 16710.5,
+                  "real_mass_se": 0.07497452801994324,
+                  "mean_gain": -0.0014065893659236791,
+                  "story_cluster_se": 0.0010203742316128076,
+                  "lower_bound": -0.0034473378291492943
+                },
+                {
+                  "fold": 1,
+                  "stories": 4842,
+                  "tokens": 33710,
+                  "reference_stories": 20000,
+                  "reference_tokens": 140156,
+                  "mixed_mean_gain": -0.00859756381413893,
+                  "synthetic_mean_gain": -0.013020901036899277,
+                  "estimated_real_tokens": 16190.500000000002,
+                  "real_mass_se": 0.07224825242065347,
+                  "mean_gain": -0.003811136188423242,
+                  "story_cluster_se": 0.001067914725706205,
+                  "lower_bound": -0.005946965639835652
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_standard": {
+              "group": 0,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4818,
+                  "tokens": 34230,
+                  "reference_stories": 20000,
+                  "reference_tokens": 140156,
+                  "mixed_mean_gain": 0.002590387651468106,
+                  "synthetic_mean_gain": 0.00790499719913395,
+                  "estimated_real_tokens": 16710.5,
+                  "real_mass_se": 0.07497452801994324,
+                  "mean_gain": -0.00298151635920373,
+                  "story_cluster_se": 0.0008627271196844452,
+                  "lower_bound": -0.004706970598572621
+                },
+                {
+                  "fold": 1,
+                  "stories": 4842,
+                  "tokens": 33710,
+                  "reference_stories": 20000,
+                  "reference_tokens": 140156,
+                  "mixed_mean_gain": 0.003449988925572948,
+                  "synthetic_mean_gain": 0.007684352777329159,
+                  "estimated_real_tokens": 16190.500000000002,
+                  "real_mass_se": 0.07224825242065347,
+                  "mean_gain": -0.0011319534172109643,
+                  "story_cluster_se": 0.0008925061666216393,
+                  "lower_bound": -0.0029169657504542427
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "weak_vs_strong": {
+              "group": 0,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4818,
+                  "tokens": 34230,
+                  "reference_stories": 20000,
+                  "reference_tokens": 140156,
+                  "mixed_mean_gain": -0.010095577235735686,
+                  "synthetic_mean_gain": -0.02122717122637283,
+                  "estimated_real_tokens": 16710.5,
+                  "real_mass_se": 0.07497452801994324,
+                  "mean_gain": 0.001574926993280051,
+                  "story_cluster_se": 0.001800766608223377,
+                  "lower_bound": -0.002026606223166703
+                },
+                {
+                  "fold": 1,
+                  "stories": 4842,
+                  "tokens": 33710,
+                  "reference_stories": 20000,
+                  "reference_tokens": 140156,
+                  "mixed_mean_gain": -0.01204755273971188,
+                  "synthetic_mean_gain": -0.020705253814228435,
+                  "estimated_real_tokens": 16190.500000000002,
+                  "real_mass_se": 0.07224825242065347,
+                  "mean_gain": -0.00267918277121228,
+                  "story_cluster_se": 0.0018781794227804528,
+                  "lower_bound": -0.006435541616773186
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_weak": {
+              "group": 0,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4818,
+                  "tokens": 34230,
+                  "reference_stories": 20000,
+                  "reference_tokens": 140156,
+                  "mixed_mean_gain": 0.010095577235735686,
+                  "synthetic_mean_gain": 0.02122717122637283,
+                  "estimated_real_tokens": 16710.5,
+                  "real_mass_se": 0.07497452801994324,
+                  "mean_gain": -0.001574926993280051,
+                  "story_cluster_se": 0.001800766608223377,
+                  "lower_bound": -0.005176460209726804
+                },
+                {
+                  "fold": 1,
+                  "stories": 4842,
+                  "tokens": 33710,
+                  "reference_stories": 20000,
+                  "reference_tokens": 140156,
+                  "mixed_mean_gain": 0.01204755273971188,
+                  "synthetic_mean_gain": 0.020705253814228435,
+                  "estimated_real_tokens": 16190.500000000002,
+                  "real_mass_se": 0.07224825242065347,
+                  "mean_gain": 0.00267918277121228,
+                  "story_cluster_se": 0.0018781794227804528,
+                  "lower_bound": -0.0010771760743486258
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            }
+          }
+        },
+        {
+          "group": 1,
+          "choice": "standard",
+          "weight": 1.0,
+          "comparisons": {
+            "weak_vs_standard": {
+              "group": 1,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 5000,
+                  "tokens": 93415,
+                  "reference_stories": 20000,
+                  "reference_tokens": 379119,
+                  "mixed_mean_gain": -0.003876242539734089,
+                  "synthetic_mean_gain": -0.006562438283587246,
+                  "estimated_real_tokens": 46025.12499999999,
+                  "real_mass_se": 0.13094574058884648,
+                  "mean_gain": -0.0011103949613357003,
+                  "story_cluster_se": 0.00043485091987518446,
+                  "lower_bound": -0.001980096801086069
+                },
+                {
+                  "fold": 1,
+                  "stories": 5000,
+                  "tokens": 92199,
+                  "reference_stories": 20000,
+                  "reference_tokens": 379119,
+                  "mixed_mean_gain": -0.0035906582386160857,
+                  "synthetic_mean_gain": -0.006363074789015911,
+                  "estimated_real_tokens": 44809.12500000001,
+                  "real_mass_se": 0.12616954610300607,
+                  "mean_gain": -0.0006585663093186733,
+                  "story_cluster_se": 0.00044875594068915315,
+                  "lower_bound": -0.0015560781906969797
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_standard": {
+              "group": 1,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 5000,
+                  "tokens": 93415,
+                  "reference_stories": 20000,
+                  "reference_tokens": 379119,
+                  "mixed_mean_gain": 0.0011576539740904208,
+                  "synthetic_mean_gain": 0.003918162305417776,
+                  "estimated_real_tokens": 46025.12499999999,
+                  "real_mass_se": 0.13094574058884648,
+                  "mean_gain": -0.0016847097296053748,
+                  "story_cluster_se": 0.00037103045338567536,
+                  "lower_bound": -0.0024267706363767256
+                },
+                {
+                  "fold": 1,
+                  "stories": 5000,
+                  "tokens": 92199,
+                  "reference_stories": 20000,
+                  "reference_tokens": 379119,
+                  "mixed_mean_gain": 0.0012336307594231978,
+                  "synthetic_mean_gain": 0.003876364340176337,
+                  "estimated_real_tokens": 44809.12500000001,
+                  "real_mass_se": 0.12616954610300607,
+                  "mean_gain": -0.0015613092009128646,
+                  "story_cluster_se": 0.0003704686222230064,
+                  "lower_bound": -0.0023022464453588774
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "weak_vs_strong": {
+              "group": 1,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 5000,
+                  "tokens": 93415,
+                  "reference_stories": 20000,
+                  "reference_tokens": 379119,
+                  "mixed_mean_gain": -0.005033896513824509,
+                  "synthetic_mean_gain": -0.010480600589005021,
+                  "estimated_real_tokens": 46025.12499999999,
+                  "real_mass_se": 0.13094574058884648,
+                  "mean_gain": 0.000574314768269675,
+                  "story_cluster_se": 0.0007585078645052009,
+                  "lower_bound": -0.0009427009607407268
+                },
+                {
+                  "fold": 1,
+                  "stories": 5000,
+                  "tokens": 92199,
+                  "reference_stories": 20000,
+                  "reference_tokens": 379119,
+                  "mixed_mean_gain": -0.0048242889980392835,
+                  "synthetic_mean_gain": -0.010239439129192248,
+                  "estimated_real_tokens": 44809.12500000001,
+                  "real_mass_se": 0.12616954610300607,
+                  "mean_gain": 0.0009027428915941916,
+                  "story_cluster_se": 0.0007701186348442938,
+                  "lower_bound": -0.0006374943780943959
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_weak": {
+              "group": 1,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 5000,
+                  "tokens": 93415,
+                  "reference_stories": 20000,
+                  "reference_tokens": 379119,
+                  "mixed_mean_gain": 0.005033896513824509,
+                  "synthetic_mean_gain": 0.010480600589005021,
+                  "estimated_real_tokens": 46025.12499999999,
+                  "real_mass_se": 0.13094574058884648,
+                  "mean_gain": -0.000574314768269675,
+                  "story_cluster_se": 0.0007585078645052009,
+                  "lower_bound": -0.0020913304972800767
+                },
+                {
+                  "fold": 1,
+                  "stories": 5000,
+                  "tokens": 92199,
+                  "reference_stories": 20000,
+                  "reference_tokens": 379119,
+                  "mixed_mean_gain": 0.0048242889980392835,
+                  "synthetic_mean_gain": 0.010239439129192248,
+                  "estimated_real_tokens": 44809.12500000001,
+                  "real_mass_se": 0.12616954610300607,
+                  "mean_gain": -0.0009027428915941916,
+                  "story_cluster_se": 0.0007701186348442938,
+                  "lower_bound": -0.002442980161282779
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            }
+          }
+        },
+        {
+          "group": 2,
+          "choice": "standard",
+          "weight": 1.0,
+          "comparisons": {
+            "weak_vs_standard": {
+              "group": 2,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4986,
+                  "tokens": 38797,
+                  "reference_stories": 20000,
+                  "reference_tokens": 161484,
+                  "mixed_mean_gain": -0.006082482269466312,
+                  "synthetic_mean_gain": -0.010420485976417945,
+                  "estimated_real_tokens": 18611.500000000004,
+                  "real_mass_se": 0.05890807193569389,
+                  "mean_gain": -0.0013776076582489357,
+                  "story_cluster_se": 0.000828903006172972,
+                  "lower_bound": -0.00303541367059488
+                },
+                {
+                  "fold": 1,
+                  "stories": 4979,
+                  "tokens": 39045,
+                  "reference_stories": 20000,
+                  "reference_tokens": 161484,
+                  "mixed_mean_gain": -0.006067531818437478,
+                  "synthetic_mean_gain": -0.010259134415763376,
+                  "estimated_real_tokens": 18859.500000000004,
+                  "real_mass_se": 0.05792632795963531,
+                  "mean_gain": -0.0015812201861926175,
+                  "story_cluster_se": 0.0008064134574245706,
+                  "lower_bound": -0.0031940471010417585
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_standard": {
+              "group": 2,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4986,
+                  "tokens": 38797,
+                  "reference_stories": 20000,
+                  "reference_tokens": 161484,
+                  "mixed_mean_gain": 0.0022220268910448223,
+                  "synthetic_mean_gain": 0.006179013985003431,
+                  "estimated_real_tokens": 18611.500000000004,
+                  "real_mass_se": 0.05890807193569389,
+                  "mean_gain": -0.0020696080113059546,
+                  "story_cluster_se": 0.0006932794673824129,
+                  "lower_bound": -0.0034561669460707804
+                },
+                {
+                  "fold": 1,
+                  "stories": 4979,
+                  "tokens": 39045,
+                  "reference_stories": 20000,
+                  "reference_tokens": 161484,
+                  "mixed_mean_gain": 0.0023042278779558606,
+                  "synthetic_mean_gain": 0.006194516209629304,
+                  "estimated_real_tokens": 18859.500000000004,
+                  "real_mass_se": 0.05792632795963531,
+                  "mean_gain": -0.0018595842654728773,
+                  "story_cluster_se": 0.0006763884867354108,
+                  "lower_bound": -0.0032123612389436985
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "weak_vs_strong": {
+              "group": 2,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4986,
+                  "tokens": 38797,
+                  "reference_stories": 20000,
+                  "reference_tokens": 161484,
+                  "mixed_mean_gain": -0.008304509160511134,
+                  "synthetic_mean_gain": -0.016599499961421377,
+                  "estimated_real_tokens": 18611.500000000004,
+                  "real_mass_se": 0.05890807193569389,
+                  "mean_gain": 0.0006920003530570198,
+                  "story_cluster_se": 0.0014423467504590254,
+                  "lower_bound": -0.002192693147861031
+                },
+                {
+                  "fold": 1,
+                  "stories": 4979,
+                  "tokens": 39045,
+                  "reference_stories": 20000,
+                  "reference_tokens": 161484,
+                  "mixed_mean_gain": -0.008371759696393338,
+                  "synthetic_mean_gain": -0.016453650625392682,
+                  "estimated_real_tokens": 18859.500000000004,
+                  "real_mass_se": 0.05792632795963531,
+                  "mean_gain": 0.00027836407928025973,
+                  "story_cluster_se": 0.0014036111103082956,
+                  "lower_bound": -0.0025288581413363317
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_weak": {
+              "group": 2,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4986,
+                  "tokens": 38797,
+                  "reference_stories": 20000,
+                  "reference_tokens": 161484,
+                  "mixed_mean_gain": 0.008304509160511134,
+                  "synthetic_mean_gain": 0.016599499961421377,
+                  "estimated_real_tokens": 18611.500000000004,
+                  "real_mass_se": 0.05890807193569389,
+                  "mean_gain": -0.0006920003530570198,
+                  "story_cluster_se": 0.0014423467504590254,
+                  "lower_bound": -0.0035766938539750705
+                },
+                {
+                  "fold": 1,
+                  "stories": 4979,
+                  "tokens": 39045,
+                  "reference_stories": 20000,
+                  "reference_tokens": 161484,
+                  "mixed_mean_gain": 0.008371759696393338,
+                  "synthetic_mean_gain": 0.016453650625392682,
+                  "estimated_real_tokens": 18859.500000000004,
+                  "real_mass_se": 0.05792632795963531,
+                  "mean_gain": -0.00027836407928025973,
+                  "story_cluster_se": 0.0014036111103082956,
+                  "lower_bound": -0.003085586299896851
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            }
+          }
+        },
+        {
+          "group": 3,
+          "choice": "standard",
+          "weight": 1.0,
+          "comparisons": {
+            "weak_vs_standard": {
+              "group": 3,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 5000,
+                  "tokens": 80075,
+                  "reference_stories": 20000,
+                  "reference_tokens": 317011,
+                  "mixed_mean_gain": -0.003751893016429441,
+                  "synthetic_mean_gain": -0.007081805853607036,
+                  "estimated_real_tokens": 40448.62500000001,
+                  "real_mass_se": 0.09495220045694416,
+                  "mean_gain": -0.0004896714995468944,
+                  "story_cluster_se": 0.0004798530119597758,
+                  "lower_bound": -0.001449377523466446
+                },
+                {
+                  "fold": 1,
+                  "stories": 5000,
+                  "tokens": 80026,
+                  "reference_stories": 20000,
+                  "reference_tokens": 317011,
+                  "mixed_mean_gain": -0.003961916340007566,
+                  "synthetic_mean_gain": -0.007304450877418372,
+                  "estimated_real_tokens": 40399.625,
+                  "real_mass_se": 0.09598270320950783,
+                  "mean_gain": -0.0006833580110653499,
+                  "story_cluster_se": 0.0005020491799488102,
+                  "lower_bound": -0.0016874563709629703
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_standard": {
+              "group": 3,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 5000,
+                  "tokens": 80075,
+                  "reference_stories": 20000,
+                  "reference_tokens": 317011,
+                  "mixed_mean_gain": 0.0012799921625946027,
+                  "synthetic_mean_gain": 0.0042271092617207065,
+                  "estimated_real_tokens": 40448.62500000001,
+                  "real_mass_se": 0.09495220045694416,
+                  "mean_gain": -0.001607215185958856,
+                  "story_cluster_se": 0.00040944808168257084,
+                  "lower_bound": -0.0024261113493239976
+                },
+                {
+                  "fold": 1,
+                  "stories": 5000,
+                  "tokens": 80026,
+                  "reference_stories": 20000,
+                  "reference_tokens": 317011,
+                  "mixed_mean_gain": 0.0012051833950218946,
+                  "synthetic_mean_gain": 0.004428497822283759,
+                  "estimated_real_tokens": 40399.625,
+                  "real_mass_se": 0.09598270320950783,
+                  "mean_gain": -0.0019564367001544563,
+                  "story_cluster_se": 0.00043323714056525854,
+                  "lower_bound": -0.0028229109812849735
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "weak_vs_strong": {
+              "group": 3,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 5000,
+                  "tokens": 80075,
+                  "reference_stories": 20000,
+                  "reference_tokens": 317011,
+                  "mixed_mean_gain": -0.005031885179024044,
+                  "synthetic_mean_gain": -0.011308915115327741,
+                  "estimated_real_tokens": 40448.62500000001,
+                  "real_mass_se": 0.09495220045694416,
+                  "mean_gain": 0.0011175436864119615,
+                  "story_cluster_se": 0.0008295741859783907,
+                  "lower_bound": -0.0005416046855448199
+                },
+                {
+                  "fold": 1,
+                  "stories": 5000,
+                  "tokens": 80026,
+                  "reference_stories": 20000,
+                  "reference_tokens": 317011,
+                  "mixed_mean_gain": -0.00516709973502946,
+                  "synthetic_mean_gain": -0.01173294869970213,
+                  "estimated_real_tokens": 40399.625,
+                  "real_mass_se": 0.09598270320950783,
+                  "mean_gain": 0.001273078689089106,
+                  "story_cluster_se": 0.0008760901828510212,
+                  "lower_bound": -0.00047910167661293626
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_weak": {
+              "group": 3,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 5000,
+                  "tokens": 80075,
+                  "reference_stories": 20000,
+                  "reference_tokens": 317011,
+                  "mixed_mean_gain": 0.005031885179024044,
+                  "synthetic_mean_gain": 0.011308915115327741,
+                  "estimated_real_tokens": 40448.62500000001,
+                  "real_mass_se": 0.09495220045694416,
+                  "mean_gain": -0.0011175436864119615,
+                  "story_cluster_se": 0.0008295741859783907,
+                  "lower_bound": -0.002776692058368743
+                },
+                {
+                  "fold": 1,
+                  "stories": 5000,
+                  "tokens": 80026,
+                  "reference_stories": 20000,
+                  "reference_tokens": 317011,
+                  "mixed_mean_gain": 0.00516709973502946,
+                  "synthetic_mean_gain": 0.01173294869970213,
+                  "estimated_real_tokens": 40399.625,
+                  "real_mass_se": 0.09598270320950783,
+                  "mean_gain": -0.001273078689089106,
+                  "story_cluster_se": 0.0008760901828510212,
+                  "lower_bound": -0.0030252590547911484
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            }
+          }
+        },
+        {
+          "group": 4,
+          "choice": "standard",
+          "weight": 1.0,
+          "comparisons": {
+            "weak_vs_standard": {
+              "group": 4,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4992,
+                  "tokens": 69743,
+                  "reference_stories": 20000,
+                  "reference_tokens": 278529,
+                  "mixed_mean_gain": -0.006047343687297439,
+                  "synthetic_mean_gain": -0.009584791168243557,
+                  "estimated_real_tokens": 34926.875,
+                  "real_mass_se": 0.19055795270271084,
+                  "mean_gain": -0.002521113136251713,
+                  "story_cluster_se": 0.0006144665257296572,
+                  "lower_bound": -0.0037500461877110276
+                },
+                {
+                  "fold": 1,
+                  "stories": 4993,
+                  "tokens": 69384,
+                  "reference_stories": 20000,
+                  "reference_tokens": 278529,
+                  "mixed_mean_gain": -0.0054159180474235525,
+                  "synthetic_mean_gain": -0.009397597708009006,
+                  "estimated_real_tokens": 34567.87499999999,
+                  "real_mass_se": 0.19394506065608247,
+                  "mean_gain": -0.0014056438615529798,
+                  "story_cluster_se": 0.0006184755333423003,
+                  "lower_bound": -0.0026425949282375804
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_standard": {
+              "group": 4,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4992,
+                  "tokens": 69743,
+                  "reference_stories": 20000,
+                  "reference_tokens": 278529,
+                  "mixed_mean_gain": 0.0021266730555252176,
+                  "synthetic_mean_gain": 0.005523825109210489,
+                  "estimated_real_tokens": 34926.875,
+                  "real_mass_se": 0.19055795270271084,
+                  "mean_gain": -0.001259706932524475,
+                  "story_cluster_se": 0.0005082969527268434,
+                  "lower_bound": -0.002276300837978162
+                },
+                {
+                  "fold": 1,
+                  "stories": 4993,
+                  "tokens": 69384,
+                  "reference_stories": 20000,
+                  "reference_tokens": 278529,
+                  "mixed_mean_gain": 0.001771005012734837,
+                  "synthetic_mean_gain": 0.005630836286403438,
+                  "estimated_real_tokens": 34567.87499999999,
+                  "real_mass_se": 0.19394506065608247,
+                  "mean_gain": -0.00211654572918827,
+                  "story_cluster_se": 0.0005267341014255449,
+                  "lower_bound": -0.00317001393203936
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "weak_vs_strong": {
+              "group": 4,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4992,
+                  "tokens": 69743,
+                  "reference_stories": 20000,
+                  "reference_tokens": 278529,
+                  "mixed_mean_gain": -0.008174016742822657,
+                  "synthetic_mean_gain": -0.015108616277454044,
+                  "estimated_real_tokens": 34926.875,
+                  "real_mass_se": 0.19055795270271084,
+                  "mean_gain": -0.0012614062037272383,
+                  "story_cluster_se": 0.001061121606947425,
+                  "lower_bound": -0.0033836494176220882
+                },
+                {
+                  "fold": 1,
+                  "stories": 4993,
+                  "tokens": 69384,
+                  "reference_stories": 20000,
+                  "reference_tokens": 278529,
+                  "mixed_mean_gain": -0.00718692306015839,
+                  "synthetic_mean_gain": -0.015028433994412442,
+                  "estimated_real_tokens": 34567.87499999999,
+                  "real_mass_se": 0.19394506065608247,
+                  "mean_gain": 0.0007109018676352864,
+                  "story_cluster_se": 0.0010841299989032447,
+                  "lower_bound": -0.001457358130171203
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_weak": {
+              "group": 4,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4992,
+                  "tokens": 69743,
+                  "reference_stories": 20000,
+                  "reference_tokens": 278529,
+                  "mixed_mean_gain": 0.008174016742822657,
+                  "synthetic_mean_gain": 0.015108616277454044,
+                  "estimated_real_tokens": 34926.875,
+                  "real_mass_se": 0.19055795270271084,
+                  "mean_gain": 0.0012614062037272383,
+                  "story_cluster_se": 0.001061121606947425,
+                  "lower_bound": -0.0008608370101676117
+                },
+                {
+                  "fold": 1,
+                  "stories": 4993,
+                  "tokens": 69384,
+                  "reference_stories": 20000,
+                  "reference_tokens": 278529,
+                  "mixed_mean_gain": 0.00718692306015839,
+                  "synthetic_mean_gain": 0.015028433994412442,
+                  "estimated_real_tokens": 34567.87499999999,
+                  "real_mass_se": 0.19394506065608247,
+                  "mean_gain": -0.0007109018676352864,
+                  "story_cluster_se": 0.0010841299989032447,
+                  "lower_bound": -0.002879161865441776
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            }
+          }
+        },
+        {
+          "group": 5,
+          "choice": "standard",
+          "weight": 1.0,
+          "comparisons": {
+            "weak_vs_standard": {
+              "group": 5,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4996,
+                  "tokens": 81529,
+                  "reference_stories": 20000,
+                  "reference_tokens": 323658,
+                  "mixed_mean_gain": -0.004270884177445706,
+                  "synthetic_mean_gain": -0.007026097482029421,
+                  "estimated_real_tokens": 41071.75000000001,
+                  "real_mass_se": 0.12703452031771845,
+                  "mean_gain": -0.0015568933329633177,
+                  "story_cluster_se": 0.00046926440267153533,
+                  "lower_bound": -0.0024954221383063882
+                },
+                {
+                  "fold": 1,
+                  "stories": 4996,
+                  "tokens": 80703,
+                  "reference_stories": 20000,
+                  "reference_tokens": 323658,
+                  "mixed_mean_gain": -0.004434001131822407,
+                  "synthetic_mean_gain": -0.007025826295457237,
+                  "estimated_real_tokens": 40245.74999999999,
+                  "real_mass_se": 0.12667762351158177,
+                  "mean_gain": -0.0018285553741594189,
+                  "story_cluster_se": 0.00046789993512204,
+                  "lower_bound": -0.0027643552444034988
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_standard": {
+              "group": 5,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4996,
+                  "tokens": 81529,
+                  "reference_stories": 20000,
+                  "reference_tokens": 323658,
+                  "mixed_mean_gain": 0.0013905037450352847,
+                  "synthetic_mean_gain": 0.004013130700632967,
+                  "estimated_real_tokens": 41071.75000000001,
+                  "real_mass_se": 0.12703452031771845,
+                  "mean_gain": -0.001192884457302193,
+                  "story_cluster_se": 0.00039212590485300546,
+                  "lower_bound": -0.0019771362670082037
+                },
+                {
+                  "fold": 1,
+                  "stories": 4996,
+                  "tokens": 80703,
+                  "reference_stories": 20000,
+                  "reference_tokens": 323658,
+                  "mixed_mean_gain": 0.0015384117322733018,
+                  "synthetic_mean_gain": 0.004080051250102793,
+                  "estimated_real_tokens": 40245.74999999999,
+                  "real_mass_se": 0.12667762351158177,
+                  "mean_gain": -0.0010165846433118758,
+                  "story_cluster_se": 0.00039369518008152397,
+                  "lower_bound": -0.0018039750034749237
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "weak_vs_strong": {
+              "group": 5,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4996,
+                  "tokens": 81529,
+                  "reference_stories": 20000,
+                  "reference_tokens": 323658,
+                  "mixed_mean_gain": -0.00566138792248099,
+                  "synthetic_mean_gain": -0.011039228182662387,
+                  "estimated_real_tokens": 41071.75000000001,
+                  "real_mass_se": 0.12703452031771845,
+                  "mean_gain": -0.0003640088756611264,
+                  "story_cluster_se": 0.0008083594726260295,
+                  "lower_bound": -0.0019807278209131854
+                },
+                {
+                  "fold": 1,
+                  "stories": 4996,
+                  "tokens": 80703,
+                  "reference_stories": 20000,
+                  "reference_tokens": 323658,
+                  "mixed_mean_gain": -0.005972412864095709,
+                  "synthetic_mean_gain": -0.01110587754556003,
+                  "estimated_real_tokens": 40245.74999999999,
+                  "real_mass_se": 0.12667762351158177,
+                  "mean_gain": -0.0008119707308475434,
+                  "story_cluster_se": 0.0008074623398118811,
+                  "lower_bound": -0.0024268954104713055
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_weak": {
+              "group": 5,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4996,
+                  "tokens": 81529,
+                  "reference_stories": 20000,
+                  "reference_tokens": 323658,
+                  "mixed_mean_gain": 0.00566138792248099,
+                  "synthetic_mean_gain": 0.011039228182662387,
+                  "estimated_real_tokens": 41071.75000000001,
+                  "real_mass_se": 0.12703452031771845,
+                  "mean_gain": 0.0003640088756611264,
+                  "story_cluster_se": 0.0008083594726260295,
+                  "lower_bound": -0.0012527100695909326
+                },
+                {
+                  "fold": 1,
+                  "stories": 4996,
+                  "tokens": 80703,
+                  "reference_stories": 20000,
+                  "reference_tokens": 323658,
+                  "mixed_mean_gain": 0.005972412864095709,
+                  "synthetic_mean_gain": 0.01110587754556003,
+                  "estimated_real_tokens": 40245.74999999999,
+                  "real_mass_se": 0.12667762351158177,
+                  "mean_gain": 0.0008119707308475434,
+                  "story_cluster_se": 0.0008074623398118811,
+                  "lower_bound": -0.0008029539487762189
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            }
+          }
+        },
+        {
+          "group": 6,
+          "choice": "standard",
+          "weight": 1.0,
+          "comparisons": {
+            "weak_vs_standard": {
+              "group": 6,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 5000,
+                  "tokens": 62002,
+                  "reference_stories": 20000,
+                  "reference_tokens": 253067,
+                  "mixed_mean_gain": -0.0023620251078540506,
+                  "synthetic_mean_gain": -0.0040557251549205395,
+                  "estimated_real_tokens": 30368.624999999996,
+                  "real_mass_se": 0.1374314722197064,
+                  "mean_gain": -0.0005977882111762497,
+                  "story_cluster_se": 0.0004286213457363919,
+                  "lower_bound": -0.0014550309026490336
+                },
+                {
+                  "fold": 1,
+                  "stories": 5000,
+                  "tokens": 61839,
+                  "reference_stories": 20000,
+                  "reference_tokens": 253067,
+                  "mixed_mean_gain": -0.0019328906845011578,
+                  "synthetic_mean_gain": -0.003835175978503212,
+                  "estimated_real_tokens": 30205.625000000004,
+                  "real_mass_se": 0.13847987606067313,
+                  "mean_gain": 5.9311233590331494e-05,
+                  "story_cluster_se": 0.0004237930620181988,
+                  "lower_bound": -0.0007882748904460661
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_standard": {
+              "group": 6,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 5000,
+                  "tokens": 62002,
+                  "reference_stories": 20000,
+                  "reference_tokens": 253067,
+                  "mixed_mean_gain": 0.0005726441431003403,
+                  "synthetic_mean_gain": 0.002192714211867239,
+                  "estimated_real_tokens": 30368.624999999996,
+                  "real_mass_se": 0.1374314722197064,
+                  "mean_gain": -0.0011148963369700974,
+                  "story_cluster_se": 0.000370893236362948,
+                  "lower_bound": -0.0018566828096959935
+                },
+                {
+                  "fold": 1,
+                  "stories": 5000,
+                  "tokens": 61839,
+                  "reference_stories": 20000,
+                  "reference_tokens": 253067,
+                  "mixed_mean_gain": 0.0005433142435542955,
+                  "synthetic_mean_gain": 0.0021909843217277946,
+                  "estimated_real_tokens": 30205.625000000004,
+                  "real_mass_se": 0.13847987606067313,
+                  "mean_gain": -0.0011822373866186146,
+                  "story_cluster_se": 0.0003590545683607622,
+                  "lower_bound": -0.0019003465233401388
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "weak_vs_strong": {
+              "group": 6,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 5000,
+                  "tokens": 62002,
+                  "reference_stories": 20000,
+                  "reference_tokens": 253067,
+                  "mixed_mean_gain": -0.002934669250954391,
+                  "synthetic_mean_gain": -0.006248439366787779,
+                  "estimated_real_tokens": 30368.624999999996,
+                  "real_mass_se": 0.1374314722197064,
+                  "mean_gain": 0.000517108125793847,
+                  "story_cluster_se": 0.0007368309313898495,
+                  "lower_bound": -0.0009565537369858521
+                },
+                {
+                  "fold": 1,
+                  "stories": 5000,
+                  "tokens": 61839,
+                  "reference_stories": 20000,
+                  "reference_tokens": 253067,
+                  "mixed_mean_gain": -0.0024762049280554533,
+                  "synthetic_mean_gain": -0.006026160300231007,
+                  "estimated_real_tokens": 30205.625000000004,
+                  "real_mass_se": 0.13847987606067313,
+                  "mean_gain": 0.001241548620208946,
+                  "story_cluster_se": 0.0007167542009950057,
+                  "lower_bound": -0.00019195978178106546
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_weak": {
+              "group": 6,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 5000,
+                  "tokens": 62002,
+                  "reference_stories": 20000,
+                  "reference_tokens": 253067,
+                  "mixed_mean_gain": 0.002934669250954391,
+                  "synthetic_mean_gain": 0.006248439366787779,
+                  "estimated_real_tokens": 30368.624999999996,
+                  "real_mass_se": 0.1374314722197064,
+                  "mean_gain": -0.000517108125793847,
+                  "story_cluster_se": 0.0007368309313898495,
+                  "lower_bound": -0.001990769988573546
+                },
+                {
+                  "fold": 1,
+                  "stories": 5000,
+                  "tokens": 61839,
+                  "reference_stories": 20000,
+                  "reference_tokens": 253067,
+                  "mixed_mean_gain": 0.0024762049280554533,
+                  "synthetic_mean_gain": 0.006026160300231007,
+                  "estimated_real_tokens": 30205.625000000004,
+                  "real_mass_se": 0.13847987606067313,
+                  "mean_gain": -0.001241548620208946,
+                  "story_cluster_se": 0.0007167542009950057,
+                  "lower_bound": -0.0026750570221989573
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            }
+          }
+        },
+        {
+          "group": 7,
+          "choice": "standard",
+          "weight": 1.0,
+          "comparisons": {
+            "weak_vs_standard": {
+              "group": 7,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4769,
+                  "tokens": 57166,
+                  "reference_stories": 20000,
+                  "reference_tokens": 231888,
+                  "mixed_mean_gain": -0.0052942853758018455,
+                  "synthetic_mean_gain": -0.00949049111954237,
+                  "estimated_real_tokens": 28179.999999999996,
+                  "real_mass_se": 0.12706624548686415,
+                  "mean_gain": -0.0009780604046143795,
+                  "story_cluster_se": 0.0006653536270255208,
+                  "lower_bound": -0.0023087676586654214
+                },
+                {
+                  "fold": 1,
+                  "stories": 4783,
+                  "tokens": 56715,
+                  "reference_stories": 20000,
+                  "reference_tokens": 231888,
+                  "mixed_mean_gain": -0.005331445769752519,
+                  "synthetic_mean_gain": -0.009202973995418128,
+                  "estimated_real_tokens": 27729.0,
+                  "real_mass_se": 0.12427120700531444,
+                  "mean_gain": -0.0012844149662924824,
+                  "story_cluster_se": 0.0006697177286510139,
+                  "lower_bound": -0.00262385042359451
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_standard": {
+              "group": 7,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4769,
+                  "tokens": 57166,
+                  "reference_stories": 20000,
+                  "reference_tokens": 231888,
+                  "mixed_mean_gain": 0.0019126530058960517,
+                  "synthetic_mean_gain": 0.005537458619940742,
+                  "estimated_real_tokens": 28179.999999999996,
+                  "real_mass_se": 0.12706624548686415,
+                  "mean_gain": -0.0018158287374928554,
+                  "story_cluster_se": 0.0005607954334786316,
+                  "lower_bound": -0.0029374196044501186
+                },
+                {
+                  "fold": 1,
+                  "stories": 4783,
+                  "tokens": 56715,
+                  "reference_stories": 20000,
+                  "reference_tokens": 231888,
+                  "mixed_mean_gain": 0.0017577916012123575,
+                  "synthetic_mean_gain": 0.005321431973613493,
+                  "estimated_real_tokens": 27729.0,
+                  "real_mass_se": 0.12427120700531444,
+                  "mean_gain": -0.0019673942992679814,
+                  "story_cluster_se": 0.0005667012123664958,
+                  "lower_bound": -0.003100796724000973
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "weak_vs_strong": {
+              "group": 7,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4769,
+                  "tokens": 57166,
+                  "reference_stories": 20000,
+                  "reference_tokens": 231888,
+                  "mixed_mean_gain": -0.007206938381697898,
+                  "synthetic_mean_gain": -0.01502794973948311,
+                  "estimated_real_tokens": 28179.999999999996,
+                  "real_mass_se": 0.12706624548686415,
+                  "mean_gain": 0.0008377683328784765,
+                  "story_cluster_se": 0.0011529714874576034,
+                  "lower_bound": -0.0014681746420367302
+                },
+                {
+                  "fold": 1,
+                  "stories": 4783,
+                  "tokens": 56715,
+                  "reference_stories": 20000,
+                  "reference_tokens": 231888,
+                  "mixed_mean_gain": -0.007089237370964877,
+                  "synthetic_mean_gain": -0.014524405969031621,
+                  "estimated_real_tokens": 27729.0,
+                  "real_mass_se": 0.12427120700531444,
+                  "mean_gain": 0.0006829793329754998,
+                  "story_cluster_se": 0.0011636281254669776,
+                  "lower_bound": -0.0016442769179584554
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_weak": {
+              "group": 7,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4769,
+                  "tokens": 57166,
+                  "reference_stories": 20000,
+                  "reference_tokens": 231888,
+                  "mixed_mean_gain": 0.007206938381697898,
+                  "synthetic_mean_gain": 0.01502794973948311,
+                  "estimated_real_tokens": 28179.999999999996,
+                  "real_mass_se": 0.12706624548686415,
+                  "mean_gain": -0.0008377683328784765,
+                  "story_cluster_se": 0.0011529714874576034,
+                  "lower_bound": -0.0031437113077936833
+                },
+                {
+                  "fold": 1,
+                  "stories": 4783,
+                  "tokens": 56715,
+                  "reference_stories": 20000,
+                  "reference_tokens": 231888,
+                  "mixed_mean_gain": 0.007089237370964877,
+                  "synthetic_mean_gain": 0.014524405969031621,
+                  "estimated_real_tokens": 27729.0,
+                  "real_mass_se": 0.12427120700531444,
+                  "mean_gain": -0.0006829793329754998,
+                  "story_cluster_se": 0.0011636281254669776,
+                  "lower_bound": -0.003010235583909455
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            }
+          }
+        },
+        {
+          "group": 8,
+          "choice": "standard",
+          "weight": 1.0,
+          "comparisons": {
+            "weak_vs_standard": {
+              "group": 8,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4985,
+                  "tokens": 59209,
+                  "reference_stories": 20000,
+                  "reference_tokens": 235037,
+                  "mixed_mean_gain": -0.007431592457560453,
+                  "synthetic_mean_gain": -0.01345290752859882,
+                  "estimated_real_tokens": 29829.374999999996,
+                  "real_mass_se": 0.09961784617423805,
+                  "mean_gain": -0.0015010632797296892,
+                  "story_cluster_se": 0.0008435294957299501,
+                  "lower_bound": -0.0031881222711895897
+                },
+                {
+                  "fold": 1,
+                  "stories": 4976,
+                  "tokens": 59332,
+                  "reference_stories": 20000,
+                  "reference_tokens": 235037,
+                  "mixed_mean_gain": -0.007396538554155271,
+                  "synthetic_mean_gain": -0.013472485899940871,
+                  "estimated_real_tokens": 29952.375000000004,
+                  "real_mass_se": 0.10410885610803193,
+                  "mean_gain": -0.0014367756125212186,
+                  "story_cluster_se": 0.0008668512245585732,
+                  "lower_bound": -0.003170478061638365
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_standard": {
+              "group": 8,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4985,
+                  "tokens": 59209,
+                  "reference_stories": 20000,
+                  "reference_tokens": 235037,
+                  "mixed_mean_gain": 0.0025618789438802024,
+                  "synthetic_mean_gain": 0.007936275204774433,
+                  "estimated_real_tokens": 29829.374999999996,
+                  "real_mass_se": 0.09961784617423805,
+                  "mean_gain": -0.0027314852900829512,
+                  "story_cluster_se": 0.0006909889896808527,
+                  "lower_bound": -0.004113463269444657
+                },
+                {
+                  "fold": 1,
+                  "stories": 4976,
+                  "tokens": 59332,
+                  "reference_stories": 20000,
+                  "reference_tokens": 235037,
+                  "mixed_mean_gain": 0.0022462073756965005,
+                  "synthetic_mean_gain": 0.007857302989165703,
+                  "estimated_real_tokens": 29952.375000000004,
+                  "real_mass_se": 0.10410885610803193,
+                  "mean_gain": -0.003257592739081379,
+                  "story_cluster_se": 0.0007124788235995246,
+                  "lower_bound": -0.004682550386280428
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "weak_vs_strong": {
+              "group": 8,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4985,
+                  "tokens": 59209,
+                  "reference_stories": 20000,
+                  "reference_tokens": 235037,
+                  "mixed_mean_gain": -0.009993471401440655,
+                  "synthetic_mean_gain": -0.02138918273337325,
+                  "estimated_real_tokens": 29829.374999999996,
+                  "real_mass_se": 0.09961784617423805,
+                  "mean_gain": 0.0012304220103532622,
+                  "story_cluster_se": 0.0014732448955259974,
+                  "lower_bound": -0.0017160677806987326
+                },
+                {
+                  "fold": 1,
+                  "stories": 4976,
+                  "tokens": 59332,
+                  "reference_stories": 20000,
+                  "reference_tokens": 235037,
+                  "mixed_mean_gain": -0.009642745929851771,
+                  "synthetic_mean_gain": -0.021329788889106572,
+                  "estimated_real_tokens": 29952.375000000004,
+                  "real_mass_se": 0.10410885610803193,
+                  "mean_gain": 0.0018208171265601564,
+                  "story_cluster_se": 0.001522263733399727,
+                  "lower_bound": -0.0012237103402392977
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_weak": {
+              "group": 8,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4985,
+                  "tokens": 59209,
+                  "reference_stories": 20000,
+                  "reference_tokens": 235037,
+                  "mixed_mean_gain": 0.009993471401440655,
+                  "synthetic_mean_gain": 0.02138918273337325,
+                  "estimated_real_tokens": 29829.374999999996,
+                  "real_mass_se": 0.09961784617423805,
+                  "mean_gain": -0.0012304220103532622,
+                  "story_cluster_se": 0.0014732448955259974,
+                  "lower_bound": -0.0041769118014052566
+                },
+                {
+                  "fold": 1,
+                  "stories": 4976,
+                  "tokens": 59332,
+                  "reference_stories": 20000,
+                  "reference_tokens": 235037,
+                  "mixed_mean_gain": 0.009642745929851771,
+                  "synthetic_mean_gain": 0.021329788889106572,
+                  "estimated_real_tokens": 29952.375000000004,
+                  "real_mass_se": 0.10410885610803193,
+                  "mean_gain": -0.0018208171265601564,
+                  "story_cluster_se": 0.001522263733399727,
+                  "lower_bound": -0.00486534459335961
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            }
+          }
+        },
+        {
+          "group": 9,
+          "choice": "standard",
+          "weight": 1.0,
+          "comparisons": {
+            "weak_vs_standard": {
+              "group": 9,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 5000,
+                  "tokens": 103916,
+                  "reference_stories": 20000,
+                  "reference_tokens": 423712,
+                  "mixed_mean_gain": -0.0039792976173391725,
+                  "synthetic_mean_gain": -0.007808288335917741,
+                  "estimated_real_tokens": 50952.0,
+                  "real_mass_se": 0.15687638758998948,
+                  "mean_gain": 8.928446406376535e-07,
+                  "story_cluster_se": 0.0004607067806671356,
+                  "lower_bound": -0.0009205207166936336
+                },
+                {
+                  "fold": 1,
+                  "stories": 5000,
+                  "tokens": 102021,
+                  "reference_stories": 20000,
+                  "reference_tokens": 423712,
+                  "mixed_mean_gain": -0.003996558076916827,
+                  "synthetic_mean_gain": -0.007656304111554557,
+                  "estimated_real_tokens": 49056.99999999999,
+                  "real_mass_se": 0.1519147770395775,
+                  "mean_gain": -4.53423690962751e-05,
+                  "story_cluster_se": 0.0004743172547449077,
+                  "lower_bound": -0.0009939768785860905
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_standard": {
+              "group": 9,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 5000,
+                  "tokens": 103916,
+                  "reference_stories": 20000,
+                  "reference_tokens": 423712,
+                  "mixed_mean_gain": 0.0011804155728221178,
+                  "synthetic_mean_gain": 0.004493543497630324,
+                  "estimated_real_tokens": 50952.0,
+                  "real_mass_se": 0.15687638758998948,
+                  "mean_gain": -0.0022635416302227446,
+                  "story_cluster_se": 0.0003799247830572583,
+                  "lower_bound": -0.0030233911963372614
+                },
+                {
+                  "fold": 1,
+                  "stories": 5000,
+                  "tokens": 102021,
+                  "reference_stories": 20000,
+                  "reference_tokens": 423712,
+                  "mixed_mean_gain": 0.001131075472057307,
+                  "synthetic_mean_gain": 0.0044512120266834735,
+                  "estimated_real_tokens": 49056.99999999999,
+                  "real_mass_se": 0.1519147770395775,
+                  "mean_gain": -0.002453483560888456,
+                  "story_cluster_se": 0.0003978700619250379,
+                  "lower_bound": -0.003249223684738532
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "weak_vs_strong": {
+              "group": 9,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 5000,
+                  "tokens": 103916,
+                  "reference_stories": 20000,
+                  "reference_tokens": 423712,
+                  "mixed_mean_gain": -0.005159713190161291,
+                  "synthetic_mean_gain": -0.012301831833548065,
+                  "estimated_real_tokens": 50952.0,
+                  "real_mass_se": 0.15687638758998948,
+                  "mean_gain": 0.0022644344748633805,
+                  "story_cluster_se": 0.0007945723751696207,
+                  "lower_bound": 0.000675289724524139
+                },
+                {
+                  "fold": 1,
+                  "stories": 5000,
+                  "tokens": 102021,
+                  "reference_stories": 20000,
+                  "reference_tokens": 423712,
+                  "mixed_mean_gain": -0.005127633548974134,
+                  "synthetic_mean_gain": -0.01210751613823803,
+                  "estimated_real_tokens": 49056.99999999999,
+                  "real_mass_se": 0.1519147770395775,
+                  "mean_gain": 0.0024081411917921823,
+                  "story_cluster_se": 0.0008267487973791824,
+                  "lower_bound": 0.0007546435970338175
+                }
+              ],
+              "evidence": 0.000675289724524139,
+              "weight": 0.9368326428847282
+            },
+            "strong_vs_weak": {
+              "group": 9,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 5000,
+                  "tokens": 103916,
+                  "reference_stories": 20000,
+                  "reference_tokens": 423712,
+                  "mixed_mean_gain": 0.005159713190161291,
+                  "synthetic_mean_gain": 0.012301831833548065,
+                  "estimated_real_tokens": 50952.0,
+                  "real_mass_se": 0.15687638758998948,
+                  "mean_gain": -0.0022644344748633805,
+                  "story_cluster_se": 0.0007945723751696207,
+                  "lower_bound": -0.003853579225202622
+                },
+                {
+                  "fold": 1,
+                  "stories": 5000,
+                  "tokens": 102021,
+                  "reference_stories": 20000,
+                  "reference_tokens": 423712,
+                  "mixed_mean_gain": 0.005127633548974134,
+                  "synthetic_mean_gain": 0.01210751613823803,
+                  "estimated_real_tokens": 49056.99999999999,
+                  "real_mass_se": 0.1519147770395775,
+                  "mean_gain": -0.0024081411917921823,
+                  "story_cluster_se": 0.0008267487973791824,
+                  "lower_bound": -0.004061638786550547
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            }
+          }
+        },
+        {
+          "group": 10,
+          "choice": "standard",
+          "weight": 1.0,
+          "comparisons": {
+            "weak_vs_standard": {
+              "group": 10,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4843,
+                  "tokens": 31807,
+                  "reference_stories": 20000,
+                  "reference_tokens": 130254,
+                  "mixed_mean_gain": -0.0008850855695677662,
+                  "synthetic_mean_gain": -0.0012363659134890018,
+                  "estimated_real_tokens": 15525.25,
+                  "real_mass_se": 0.04759210434596016,
+                  "mean_gain": -0.0005166883624606614,
+                  "story_cluster_se": 0.0003926033677111533,
+                  "lower_bound": -0.001301895097882968
+                },
+                {
+                  "fold": 1,
+                  "stories": 4843,
+                  "tokens": 32448,
+                  "reference_stories": 20000,
+                  "reference_tokens": 130254,
+                  "mixed_mean_gain": -0.0009829744368183924,
+                  "synthetic_mean_gain": -0.0013101741558265133,
+                  "estimated_real_tokens": 16166.250000000002,
+                  "real_mass_se": 0.04824895176754494,
+                  "mean_gain": -0.0006534370348259406,
+                  "story_cluster_se": 0.0003601042684251941,
+                  "lower_bound": -0.0013736455716763288
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_standard": {
+              "group": 10,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4843,
+                  "tokens": 31807,
+                  "reference_stories": 20000,
+                  "reference_tokens": 130254,
+                  "mixed_mean_gain": 0.00032273539827903117,
+                  "synthetic_mean_gain": 0.0008682480935794538,
+                  "estimated_real_tokens": 15525.25,
+                  "real_mass_se": 0.04759210434596016,
+                  "mean_gain": -0.00024935853429581655,
+                  "story_cluster_se": 0.0003262179601702742,
+                  "lower_bound": -0.0009017944546363649
+                },
+                {
+                  "fold": 1,
+                  "stories": 4843,
+                  "tokens": 32448,
+                  "reference_stories": 20000,
+                  "reference_tokens": 130254,
+                  "mixed_mean_gain": 0.00021529600268760352,
+                  "synthetic_mean_gain": 0.0007368416275461475,
+                  "estimated_real_tokens": 16166.250000000002,
+                  "real_mass_se": 0.04824895176754494,
+                  "mean_gain": -0.0003099758122070442,
+                  "story_cluster_se": 0.0002869593990053831,
+                  "lower_bound": -0.0008838946102178104
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "weak_vs_strong": {
+              "group": 10,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4843,
+                  "tokens": 31807,
+                  "reference_stories": 20000,
+                  "reference_tokens": 130254,
+                  "mixed_mean_gain": -0.0012078209678467974,
+                  "synthetic_mean_gain": -0.0021046140070684555,
+                  "estimated_real_tokens": 15525.25,
+                  "real_mass_se": 0.04759210434596016,
+                  "mean_gain": -0.0002673298281648446,
+                  "story_cluster_se": 0.0006595669365030457,
+                  "lower_bound": -0.001586463701170936
+                },
+                {
+                  "fold": 1,
+                  "stories": 4843,
+                  "tokens": 32448,
+                  "reference_stories": 20000,
+                  "reference_tokens": 130254,
+                  "mixed_mean_gain": -0.001198270439505996,
+                  "synthetic_mean_gain": -0.0020470157833726607,
+                  "estimated_real_tokens": 16166.250000000002,
+                  "real_mass_se": 0.04824895176754494,
+                  "mean_gain": -0.0003434612226188966,
+                  "story_cluster_se": 0.0005927706015197008,
+                  "lower_bound": -0.0015290024256582981
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_weak": {
+              "group": 10,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4843,
+                  "tokens": 31807,
+                  "reference_stories": 20000,
+                  "reference_tokens": 130254,
+                  "mixed_mean_gain": 0.0012078209678467974,
+                  "synthetic_mean_gain": 0.0021046140070684555,
+                  "estimated_real_tokens": 15525.25,
+                  "real_mass_se": 0.04759210434596016,
+                  "mean_gain": 0.0002673298281648446,
+                  "story_cluster_se": 0.0006595669365030457,
+                  "lower_bound": -0.0010518040448412468
+                },
+                {
+                  "fold": 1,
+                  "stories": 4843,
+                  "tokens": 32448,
+                  "reference_stories": 20000,
+                  "reference_tokens": 130254,
+                  "mixed_mean_gain": 0.001198270439505996,
+                  "synthetic_mean_gain": 0.0020470157833726607,
+                  "estimated_real_tokens": 16166.250000000002,
+                  "real_mass_se": 0.04824895176754494,
+                  "mean_gain": 0.0003434612226188966,
+                  "story_cluster_se": 0.0005927706015197008,
+                  "lower_bound": -0.0008420799804205049
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            }
+          }
+        },
+        {
+          "group": 11,
+          "choice": "standard",
+          "weight": 1.0,
+          "comparisons": {
+            "weak_vs_standard": {
+              "group": 11,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4995,
+                  "tokens": 90247,
+                  "reference_stories": 20000,
+                  "reference_tokens": 361847,
+                  "mixed_mean_gain": -0.003508826777659133,
+                  "synthetic_mean_gain": -0.005643410360104653,
+                  "estimated_real_tokens": 45016.12499999999,
+                  "real_mass_se": 0.12049224674960017,
+                  "mean_gain": -0.0013640601369354923,
+                  "story_cluster_se": 0.0004148328682633508,
+                  "lower_bound": -0.0021937258734621937
+                },
+                {
+                  "fold": 1,
+                  "stories": 4999,
+                  "tokens": 90325,
+                  "reference_stories": 20000,
+                  "reference_tokens": 361847,
+                  "mixed_mean_gain": -0.003035694454935679,
+                  "synthetic_mean_gain": -0.005697857397852257,
+                  "estimated_real_tokens": 45094.12500000001,
+                  "real_mass_se": 0.11892699293428241,
+                  "mean_gain": -0.00036545838093065343,
+                  "story_cluster_se": 0.00041779845983704327,
+                  "lower_bound": -0.00120105530060474
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_standard": {
+              "group": 11,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4995,
+                  "tokens": 90247,
+                  "reference_stories": 20000,
+                  "reference_tokens": 361847,
+                  "mixed_mean_gain": 0.0011375060647591656,
+                  "synthetic_mean_gain": 0.0030799808406689337,
+                  "estimated_real_tokens": 45016.12499999999,
+                  "real_mass_se": 0.12049224674960017,
+                  "mean_gain": -0.0008142353119103667,
+                  "story_cluster_se": 0.0003378931723192034,
+                  "lower_bound": -0.0014900216565487735
+                },
+                {
+                  "fold": 1,
+                  "stories": 4999,
+                  "tokens": 90325,
+                  "reference_stories": 20000,
+                  "reference_tokens": 361847,
+                  "mixed_mean_gain": 0.0007109624467319463,
+                  "synthetic_mean_gain": 0.003284357169989094,
+                  "estimated_real_tokens": 45094.12500000001,
+                  "real_mass_se": 0.11892699293428241,
+                  "mean_gain": -0.0018702362139207133,
+                  "story_cluster_se": 0.0003467590295646874,
+                  "lower_bound": -0.0025637542730500883
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "weak_vs_strong": {
+              "group": 11,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4995,
+                  "tokens": 90247,
+                  "reference_stories": 20000,
+                  "reference_tokens": 361847,
+                  "mixed_mean_gain": -0.004646332842418299,
+                  "synthetic_mean_gain": -0.008723391200773587,
+                  "estimated_real_tokens": 45016.12499999999,
+                  "real_mass_se": 0.12049224674960017,
+                  "mean_gain": -0.000549824825025126,
+                  "story_cluster_se": 0.0007043209114198959,
+                  "lower_bound": -0.001958466647864918
+                },
+                {
+                  "fold": 1,
+                  "stories": 4999,
+                  "tokens": 90325,
+                  "reference_stories": 20000,
+                  "reference_tokens": 361847,
+                  "mixed_mean_gain": -0.0037466569016676252,
+                  "synthetic_mean_gain": -0.00898221456784135,
+                  "estimated_real_tokens": 45094.12500000001,
+                  "real_mass_se": 0.11892699293428241,
+                  "mean_gain": 0.0015047778329900607,
+                  "story_cluster_se": 0.0007191371868201868,
+                  "lower_bound": 6.650345934968707e-05
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_weak": {
+              "group": 11,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4995,
+                  "tokens": 90247,
+                  "reference_stories": 20000,
+                  "reference_tokens": 361847,
+                  "mixed_mean_gain": 0.004646332842418299,
+                  "synthetic_mean_gain": 0.008723391200773587,
+                  "estimated_real_tokens": 45016.12499999999,
+                  "real_mass_se": 0.12049224674960017,
+                  "mean_gain": 0.000549824825025126,
+                  "story_cluster_se": 0.0007043209114198959,
+                  "lower_bound": -0.0008588169978146657
+                },
+                {
+                  "fold": 1,
+                  "stories": 4999,
+                  "tokens": 90325,
+                  "reference_stories": 20000,
+                  "reference_tokens": 361847,
+                  "mixed_mean_gain": 0.0037466569016676252,
+                  "synthetic_mean_gain": 0.00898221456784135,
+                  "estimated_real_tokens": 45094.12500000001,
+                  "real_mass_se": 0.11892699293428241,
+                  "mean_gain": -0.0015047778329900607,
+                  "story_cluster_se": 0.0007191371868201868,
+                  "lower_bound": -0.0029430522066304344
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            }
+          }
+        },
+        {
+          "group": 12,
+          "choice": "standard",
+          "weight": 1.0,
+          "comparisons": {
+            "weak_vs_standard": {
+              "group": 12,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4976,
+                  "tokens": 35738,
+                  "reference_stories": 20000,
+                  "reference_tokens": 142473,
+                  "mixed_mean_gain": -0.003711751988044078,
+                  "synthetic_mean_gain": -0.006425443869420992,
+                  "estimated_real_tokens": 17928.875,
+                  "real_mass_se": 0.06862077358372141,
+                  "mean_gain": -0.0010161853154599576,
+                  "story_cluster_se": 0.0006558714165181215,
+                  "lower_bound": -0.0023279281484962005
+                },
+                {
+                  "fold": 1,
+                  "stories": 4973,
+                  "tokens": 35502,
+                  "reference_stories": 20000,
+                  "reference_tokens": 142473,
+                  "mixed_mean_gain": -0.0031922356875908773,
+                  "synthetic_mean_gain": -0.0063818979922866245,
+                  "estimated_real_tokens": 17692.875,
+                  "real_mass_se": 0.06671296762342938,
+                  "mean_gain": 1.8384106654809363e-05,
+                  "story_cluster_se": 0.000672788894101964,
+                  "lower_bound": -0.0013271936815491187
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_standard": {
+              "group": 12,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4976,
+                  "tokens": 35738,
+                  "reference_stories": 20000,
+                  "reference_tokens": 142473,
+                  "mixed_mean_gain": 0.0014449588455665472,
+                  "synthetic_mean_gain": 0.003679901343955557,
+                  "estimated_real_tokens": 17928.875,
+                  "real_mass_se": 0.06862077358372141,
+                  "mean_gain": -0.0007750560924383289,
+                  "story_cluster_se": 0.0005515204090679437,
+                  "lower_bound": -0.0018780969105742164
+                },
+                {
+                  "fold": 1,
+                  "stories": 4973,
+                  "tokens": 35502,
+                  "reference_stories": 20000,
+                  "reference_tokens": 142473,
+                  "mixed_mean_gain": 0.0008504985637384745,
+                  "synthetic_mean_gain": 0.003716379670139424,
+                  "estimated_real_tokens": 17692.875,
+                  "real_mass_se": 0.06671296762342938,
+                  "mean_gain": -0.0020342126467930424,
+                  "story_cluster_se": 0.0005647794743212133,
+                  "lower_bound": -0.0031637715954354693
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "weak_vs_strong": {
+              "group": 12,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4976,
+                  "tokens": 35738,
+                  "reference_stories": 20000,
+                  "reference_tokens": 142473,
+                  "mixed_mean_gain": -0.005156710833610625,
+                  "synthetic_mean_gain": -0.010105345213376549,
+                  "estimated_real_tokens": 17928.875,
+                  "real_mass_se": 0.06862077358372141,
+                  "mean_gain": -0.00024112922302162875,
+                  "story_cluster_se": 0.0011378535011560417,
+                  "lower_bound": -0.002516836225333712
+                },
+                {
+                  "fold": 1,
+                  "stories": 4973,
+                  "tokens": 35502,
+                  "reference_stories": 20000,
+                  "reference_tokens": 142473,
+                  "mixed_mean_gain": -0.0040427342513293515,
+                  "synthetic_mean_gain": -0.010098277662426049,
+                  "estimated_real_tokens": 17692.875,
+                  "real_mass_se": 0.06671296762342938,
+                  "mean_gain": 0.0020525967534478513,
+                  "story_cluster_se": 0.0011640434898993707,
+                  "lower_bound": -0.00027549022635089005
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_weak": {
+              "group": 12,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4976,
+                  "tokens": 35738,
+                  "reference_stories": 20000,
+                  "reference_tokens": 142473,
+                  "mixed_mean_gain": 0.005156710833610625,
+                  "synthetic_mean_gain": 0.010105345213376549,
+                  "estimated_real_tokens": 17928.875,
+                  "real_mass_se": 0.06862077358372141,
+                  "mean_gain": 0.00024112922302162875,
+                  "story_cluster_se": 0.0011378535011560417,
+                  "lower_bound": -0.0020345777792904547
+                },
+                {
+                  "fold": 1,
+                  "stories": 4973,
+                  "tokens": 35502,
+                  "reference_stories": 20000,
+                  "reference_tokens": 142473,
+                  "mixed_mean_gain": 0.0040427342513293515,
+                  "synthetic_mean_gain": 0.010098277662426049,
+                  "estimated_real_tokens": 17692.875,
+                  "real_mass_se": 0.06671296762342938,
+                  "mean_gain": -0.0020525967534478513,
+                  "story_cluster_se": 0.0011640434898993707,
+                  "lower_bound": -0.004380683733246593
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            }
+          }
+        },
+        {
+          "group": 13,
+          "choice": "standard",
+          "weight": 1.0,
+          "comparisons": {
+            "weak_vs_standard": {
+              "group": 13,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 5000,
+                  "tokens": 96770,
+                  "reference_stories": 20000,
+                  "reference_tokens": 384994,
+                  "mixed_mean_gain": -0.0025788256821366548,
+                  "synthetic_mean_gain": -0.004460097141418335,
+                  "estimated_real_tokens": 48645.74999999999,
+                  "real_mass_se": 0.1799729370670123,
+                  "mean_gain": -0.0007177221319943214,
+                  "story_cluster_se": 0.0003550391250194684,
+                  "lower_bound": -0.0014278003820332582
+                },
+                {
+                  "fold": 1,
+                  "stories": 5000,
+                  "tokens": 95726,
+                  "reference_stories": 20000,
+                  "reference_tokens": 384994,
+                  "mixed_mean_gain": -0.0025294292242957622,
+                  "synthetic_mean_gain": -0.0042680581150023895,
+                  "estimated_real_tokens": 47601.74999999999,
+                  "real_mass_se": 0.17544475708743582,
+                  "mean_gain": -0.000771716295809133,
+                  "story_cluster_se": 0.00035886011230562787,
+                  "lower_bound": -0.0014894365204203889
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_standard": {
+              "group": 13,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 5000,
+                  "tokens": 96770,
+                  "reference_stories": 20000,
+                  "reference_tokens": 384994,
+                  "mixed_mean_gain": 0.0008248887899505069,
+                  "synthetic_mean_gain": 0.002650458590128493,
+                  "estimated_real_tokens": 48645.74999999999,
+                  "real_mass_se": 0.1799729370670123,
+                  "mean_gain": -0.0009811102429807452,
+                  "story_cluster_se": 0.0002964164891922675,
+                  "lower_bound": -0.0015739432213652802
+                },
+                {
+                  "fold": 1,
+                  "stories": 5000,
+                  "tokens": 95726,
+                  "reference_stories": 20000,
+                  "reference_tokens": 384994,
+                  "mixed_mean_gain": 0.0006396895313893518,
+                  "synthetic_mean_gain": 0.0025009129124869143,
+                  "estimated_real_tokens": 47601.74999999999,
+                  "real_mass_se": 0.17544475708743582,
+                  "mean_gain": -0.0012419635443438803,
+                  "story_cluster_se": 0.0003071207174633134,
+                  "lower_bound": -0.001856204979270507
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "weak_vs_strong": {
+              "group": 13,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 5000,
+                  "tokens": 96770,
+                  "reference_stories": 20000,
+                  "reference_tokens": 384994,
+                  "mixed_mean_gain": -0.003403714472087162,
+                  "synthetic_mean_gain": -0.0071105557315468285,
+                  "estimated_real_tokens": 48645.74999999999,
+                  "real_mass_se": 0.1799729370670123,
+                  "mean_gain": 0.00026338811098642354,
+                  "story_cluster_se": 0.0005921358824408887,
+                  "lower_bound": -0.0009208836538953539
+                },
+                {
+                  "fold": 1,
+                  "stories": 5000,
+                  "tokens": 95726,
+                  "reference_stories": 20000,
+                  "reference_tokens": 384994,
+                  "mixed_mean_gain": -0.003169118755685114,
+                  "synthetic_mean_gain": -0.006768971027489304,
+                  "estimated_real_tokens": 47601.74999999999,
+                  "real_mass_se": 0.17544475708743582,
+                  "mean_gain": 0.000470247248534747,
+                  "story_cluster_se": 0.0006019647038854975,
+                  "lower_bound": -0.0007336821592362479
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_weak": {
+              "group": 13,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 5000,
+                  "tokens": 96770,
+                  "reference_stories": 20000,
+                  "reference_tokens": 384994,
+                  "mixed_mean_gain": 0.003403714472087162,
+                  "synthetic_mean_gain": 0.0071105557315468285,
+                  "estimated_real_tokens": 48645.74999999999,
+                  "real_mass_se": 0.1799729370670123,
+                  "mean_gain": -0.00026338811098642354,
+                  "story_cluster_se": 0.0005921358824408887,
+                  "lower_bound": -0.001447659875868201
+                },
+                {
+                  "fold": 1,
+                  "stories": 5000,
+                  "tokens": 95726,
+                  "reference_stories": 20000,
+                  "reference_tokens": 384994,
+                  "mixed_mean_gain": 0.003169118755685114,
+                  "synthetic_mean_gain": 0.006768971027489304,
+                  "estimated_real_tokens": 47601.74999999999,
+                  "real_mass_se": 0.17544475708743582,
+                  "mean_gain": -0.000470247248534747,
+                  "story_cluster_se": 0.0006019647038854975,
+                  "lower_bound": -0.001674176656305742
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            }
+          }
+        },
+        {
+          "group": 14,
+          "choice": "standard",
+          "weight": 1.0,
+          "comparisons": {
+            "weak_vs_standard": {
+              "group": 14,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4996,
+                  "tokens": 95681,
+                  "reference_stories": 20000,
+                  "reference_tokens": 378408,
+                  "mixed_mean_gain": -0.004107276045199097,
+                  "synthetic_mean_gain": -0.0072589819364444665,
+                  "estimated_real_tokens": 48379.99999999999,
+                  "real_mass_se": 0.229217605741538,
+                  "mean_gain": -0.0010258614035745161,
+                  "story_cluster_se": 0.00044837786533743953,
+                  "lower_bound": -0.0019226171342493952
+                },
+                {
+                  "fold": 1,
+                  "stories": 4998,
+                  "tokens": 94846,
+                  "reference_stories": 20000,
+                  "reference_tokens": 378408,
+                  "mixed_mean_gain": -0.004035083976988539,
+                  "synthetic_mean_gain": -0.007124160952754026,
+                  "estimated_real_tokens": 47545.0,
+                  "real_mass_se": 0.22757442963551855,
+                  "mean_gain": -0.0009618600831893301,
+                  "story_cluster_se": 0.0004497677705702503,
+                  "lower_bound": -0.0018613956243298307
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_standard": {
+              "group": 14,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4996,
+                  "tokens": 95681,
+                  "reference_stories": 20000,
+                  "reference_tokens": 378408,
+                  "mixed_mean_gain": 0.0015489777473046097,
+                  "synthetic_mean_gain": 0.004124655028664102,
+                  "estimated_real_tokens": 48379.99999999999,
+                  "real_mass_se": 0.229217605741538,
+                  "mean_gain": -0.000969255222633079,
+                  "story_cluster_se": 0.0003920835470789886,
+                  "lower_bound": -0.0017534223167910562
+                },
+                {
+                  "fold": 1,
+                  "stories": 4998,
+                  "tokens": 94846,
+                  "reference_stories": 20000,
+                  "reference_tokens": 378408,
+                  "mixed_mean_gain": 0.0012944561364461483,
+                  "synthetic_mean_gain": 0.004349143938649591,
+                  "estimated_real_tokens": 47545.0,
+                  "real_mass_se": 0.22757442963551855,
+                  "mean_gain": -0.0017445550683498356,
+                  "story_cluster_se": 0.00038484319347799133,
+                  "lower_bound": -0.002514241455305818
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "weak_vs_strong": {
+              "group": 14,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4996,
+                  "tokens": 95681,
+                  "reference_stories": 20000,
+                  "reference_tokens": 378408,
+                  "mixed_mean_gain": -0.005656253792503707,
+                  "synthetic_mean_gain": -0.01138363696510857,
+                  "estimated_real_tokens": 48379.99999999999,
+                  "real_mass_se": 0.229217605741538,
+                  "mean_gain": -5.660618094143505e-05,
+                  "story_cluster_se": 0.0007903056238503659,
+                  "lower_bound": -0.001637217428642167
+                },
+                {
+                  "fold": 1,
+                  "stories": 4998,
+                  "tokens": 94846,
+                  "reference_stories": 20000,
+                  "reference_tokens": 378408,
+                  "mixed_mean_gain": -0.005329540113434687,
+                  "synthetic_mean_gain": -0.011473304891403618,
+                  "estimated_real_tokens": 47545.0,
+                  "real_mass_se": 0.22757442963551855,
+                  "mean_gain": 0.0007826949851605048,
+                  "story_cluster_se": 0.0007863819435611408,
+                  "lower_bound": -0.0007900689019617769
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_weak": {
+              "group": 14,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4996,
+                  "tokens": 95681,
+                  "reference_stories": 20000,
+                  "reference_tokens": 378408,
+                  "mixed_mean_gain": 0.005656253792503707,
+                  "synthetic_mean_gain": 0.01138363696510857,
+                  "estimated_real_tokens": 48379.99999999999,
+                  "real_mass_se": 0.229217605741538,
+                  "mean_gain": 5.660618094143505e-05,
+                  "story_cluster_se": 0.0007903056238503659,
+                  "lower_bound": -0.0015240050667592968
+                },
+                {
+                  "fold": 1,
+                  "stories": 4998,
+                  "tokens": 94846,
+                  "reference_stories": 20000,
+                  "reference_tokens": 378408,
+                  "mixed_mean_gain": 0.005329540113434687,
+                  "synthetic_mean_gain": 0.011473304891403618,
+                  "estimated_real_tokens": 47545.0,
+                  "real_mass_se": 0.22757442963551855,
+                  "mean_gain": -0.0007826949851605048,
+                  "story_cluster_se": 0.0007863819435611408,
+                  "lower_bound": -0.0023554588722827863
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            }
+          }
+        },
+        {
+          "group": 15,
+          "choice": "standard",
+          "weight": 1.0,
+          "comparisons": {
+            "weak_vs_standard": {
+              "group": 15,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4999,
+                  "tokens": 61119,
+                  "reference_stories": 20000,
+                  "reference_tokens": 245049,
+                  "mixed_mean_gain": -0.00599082490334762,
+                  "synthetic_mean_gain": -0.010008565356133451,
+                  "estimated_real_tokens": 30487.875000000004,
+                  "real_mass_se": 0.09426944045802675,
+                  "mean_gain": -0.0019542067386890656,
+                  "story_cluster_se": 0.0006359913697330307,
+                  "lower_bound": -0.003226189478155127
+                },
+                {
+                  "fold": 1,
+                  "stories": 4999,
+                  "tokens": 60788,
+                  "reference_stories": 20000,
+                  "reference_tokens": 245049,
+                  "mixed_mean_gain": -0.0057506155693885525,
+                  "synthetic_mean_gain": -0.010047119995828238,
+                  "estimated_real_tokens": 30156.875000000004,
+                  "real_mass_se": 0.0940270600007842,
+                  "mean_gain": -0.001386543889238429,
+                  "story_cluster_se": 0.000627978720819937,
+                  "lower_bound": -0.0026425013308783033
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_standard": {
+              "group": 15,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4999,
+                  "tokens": 61119,
+                  "reference_stories": 20000,
+                  "reference_tokens": 245049,
+                  "mixed_mean_gain": 0.002160573456576603,
+                  "synthetic_mean_gain": 0.005917341251858941,
+                  "estimated_real_tokens": 30487.875000000004,
+                  "real_mass_se": 0.09426944045802675,
+                  "mean_gain": -0.001613845847270179,
+                  "story_cluster_se": 0.0005372966126994893,
+                  "lower_bound": -0.0026884390726691575
+                },
+                {
+                  "fold": 1,
+                  "stories": 4999,
+                  "tokens": 60788,
+                  "reference_stories": 20000,
+                  "reference_tokens": 245049,
+                  "mixed_mean_gain": 0.002077258020155988,
+                  "synthetic_mean_gain": 0.005796301158059572,
+                  "estimated_real_tokens": 30156.875000000004,
+                  "real_mass_se": 0.0940270600007842,
+                  "mean_gain": -0.0017002711580999471,
+                  "story_cluster_se": 0.0005360779583709129,
+                  "lower_bound": -0.002772427074841773
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "weak_vs_strong": {
+              "group": 15,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4999,
+                  "tokens": 61119,
+                  "reference_stories": 20000,
+                  "reference_tokens": 245049,
+                  "mixed_mean_gain": -0.008151398359924223,
+                  "synthetic_mean_gain": -0.015925906607992393,
+                  "estimated_real_tokens": 30487.875000000004,
+                  "real_mass_se": 0.09426944045802675,
+                  "mean_gain": -0.0003403608914188883,
+                  "story_cluster_se": 0.0011047668167719303,
+                  "lower_bound": -0.002549894524962749
+                },
+                {
+                  "fold": 1,
+                  "stories": 4999,
+                  "tokens": 60788,
+                  "reference_stories": 20000,
+                  "reference_tokens": 245049,
+                  "mixed_mean_gain": -0.00782787358954454,
+                  "synthetic_mean_gain": -0.01584342115388781,
+                  "estimated_real_tokens": 30156.875000000004,
+                  "real_mass_se": 0.0940270600007842,
+                  "mean_gain": 0.0003137272688615193,
+                  "story_cluster_se": 0.0010949217228392368,
+                  "lower_bound": -0.0018761161768169545
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            },
+            "strong_vs_weak": {
+              "group": 15,
+              "folds": [
+                {
+                  "fold": 0,
+                  "stories": 4999,
+                  "tokens": 61119,
+                  "reference_stories": 20000,
+                  "reference_tokens": 245049,
+                  "mixed_mean_gain": 0.008151398359924223,
+                  "synthetic_mean_gain": 0.015925906607992393,
+                  "estimated_real_tokens": 30487.875000000004,
+                  "real_mass_se": 0.09426944045802675,
+                  "mean_gain": 0.0003403608914188883,
+                  "story_cluster_se": 0.0011047668167719303,
+                  "lower_bound": -0.0018691727421249723
+                },
+                {
+                  "fold": 1,
+                  "stories": 4999,
+                  "tokens": 60788,
+                  "reference_stories": 20000,
+                  "reference_tokens": 245049,
+                  "mixed_mean_gain": 0.00782787358954454,
+                  "synthetic_mean_gain": 0.01584342115388781,
+                  "estimated_real_tokens": 30156.875000000004,
+                  "real_mass_se": 0.0940270600007842,
+                  "mean_gain": -0.0003137272688615193,
+                  "story_cluster_se": 0.0010949217228392368,
+                  "lower_bound": -0.002503570714539993
+                }
+              ],
+              "evidence": 0.0,
+              "weight": 1.0
+            }
+          }
+        }
+      ],
+      "mean_weight": 1.0,
+      "strength": 4.5,
+      "weakened_groups": 0,
+      "weakened_token_fraction": 0.0,
+      "pilot_student_tokens": 328424250,
+      "pilot_teacher_tokens": 328424250,
+      "final_context_tokens_per_epoch": 6561764,
+      "compute_epochs": 93,
+      "note": "Cross-fitted story-cluster bounds are heuristic, not simultaneous confidence guarantees.",
+      "group_choices": [
+        "standard",
+        "standard",
+        "standard",
+        "standard",
+        "standard",
+        "standard",
+        "standard",
+        "standard",
+        "standard",
+        "standard",
+        "standard",
+        "standard",
+        "standard",
+        "standard",
+        "standard",
+        "standard"
+      ],
+      "choice_group_counts": {
+        "weak": 0,
+        "standard": 16,
+        "strong": 0
+      },
+      "choice_token_fractions": {
+        "weak": 0.0,
+        "standard": 1.0,
+        "strong": 0.0
+      },
+      "changed_groups": 0,
+      "stronger_groups": 0
+    }
+  },
+  "records": [],
+  "pending": [
+    {
+      "seed": 3100,
+      "arm": "baseline"
+    },
+    {
+      "seed": 3100,
+      "arm": "fixed_weak"
+    },
+    {
+      "seed": 3100,
+      "arm": "fixed_strong"
+    },
+    {
+      "seed": 3100,
+      "arm": "adaptive"
+    },
+    {
+      "seed": 3100,
+      "arm": "uniform"
+    },
+    {
+      "seed": 3100,
+      "arm": "shuffled"
+    },
+    {
+      "seed": 3100,
+      "arm": "compute"
+    },
+    {
+      "seed": 3100,
+      "arm": "copy"
+    }
+  ],
+  "selection_rule": "Use validation for selection; test NLL is reporting only."
+}

@@ -1,0 +1,44 @@
+{
+  "sources": [
+    {
+      "run": "ts2-warmmatch-f50",
+      "seed": 3100
+    }
+  ],
+  "source_variant": "wm_grow",
+  "source_generation": 6,
+  "final_epochs": 42,
+  "pilot_epochs": 10,
+  "pilot_strength_factor": 0.25,
+  "anchor_factor": 2,
+  "groups": 16,
+  "cluster_tokens": 32768,
+  "cluster_iterations": 20,
+  "min_stories_per_fold": 64,
+  "min_tokens_per_fold": 512,
+  "confidence_z": 2.0,
+  "gate_temperature": 0.02,
+  "weight_floor": 0.25,
+  "arms": [
+    "baseline",
+    "strong1p5",
+    "strong2",
+    "strong4"
+  ],
+  "copy_epochs": 1,
+  "optimizer": {
+    "learning_rate": 0.0001,
+    "weight_decay": 0.0,
+    "warmup_steps": 50,
+    "lr_decay": "cosine",
+    "matched_masks": true
+  },
+  "carry_optimizer": true,
+  "gate_method": "strength_sweep",
+  "strength_factors": {
+    "baseline": 1,
+    "strong1p5": 1.5,
+    "strong2": 2,
+    "strong4": 4
+  }
+}

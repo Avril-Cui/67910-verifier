@@ -30,7 +30,7 @@ if [ -n "$GROUP" ]; then
 fi
 module load miniforge
 source activate recursive-lm
-if [ "${2:-}" = adaptive_probe ] || [ "${2:-}" = adaptive_replicates ]; then
+if [ "${2:-}" = adaptive_probe ] || [ "${2:-}" = adaptive_replicates ] || [ "${2:-}" = adaptive_v2 ] || [ "${2:-}" = strong_anchor ] || [ "${2:-}" = adaptive_threeway ]; then
   if [ -n "${3:-}" ]; then echo "Adaptive runs do not use noreuse/after; resume their frozen plan instead." >&2; exit 2; fi
   bash language_model/tinystory_v2/engaging/adaptive_remote.sh "${1:-}" "$2"
   exit 0

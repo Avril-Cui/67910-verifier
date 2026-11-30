@@ -197,6 +197,7 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
 
     `kl_weights` optionally supplies frozen (train, extra) arrays aligned to target positions, including
     padding. They multiply token KLs before summation; T_kl remains the unweighted token count.
+    These are nonnegative penalty multipliers, not probabilities; values above one strengthen the anchor.
 
     With optim['matched_masks'] the teacher runs with the student's dropout masks (see common.OPTIMIZER_KEYS).
     With optim['anchor_temperature'] T the KL term compares the two models at temperature T (see token_losses);
@@ -218,8 +219,8 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
         for weights, source in ((train_weights, rows), (extra_weights, anchor[0] if anchor is not None else rows[:0])):
             if weights is None or weights.shape != (len(source), c['length']):
                 raise ValueError('KL weights must have shape (stories, context length), including padding.')
-            if not np.isfinite(weights).all() or np.any(weights < 0) or np.any(weights > 1):
-                raise ValueError('KL weights must be finite and in [0, 1].')
+            if not np.isfinite(weights).all() or np.any(weights < 0):
+                raise ValueError('KL weights must be finite and nonnegative.')
     model.train()
     if teacher is not None:
         teacher.eval().requires_grad_(False)

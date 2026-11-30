@@ -6,6 +6,10 @@ TinyStories stories per generation, with fresh fraction f = 0.5: each generation
 
 For the generation-6 evidence-adaptive anchor probe, controls, and Engaging launch/resume commands, see
 [ADAPTIVE_EXPERIMENT.md](ADAPTIVE_EXPERIMENT.md).
+The revised gate and staged Engaging run are documented in [ADAPTIVE_V2.md](ADAPTIVE_V2.md).
+For a direct full-batch comparison of larger KL strengths, see [STRONG_ANCHOR.md](STRONG_ANCHOR.md).
+For the gate that picks a weaker, standard or stronger anchor per context group, see
+[ADAPTIVE_THREEWAY.md](ADAPTIVE_THREEWAY.md).
 
 Two protocols:
 

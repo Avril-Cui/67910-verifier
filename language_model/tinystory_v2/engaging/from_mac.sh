@@ -7,6 +7,11 @@
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch diagnose   # where the learners fall short (saved models, no training)
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch adaptive_probe       # paired g6 probe, seed 3100
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch adaptive_replicates  # unchanged replication, seeds 3101/3102
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch adaptive_v2  # preparation only; inspect evidence
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" train adaptive_v2  # final fits if the frozen gate is active
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch strong_anchor  # direct 1x/1.5x/2x/4x strength comparison
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch adaptive_threeway  # select weak/standard/strong per context group
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" train adaptive_threeway  # final controlled fits after inspecting choices
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch fig4       # evalmode20 + growing20 + control20 together
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch batch      # batch0 + batch6 together (the batch-size test)
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch level      # level_ref2 + level_ref3 + level_arch + level_six together
@@ -67,6 +72,9 @@ case "$WHICH" in
   ensemble) RUN="ts2-ensemble" ;;
   adaptive_probe) RUN="ts2-adaptive-probe-g6-v1" ;;
   adaptive_replicates) RUN="ts2-adaptive-replicates-g6-v1" ;;
+  adaptive_v2) RUN="ts2-adaptive-paired-g6-v2" ;;
+  strong_anchor) RUN="ts2-strong-anchor-g6-v1" ;;
+  adaptive_threeway) RUN="ts2-adaptive-threeway-g6-v1" ;;
   # Fetch only: the warm start with student dropout off (seed 3100), run before the cleanup. Its configuration is
   # config_warm_nodrop.json in the git tag pre-cleanup; the run folder is still in the pool.
   warmnodrop) RUN="ts2-warmnodrop-f50" ;;
@@ -95,7 +103,8 @@ case "$ACTION" in
     connect
     ssh "${OPTS[@]}" -t "$HOST" "bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh status $WHICH"
     ;;
-  cancel|resume)
+  cancel|resume|train)
+    if [ "$ACTION" = train ] && [ "$WHICH" != adaptive_v2 ] && [ "$WHICH" != adaptive_threeway ]; then echo "train is for adaptive_v2/threeway only." >&2; exit 2; fi
     connect
     echo ">>> Syncing language_model/ to Engaging"   # so that Engaging has this version of remote.sh
     rsync -a --exclude='__pycache__/' --exclude='data/' --exclude='results/' \
@@ -105,7 +114,7 @@ case "$ACTION" in
   fetch)
     connect
     mkdir -p "$REPO/reports"
-    if [ "$WHICH" = adaptive_probe ] || [ "$WHICH" = adaptive_replicates ]; then
+    if [ "$WHICH" = adaptive_probe ] || [ "$WHICH" = adaptive_replicates ] || [ "$WHICH" = adaptive_v2 ] || [ "$WHICH" = strong_anchor ] || [ "$WHICH" = adaptive_threeway ]; then
       for file in summary.json summary.md; do
         scp "${OPTS[@]}" -q "$HOST:orcd/pool/recursive-lm/$RUN/$file" "$REPO/reports/tinystory_${WHICH}_$file"
         echo "saved reports/tinystory_${WHICH}_$file"
