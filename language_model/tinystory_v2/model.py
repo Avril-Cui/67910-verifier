@@ -180,7 +180,7 @@ def learning_rate(optim, step, total_steps):
 
 def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, stop,
         epochs, monitor, early_stop=False, anchor=None, ce_weight=1.0, optim=None, optimizer_state=None,
-        optimizer_out=None, weight_anchor=None, kl_weights=None):
+        optimizer_out=None, weight_anchor=None, kl_weights=None, relative_dropout=False):
     """Train for `epochs` passes (or stop early on the monitor's validation NLL).
 
     Linear warmup, then a constant learning rate (the default, and the only choice with early stopping,
@@ -202,6 +202,10 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
     With optim['matched_masks'] the teacher runs with the student's dropout masks (see common.OPTIMIZER_KEYS).
     With optim['anchor_temperature'] T the KL term compares the two models at temperature T (see token_losses);
     the reported train_kl is then that tempered KL, while the monitor's validation KL stays at temperature 1.
+
+    `relative_dropout`: the CE term on the train rows is computed with dropout off (an extra eval-mode forward), so
+    dropout regularizes only through the (matched-mask) KL to the teacher, i.e. relative to theta_{n-1} instead of
+    pulling every generation toward the same dropout-regularized fixed point.
 
     `weight_anchor` (center, precision), lists of tensors like the parameters: a weight-space anchor
     strength * 1/2 sum_j precision_j (theta_j - center_j)^2 is added to every step's loss (in place of the KL, which
@@ -298,6 +302,10 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
                     np.array(source_weights[indices, :mask.size(1)]), device=device)
                 ce, kl = token_losses(logits, ids[:, 1:], mask, q, temperature) if token_weights is None else \
                     token_losses(logits, ids[:, 1:], mask, q, temperature, token_weights)
+                if relative_dropout and weight:
+                    model.eval()
+                    ce, _ = token_losses(model(ids[:, :-1]), ids[:, 1:], mask)
+                    model.train()
                 loss = weight * ce / denominator + strength * kl / kl_denominator
             if not torch.isfinite(loss):
                 raise RuntimeError('Nonfinite training loss.')

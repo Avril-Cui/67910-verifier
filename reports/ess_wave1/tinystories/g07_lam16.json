@@ -1,0 +1,353 @@
+{
+  "name": "lam16",
+  "generation": 7,
+  "strength": 16.0,
+  "epochs": 42,
+  "anchor_contexts": 20000,
+  "resample": "none",
+  "resample_seed": 1,
+  "seed_offset": 0,
+  "test_nll": 1.9342074863850451,
+  "validation_nll": 1.942469143423878,
+  "test_kl_to_previous": 0.0023879965049389256,
+  "lineage_test_nll": 1.9260959956079788,
+  "previous_test_nll": 1.9447463734747148,
+  "history": [
+    {
+      "epoch": 1,
+      "step": 313,
+      "train_ce": 1.7603490011211185,
+      "train_kl": 0.003015959450146342,
+      "validation_nll": 1.9493711959606168,
+      "validation_kl_to_previous": 0.0027534806306445453
+    },
+    {
+      "epoch": 2,
+      "step": 626,
+      "train_ce": 1.9458104443871813,
+      "train_kl": 0.0034225213009003892,
+      "validation_nll": 1.9460852488787406,
+      "validation_kl_to_previous": 0.0030832691912680405
+    },
+    {
+      "epoch": 3,
+      "step": 939,
+      "train_ce": 1.7310340840026466,
+      "train_kl": 0.0036664897686216323,
+      "validation_nll": 1.946081113707669,
+      "validation_kl_to_previous": 0.00330031583598481
+    },
+    {
+      "epoch": 4,
+      "step": 1252,
+      "train_ce": 1.8696587772306774,
+      "train_kl": 0.0037288201875066026,
+      "validation_nll": 1.946924009443336,
+      "validation_kl_to_previous": 0.00332227031692427
+    },
+    {
+      "epoch": 5,
+      "step": 1565,
+      "train_ce": 1.8755615975624482,
+      "train_kl": 0.004163343451789022,
+      "validation_nll": 1.9452051763537686,
+      "validation_kl_to_previous": 0.0035733100925442315
+    },
+    {
+      "epoch": 6,
+      "step": 1878,
+      "train_ce": 1.8733882266337385,
+      "train_kl": 0.004010542480248514,
+      "validation_nll": 1.9447191625767277,
+      "validation_kl_to_previous": 0.003603976989538043
+    },
+    {
+      "epoch": 7,
+      "step": 2191,
+      "train_ce": 2.033735655865852,
+      "train_kl": 0.004478909635692708,
+      "validation_nll": 1.9448732099081798,
+      "validation_kl_to_previous": 0.0037548489431696672
+    },
+    {
+      "epoch": 8,
+      "step": 2504,
+      "train_ce": 1.728219749944059,
+      "train_kl": 0.004279703092202809,
+      "validation_nll": 1.9449638463617291,
+      "validation_kl_to_previous": 0.0037101241743292225
+    },
+    {
+      "epoch": 9,
+      "step": 2817,
+      "train_ce": 1.8893193205678722,
+      "train_kl": 0.004361390785018415,
+      "validation_nll": 1.9436583214061114,
+      "validation_kl_to_previous": 0.0038011185583943894
+    },
+    {
+      "epoch": 10,
+      "step": 3130,
+      "train_ce": 1.837697938742327,
+      "train_kl": 0.004507669104507511,
+      "validation_nll": 1.9452950053075562,
+      "validation_kl_to_previous": 0.003786024857462209
+    },
+    {
+      "epoch": 11,
+      "step": 3443,
+      "train_ce": 1.7931604047748846,
+      "train_kl": 0.004497442365007224,
+      "validation_nll": 1.9438696069555446,
+      "validation_kl_to_previous": 0.003744423373976657
+    },
+    {
+      "epoch": 12,
+      "step": 3756,
+      "train_ce": 1.8930429815535608,
+      "train_kl": 0.004170647761995853,
+      "validation_nll": 1.944564667770021,
+      "validation_kl_to_previous": 0.003700876945401225
+    },
+    {
+      "epoch": 13,
+      "step": 4069,
+      "train_ce": 1.8092932068387284,
+      "train_kl": 0.004448896581000024,
+      "validation_nll": 1.9446005986701018,
+      "validation_kl_to_previous": 0.0037117718813725756
+    },
+    {
+      "epoch": 14,
+      "step": 4382,
+      "train_ce": 1.8066962299822065,
+      "train_kl": 0.003977765186989813,
+      "validation_nll": 1.9436472935261042,
+      "validation_kl_to_previous": 0.0036534156185359986
+    },
+    {
+      "epoch": 15,
+      "step": 4695,
+      "train_ce": 1.7651585998386508,
+      "train_kl": 0.004219832603733425,
+      "validation_nll": 1.943948789632588,
+      "validation_kl_to_previous": 0.003690423617516626
+    },
+    {
+      "epoch": 16,
+      "step": 5008,
+      "train_ce": 1.8038402141100178,
+      "train_kl": 0.003800589528249864,
+      "validation_nll": 1.94254224997754,
+      "validation_kl_to_previous": 0.0036139431184466285
+    },
+    {
+      "epoch": 17,
+      "step": 5321,
+      "train_ce": 1.9363415662712002,
+      "train_kl": 0.004065297067752048,
+      "validation_nll": 1.943478892914783,
+      "validation_kl_to_previous": 0.0035548508199500224
+    },
+    {
+      "epoch": 18,
+      "step": 5634,
+      "train_ce": 1.7422385281406445,
+      "train_kl": 0.00404638220131511,
+      "validation_nll": 1.943220674706914,
+      "validation_kl_to_previous": 0.003477395053389312
+    },
+    {
+      "epoch": 19,
+      "step": 5947,
+      "train_ce": 1.712030944141499,
+      "train_kl": 0.0037341274418496045,
+      "validation_nll": 1.9432861639597305,
+      "validation_kl_to_previous": 0.003405470098544477
+    },
+    {
+      "epoch": 20,
+      "step": 6260,
+      "train_ce": 1.7317198988970588,
+      "train_kl": 0.0041223264032114485,
+      "validation_nll": 1.9428953306679497,
+      "validation_kl_to_previous": 0.003354412916449433
+    },
+    {
+      "epoch": 21,
+      "step": 6573,
+      "train_ce": 1.8278959865196078,
+      "train_kl": 0.003793958531067481,
+      "validation_nll": 1.943371786191835,
+      "validation_kl_to_previous": 0.0032449455712104023
+    },
+    {
+      "epoch": 22,
+      "step": 6886,
+      "train_ce": 1.7848989849050756,
+      "train_kl": 0.003827689741809808,
+      "validation_nll": 1.9430303716583184,
+      "validation_kl_to_previous": 0.003213087253161718
+    },
+    {
+      "epoch": 23,
+      "step": 7199,
+      "train_ce": 1.8456408211244804,
+      "train_kl": 0.0037513167628207573,
+      "validation_nll": 1.9430629873800531,
+      "validation_kl_to_previous": 0.003124317452947432
+    },
+    {
+      "epoch": 24,
+      "step": 7512,
+      "train_ce": 1.7677043689962553,
+      "train_kl": 0.0035341128244688394,
+      "validation_nll": 1.943470563514992,
+      "validation_kl_to_previous": 0.0030867774060930843
+    },
+    {
+      "epoch": 25,
+      "step": 7825,
+      "train_ce": 1.968610287824155,
+      "train_kl": 0.003691231231132068,
+      "validation_nll": 1.9431124538387252,
+      "validation_kl_to_previous": 0.0030130476050334474
+    },
+    {
+      "epoch": 26,
+      "step": 8138,
+      "train_ce": 1.7904236067870485,
+      "train_kl": 0.003569359075211619,
+      "validation_nll": 1.943122219929372,
+      "validation_kl_to_previous": 0.002933175357194226
+    },
+    {
+      "epoch": 27,
+      "step": 8451,
+      "train_ce": 1.8793813187630093,
+      "train_kl": 0.00331057374535152,
+      "validation_nll": 1.9433387173162258,
+      "validation_kl_to_previous": 0.0028927289205407016
+    },
+    {
+      "epoch": 28,
+      "step": 8764,
+      "train_ce": 2.016863654641544,
+      "train_kl": 0.003530410782182355,
+      "validation_nll": 1.9429864600257136,
+      "validation_kl_to_previous": 0.002818685017485936
+    },
+    {
+      "epoch": 29,
+      "step": 9077,
+      "train_ce": 1.819687854408846,
+      "train_kl": 0.003107844498625951,
+      "validation_nll": 1.942877502072651,
+      "validation_kl_to_previous": 0.002782375382289098
+    },
+    {
+      "epoch": 30,
+      "step": 9390,
+      "train_ce": 1.9213749576081922,
+      "train_kl": 0.003413606166238941,
+      "validation_nll": 1.9427423963460142,
+      "validation_kl_to_previous": 0.002721303683232223
+    },
+    {
+      "epoch": 31,
+      "step": 9703,
+      "train_ce": 1.9135368519968257,
+      "train_kl": 0.003488627613567915,
+      "validation_nll": 1.942516730259336,
+      "validation_kl_to_previous": 0.0026683488959958804
+    },
+    {
+      "epoch": 32,
+      "step": 10016,
+      "train_ce": 1.9911866894213717,
+      "train_kl": 0.0031938540622008923,
+      "validation_nll": 1.9426108204495591,
+      "validation_kl_to_previous": 0.0026169483925222205
+    },
+    {
+      "epoch": 33,
+      "step": 10329,
+      "train_ce": 1.8872372414568346,
+      "train_kl": 0.0032817865962355987,
+      "validation_nll": 1.9427148266459966,
+      "validation_kl_to_previous": 0.0025822965949380576
+    },
+    {
+      "epoch": 34,
+      "step": 10642,
+      "train_ce": 1.9281357453478964,
+      "train_kl": 0.0030824098090989787,
+      "validation_nll": 1.9425297274847533,
+      "validation_kl_to_previous": 0.00254165065239341
+    },
+    {
+      "epoch": 35,
+      "step": 10955,
+      "train_ce": 1.868084199549788,
+      "train_kl": 0.0029572853952083947,
+      "validation_nll": 1.942392868200266,
+      "validation_kl_to_previous": 0.002522617537504227
+    },
+    {
+      "epoch": 36,
+      "step": 11268,
+      "train_ce": 1.8989562814984384,
+      "train_kl": 0.003149714994726015,
+      "validation_nll": 1.9426564969972548,
+      "validation_kl_to_previous": 0.0024914017575248353
+    },
+    {
+      "epoch": 37,
+      "step": 11581,
+      "train_ce": 1.8084707535091047,
+      "train_kl": 0.0030805060689933455,
+      "validation_nll": 1.9424181698594625,
+      "validation_kl_to_previous": 0.002473932062100054
+    },
+    {
+      "epoch": 38,
+      "step": 11894,
+      "train_ce": 2.0595475682672464,
+      "train_kl": 0.0032151130054315865,
+      "validation_nll": 1.942548227292934,
+      "validation_kl_to_previous": 0.0024563887642183755
+    },
+    {
+      "epoch": 39,
+      "step": 12207,
+      "train_ce": 1.8816247005247946,
+      "train_kl": 0.0030867826806123618,
+      "validation_nll": 1.9425090118790551,
+      "validation_kl_to_previous": 0.0024422248175250284
+    },
+    {
+      "epoch": 40,
+      "step": 12520,
+      "train_ce": 1.9192137103002966,
+      "train_kl": 0.003085129648629873,
+      "validation_nll": 1.9424709764824089,
+      "validation_kl_to_previous": 0.0024383927960320334
+    },
+    {
+      "epoch": 41,
+      "step": 12833,
+      "train_ce": 1.8924781933839736,
+      "train_kl": 0.00310713306772473,
+      "validation_nll": 1.942462836748525,
+      "validation_kl_to_previous": 0.0024342106565621306
+    },
+    {
+      "epoch": 42,
+      "step": 13146,
+      "train_ce": 1.8439582375919117,
+      "train_kl": 0.003108356513662371,
+      "validation_nll": 1.942469143423878,
+      "validation_kl_to_previous": 0.0024332854274735963
+    }
+  ]
+}

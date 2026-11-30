@@ -1,0 +1,273 @@
+{
+  "preregistered": {
+    "T1": {
+      "recursion": "V_g = (1 - f k_g a_g)^2 V_{g-1} + k_g^2 a_g^2 s",
+      "s": 1.0,
+      "tau2": 0.0,
+      "f": 0.5,
+      "schedule": "a_g = f / (1 + g f^2)",
+      "tolerance_N": 0.1,
+      "k_source": "upd_fresh fork at generation g"
+    },
+    "T2": {
+      "noise": "s(M) = f + (1 - f) / M",
+      "k_source": "upd_fresh at g7",
+      "tolerance_N": 0.03,
+      "multiplicities": [
+        1,
+        2,
+        3,
+        6
+      ]
+    },
+    "T3": {
+      "rule": "ensemble of K children recovers the scheduled gain -> noise; stays near the single-child share -> bias"
+    }
+  },
+  "tinystories": {
+    "T1": {
+      "rows": [
+        {
+          "generation": 1,
+          "k": 0.6226687649291176,
+          "gain_per_fresh_row": 0.8004805899963503,
+          "m_before": 0.9972910352815717,
+          "predicted_one_step": 1.2040103069005232,
+          "predicted_rollout": 1.2070359008256197,
+          "measured": 1.2680114663244935,
+          "theory_exact": 1.25
+        },
+        {
+          "generation": 2,
+          "k": 0.4543515649032326,
+          "gain_per_fresh_row": 0.6284830959982566,
+          "m_before": 1.2680114663244935,
+          "predicted_one_step": 1.4354275280165933,
+          "predicted_rollout": 1.3685681495294413,
+          "measured": 1.4635049716016915,
+          "theory_exact": 1.5
+        },
+        {
+          "generation": 3,
+          "k": 0.3929247846705938,
+          "gain_per_fresh_row": 0.5608437513328804,
+          "m_before": 1.4635049716016915,
+          "predicted_one_step": 1.609429501944161,
+          "predicted_rollout": 1.5070095774203918,
+          "measured": 1.6318088277683676,
+          "theory_exact": 1.75
+        },
+        {
+          "generation": 4,
+          "k": 0.35348609495164496,
+          "gain_per_fresh_row": 0.5159417346730002,
+          "m_before": 1.6318088277683676,
+          "predicted_one_step": 1.7615952156049839,
+          "predicted_rollout": 1.6285835184932103,
+          "measured": 1.7848481321168332,
+          "theory_exact": 2.0
+        },
+        {
+          "generation": 5,
+          "k": 0.32789893436559786,
+          "gain_per_fresh_row": 0.48669264217659514,
+          "m_before": 1.7848481321168328,
+          "predicted_one_step": 1.9029497003642861,
+          "predicted_rollout": 1.7378825299394929,
+          "measured": 1.9208549219239015,
+          "theory_exact": 2.25
+        },
+        {
+          "generation": 6,
+          "k": 0.3359933586672194,
+          "gain_per_fresh_row": 0.5015350729405058,
+          "m_before": 1.9208549219239015,
+          "predicted_one_step": 2.0378171182077716,
+          "predicted_rollout": 1.8453209290009924,
+          "measured": 2.0540373124602698,
+          "theory_exact": 2.5
+        },
+        {
+          "generation": 7,
+          "k": 0.3284728498022469,
+          "gain_per_fresh_row": 0.49474273120297146,
+          "m_before": 2.0540373124602698,
+          "predicted_one_step": 2.165573883109695,
+          "predicted_rollout": 1.9470521342737581,
+          "measured": 2.188259252936593,
+          "theory_exact": 2.75
+        },
+        {
+          "generation": 8,
+          "k": 0.30946056616008616,
+          "gain_per_fresh_row": 0.4717550918412839,
+          "m_before": 2.188259252936593,
+          "predicted_one_step": 2.291588336202266,
+          "predicted_rollout": 2.040362493375105,
+          "measured": 2.3156181009062906,
+          "theory_exact": 3.0
+        },
+        {
+          "generation": 9,
+          "k": 0.29684932639943934,
+          "gain_per_fresh_row": 0.45681096843320995,
+          "m_before": 2.3156181009062906,
+          "predicted_one_step": 2.4129017048167247,
+          "predicted_rollout": 2.1273546824599983,
+          "measured": null,
+          "theory_exact": 3.25
+        }
+      ],
+      "max_rollout_error_N": 0.27525560753118583,
+      "passed": false
+    },
+    "T2": {
+      "k7": 0.3284728498022469,
+      "rows": [
+        {
+          "M": 1,
+          "predicted": 2.165573883109695,
+          "measured": null
+        },
+        {
+          "M": 2,
+          "predicted": 2.1697637385456034,
+          "measured": 2.2062601959193517
+        },
+        {
+          "M": 3,
+          "predicted": 2.1711639621691723,
+          "measured": 2.210815605313513
+        },
+        {
+          "M": 6,
+          "predicted": 2.172565994185275,
+          "measured": 2.2158912264588104
+        }
+      ],
+      "max_error_N": 0.04332523227353535,
+      "monotone": true
+    },
+    "repro": {
+      "7": [
+        1.92608724743874,
+        1.9260959956079788
+      ]
+    }
+  },
+  "wikitext": {
+    "T1": {
+      "rows": [
+        {
+          "generation": 1,
+          "k": 0.48065478352213153,
+          "gain_per_fresh_row": 0.6423346099945997,
+          "m_before": 0.9849809317218898,
+          "predicted_one_step": 1.154199619633078,
+          "predicted_rollout": 1.1710371264459067,
+          "measured": 1.1817524814721958,
+          "theory_exact": 1.25
+        },
+        {
+          "generation": 2,
+          "k": 0.38119882107850034,
+          "gain_per_fresh_row": 0.5310490645955761,
+          "m_before": 1.1817524814721958,
+          "predicted_one_step": 1.3188457452075302,
+          "predicted_rollout": 1.3071396995323292,
+          "measured": 1.3368283945287245,
+          "theory_exact": 1.5
+        },
+        {
+          "generation": 3,
+          "k": 0.3337785104367164,
+          "gain_per_fresh_row": 0.47696795636241984,
+          "m_before": 1.3368283945287245,
+          "predicted_one_step": 1.4545507379224103,
+          "predicted_rollout": 1.4226655823600263,
+          "measured": 1.4649179096558265,
+          "theory_exact": 1.75
+        },
+        {
+          "generation": 4,
+          "k": 0.30820321045289445,
+          "gain_per_fresh_row": 0.44820398156851843,
+          "m_before": 1.4649179096558265,
+          "predicted_one_step": 1.5698962991284882,
+          "predicted_rollout": 1.5250260601567358,
+          "measured": 1.584337307119575,
+          "theory_exact": 2.0
+        },
+        {
+          "generation": 5,
+          "k": 0.29765313649368724,
+          "gain_per_fresh_row": 0.4384518298025716,
+          "m_before": 1.584337307119575,
+          "predicted_one_step": 1.6821002789903794,
+          "predicted_rollout": 1.6195753867190104,
+          "measured": 1.6998817024081556,
+          "theory_exact": 2.25
+        },
+        {
+          "generation": 6,
+          "k": 0.2742659925780894,
+          "gain_per_fresh_row": 0.40982088018490465,
+          "m_before": 1.6998817024081556,
+          "predicted_one_step": 1.7874417744496178,
+          "predicted_rollout": 1.7034317241442372,
+          "measured": 1.8068865637776246,
+          "theory_exact": 2.5
+        },
+        {
+          "generation": 7,
+          "k": 0.25469221732035563,
+          "gain_per_fresh_row": 0.3852919506861734,
+          "m_before": 1.8068865637776246,
+          "predicted_one_step": 1.8858998979225579,
+          "predicted_rollout": 1.7783328548184827,
+          "measured": 1.9054812241298573,
+          "theory_exact": 2.75
+        },
+        {
+          "generation": 8,
+          "k": 0.2821921005132596,
+          "gain_per_fresh_row": 0.4270182705116757,
+          "m_before": 1.9054812241298573,
+          "predicted_one_step": 1.9895684847172304,
+          "predicted_rollout": 1.8573546064328588,
+          "measured": 1.9947985128655237,
+          "theory_exact": 3.0
+        },
+        {
+          "generation": 9,
+          "k": 0.31241299776677633,
+          "gain_per_fresh_row": 0.4713661991771456,
+          "m_before": 1.9947985128655237,
+          "predicted_one_step": 2.084162875091008,
+          "predicted_rollout": 1.9412056248745642,
+          "measured": 2.1070153359464503,
+          "theory_exact": 3.25
+        },
+        {
+          "generation": 10,
+          "k": 0.29105321576301146,
+          "gain_per_fresh_row": 0.44439202068804734,
+          "m_before": 2.1070153359464503,
+          "predicted_one_step": 2.1891163619790923,
+          "predicted_rollout": 2.0174466273948792,
+          "measured": 2.2107736667574707,
+          "theory_exact": 3.5
+        }
+      ],
+      "max_rollout_error_N": 0.19332703936259144,
+      "passed": false
+    },
+    "T2": null,
+    "repro": {
+      "5": [
+        4.21037946890765,
+        4.210377102686639
+      ]
+    }
+  }
+}

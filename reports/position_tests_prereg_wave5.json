@@ -1,0 +1,39 @@
+{
+  "written": "2026-11-29, before any wave-5 fork was submitted",
+  "model": "two-factor learner: V' = (1 - f*ks*a)^2 V + nu*(ks*a)^2 * s; ks = signal share, nu = noise inflation",
+  "fitted_on": "TinyStories ts2-fixround1-f50/wm_grow_s3100 at g7 only (update-only control, update-only ensemble, lambda sweep): ks ~ 0.46-0.52, nu ~ 1.9-2.0",
+  "tests": {
+    "W1_kappa_compensated_anchor": {
+      "fork": "ts2-fixround1-f50/wm_grow_s3100 g7 --strength 1.75 (mixed batch, a/ks with ks = 0.5)",
+      "two_factor_prediction_meff_over_N": [
+        2.135,
+        2.165
+      ],
+      "one_parameter_kappa_prediction": 2.248,
+      "pass_two_factor": "measured within 0.03N of [2.135, 2.165] and further than 0.05N from 2.248",
+      "claim_at_stake": "retuning lambda cannot recover absorption loss: the signal share is compensable but the noise inflation nu makes larger steps cost as much as they gain",
+      "note": "two-factor one-step optimum is lambda ~ 2.8-3.4, worth only +0.005 to +0.013N over the theory lambda 4.5; the one-parameter model puts the optimum at lambda ~ 0.5 (+0.14N)"
+    },
+    "W2_ewc_level_test": {
+      "fork": "level-style run (as config_level_ewc.json): start from we_ewcfresh4_s3100 g6 model.pt, one KL-anchored update on unseen real stories (2N contexts, matched masks), lambda = m/B, B = 0.5N and 0.25N",
+      "reading": "gain/B near 0.40 (wo_fresh) -> anchored warm updates per se cause absorption loss; near 0.9 (scratch) -> KL self-distillation on model-sampled contexts does; in between -> both, report the split",
+      "reference_values": {
+        "wo_fresh_g6": 0.4,
+        "wm_grow_g6": 0.5,
+        "scratch_2N": 0.89,
+        "prior_level_ewc": "0.61-0.64"
+      }
+    },
+    "W3_portability": {
+      "forks": "wo_fresh_s3100: probe_fork update-only at g2, g4, g6 (tasks_wave5.txt); we_ewcfresh4_s3100: level-style runs from the g2, g4, g6 models",
+      "test_a": "wm_grow's update-only gain/B at matched m_before (linear interpolation over wm_grow g1-g9 in m_before) predicts each other lineage's update-only gain/B within 0.05 if absorption is a function of level along anchored lineages; a lineage-specific offset larger than 0.1 means it depends on the lineage's history beyond its level",
+      "test_b": "each lineage's own measured kappa_g predicts that lineage's own next step within 0.03N (wo_fresh only, since its lineage step is a KL fresh-only step; EWC lineage steps are EWC steps and are not predicted)",
+      "baseline": "repeat-last-increment predictor; report both errors"
+    },
+    "W4_seed": {
+      "forks": "ts2-warmmatch2-f50/wm_grow_s3101 update-only at g2, g5, g8",
+      "pass": "gain/B within 0.05 of seed 3100 (0.628, 0.487, 0.472)"
+    }
+  },
+  "amended": "2026-11-29, before any W2-W4 run: EWC tests use level-style runs because probe_fork would inherit the EWC variant (no KL contexts, no matched masks)"
+}

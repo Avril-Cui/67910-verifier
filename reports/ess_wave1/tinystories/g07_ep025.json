@@ -1,0 +1,97 @@
+{
+  "name": "ep025",
+  "generation": 7,
+  "strength": 4.5,
+  "epochs": 10,
+  "anchor_contexts": 20000,
+  "resample": "none",
+  "resample_seed": 1,
+  "seed_offset": 0,
+  "test_nll": 1.9268060781056413,
+  "validation_nll": 1.9352435276634017,
+  "test_kl_to_previous": 0.007654732146327138,
+  "lineage_test_nll": 1.9260959956079788,
+  "previous_test_nll": 1.9447463734747148,
+  "history": [
+    {
+      "epoch": 1,
+      "step": 313,
+      "train_ce": 1.7616102594117424,
+      "train_kl": 0.009164610096580369,
+      "validation_nll": 1.945935401454628,
+      "validation_kl_to_previous": 0.008290538301676507
+    },
+    {
+      "epoch": 2,
+      "step": 626,
+      "train_ce": 1.929523519490255,
+      "train_kl": 0.01017208791506551,
+      "validation_nll": 1.942193257893518,
+      "validation_kl_to_previous": 0.009269472761243425
+    },
+    {
+      "epoch": 3,
+      "step": 939,
+      "train_ce": 1.7064614683345642,
+      "train_kl": 0.010889149458592238,
+      "validation_nll": 1.9400293731842952,
+      "validation_kl_to_previous": 0.009492400124922938
+    },
+    {
+      "epoch": 4,
+      "step": 1252,
+      "train_ce": 1.8320630152379886,
+      "train_kl": 0.010486260323762245,
+      "validation_nll": 1.9396063682388625,
+      "validation_kl_to_previous": 0.009514639645967016
+    },
+    {
+      "epoch": 5,
+      "step": 1565,
+      "train_ce": 1.8280589614097433,
+      "train_kl": 0.010788542386099616,
+      "validation_nll": 1.9376076212059186,
+      "validation_kl_to_previous": 0.009043952353349934
+    },
+    {
+      "epoch": 6,
+      "step": 1878,
+      "train_ce": 1.8148667046605877,
+      "train_kl": 0.009996356521407042,
+      "validation_nll": 1.9356674218807242,
+      "validation_kl_to_previous": 0.0087134708979417
+    },
+    {
+      "epoch": 7,
+      "step": 2191,
+      "train_ce": 1.9634916939143796,
+      "train_kl": 0.010334753360797018,
+      "validation_nll": 1.9361019067243146,
+      "validation_kl_to_previous": 0.008239747872755167
+    },
+    {
+      "epoch": 8,
+      "step": 2504,
+      "train_ce": 1.6694715068387782,
+      "train_kl": 0.00906136376033699,
+      "validation_nll": 1.935830841206596,
+      "validation_kl_to_previous": 0.007933595612871285
+    },
+    {
+      "epoch": 9,
+      "step": 2817,
+      "train_ce": 1.8154188992036169,
+      "train_kl": 0.009201691802267403,
+      "validation_nll": 1.9353874159437041,
+      "validation_kl_to_previous": 0.007782689614138295
+    },
+    {
+      "epoch": 10,
+      "step": 3130,
+      "train_ce": 1.7551639917056416,
+      "train_kl": 0.009632686297547162,
+      "validation_nll": 1.9352435276634017,
+      "validation_kl_to_previous": 0.007755685611145053
+    }
+  ]
+}

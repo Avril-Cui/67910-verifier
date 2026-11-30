@@ -1,0 +1,7 @@
+~/orcd/pool/recursive-lm/ts2-oracles-f50 wo_fresh_s3100 2 --name upd_fresh --batch fresh --strength-rule meff --curve ~/67910-verifier-ess/reports/tinystory_sweepx_curve.json
+~/orcd/pool/recursive-lm/ts2-oracles-f50 wo_fresh_s3100 4 --name upd_fresh --batch fresh --strength-rule meff --curve ~/67910-verifier-ess/reports/tinystory_sweepx_curve.json
+~/orcd/pool/recursive-lm/ts2-oracles-f50 wo_fresh_s3100 6 --name upd_fresh --batch fresh --strength-rule meff --curve ~/67910-verifier-ess/reports/tinystory_sweepx_curve.json
+~/orcd/pool/recursive-lm/ts2-fixround1-f50 wm_grow_s3100 7 --name lam175 --strength 1.75 --curve ~/67910-verifier-ess/reports/tinystory_sweepx_curve.json
+~/orcd/pool/recursive-lm/ts2-warmmatch2-f50 wm_grow_s3101 2 --name upd_fresh --batch fresh --strength-rule meff --curve ~/67910-verifier-ess/reports/tinystory_sweepx_curve.json
+~/orcd/pool/recursive-lm/ts2-warmmatch2-f50 wm_grow_s3101 5 --name upd_fresh --batch fresh --strength-rule meff --curve ~/67910-verifier-ess/reports/tinystory_sweepx_curve.json
+~/orcd/pool/recursive-lm/ts2-warmmatch2-f50 wm_grow_s3101 8 --name upd_fresh --batch fresh --strength-rule meff --curve ~/67910-verifier-ess/reports/tinystory_sweepx_curve.json

@@ -1,0 +1,47 @@
+{
+ "preregistered": {
+  "T1": {
+   "recursion": "V_g = (1 - f k_g a_g)^2 V_{g-1} + k_g^2 a_g^2 s",
+   "s": 1.0,
+   "tau2": 0.0,
+   "f": 0.5,
+   "schedule": "a_g = f / (1 + g f^2)",
+   "tolerance_N": 0.1,
+   "k_source": "upd_fresh fork at generation g"
+  },
+  "T2": {
+   "noise": "s(M) = f + (1 - f) / M",
+   "k_source": "upd_fresh at g7",
+   "tolerance_N": 0.03,
+   "multiplicities": [
+    1,
+    2,
+    3,
+    6
+   ]
+  },
+  "T3": {
+   "rule": "ensemble of K children recovers the scheduled gain -> noise; stays near the single-child share -> bias"
+  }
+ },
+ "tinystories": {
+  "T1": {
+   "rows": [],
+   "max_rollout_error_N": null,
+   "passed": false
+  },
+  "T2": null,
+  "repro": {}
+ },
+ "wikitext": {
+  "T1": {
+   "rows": [],
+   "max_rollout_error_N": null,
+   "passed": false
+  },
+  "T2": null,
+  "repro": {}
+ },
+ "written": "2026-11-29T00:13:46.336887",
+ "note": "written before any wave-1 fork result was read"
+}
