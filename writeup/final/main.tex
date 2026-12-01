@@ -106,6 +106,30 @@ After related work (\cref{sec:related}), \cref{sec:setup} defines the setting an
 \section{Setting and Levels of Collapse}
 \label{sec:setup}
 
+\paragraph{Recursive training under a fixed budget.} Let $P_\star$ be a fixed distribution of real data. Generation~0 fits a model $\widehat P_0$ to $N$ real examples. Every later generation $n\ge1$ trains on a batch of the same size $N$, a fraction $f$, unknown of it fresh real examples, unseen by earlier generations, and the rest synthetic examples sampled from the previous model:
+\begin{equation}
+D_n^{\mathrm{real}}\sim P_\star^{\otimes fN},\qquad D_n^{\mathrm{syn}}\sim\widehat P_{n-1}^{\otimes(1-f)N}.
+\label{eq:generation}
+\end{equation}
+Generation $n$ fits $\widehat P_n$ to $D_n^{\mathrm{real}}\cup D_n^{\mathrm{syn}}$. Models do not know what $f$ equals, and the batch carries no labels marking which examples are synthetic. After the fit, the batch is discarded, and no outside system checks or filters the synthetic examples. By generation $n$, the lineage has received $M_n=N(1+fn)$ real examples, but its fit sees only $fN$ of them; the others can reach $\widehat P_n$ only through $\widehat P_{n-1}$.
+
+\paragraph{Effective sample size.} We measure each model by how much real data it is worth \citep{dohmatob2024tale}. Let $\mathcal R_n=\E[\KL(P_\star\|\widehat P_n)]$ be the risk at generation $n$, and let the \emph{learning curve} $\mathcal R_{\mathrm{real}}(m)$ be the risk of the same kind of model trained on $m$ real examples alone. The \emph{effective sample size} (ESS) is the number of real examples at which the learning curve reaches the current risk, and the \emph{efficiency} is its share of the real data received:
+\begin{equation}
+\meff(n)=\mathcal R_{\mathrm{real}}^{-1}(\mathcal R_n),\qquad \eta_n=\frac{\meff(n)}{M_n}.
+\label{eq:ess}
+\end{equation}
+$\eta_n=1$ means the lineage is as accurate as a model trained on all $M_n$ real examples it has received. We compute the learning curve directly for the tractable models; for the language model, we measure it, by training the same model on real data alone at several sizes.
+
+\begin{definition}[Levels of collapse]
+\label{def:collapse}
+A lineage shows
+(i)~\degr{degradation} if $\limsup_n\meff(n)<N$, so that it ends below generation~0;
+(ii)~\satu{saturation} if $\sup_n\meff(n)<\infty$, so that its ESS stops growing;
+(iii)~\vani{vanishing efficiency} if $\eta_n\to0$, so that its ESS becomes a vanishing share of the real data received;
+(iv)~\noco{no collapse} if $\liminf_n\eta_n>0$, so that its ESS grows in proportion to those data.
+\end{definition}
+Since $M_n\to\infty$, each of (i)--(iii) implies the next, and we assign a lineage the most severe level it shows. These levels distinguish failures that asking only whether a model gets worse in general cannot tell apart. 
+
 \section{The Anchored Learner}
 \label{sec:method}
 
