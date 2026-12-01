@@ -138,50 +138,50 @@ Since $M_n\to\infty$, each of (i)--(iii) implies the next, and we assign a linea
 
 \section{Analysis: A Cause for Each Level}
 \label{sec:analysis}
-The levels of \cref{sec:levels} describe how a lineage can fail; in this section we explore why each level occurs. Under a fixed budget, the previous model is a lineage's only record of its earlier real data, so every generation has to weigh that record against its new batch. Trusting the previous model too little loses what was learned, and trusting it too much wastes the fresh data. We analyze this trade-off for a generic parametric learner, adding one source of error at a time. Its risk follows a single recursion, \eqref{eq:spine}, in which each term carries one cause, and each cause produces one level of collapse (\cref{tab:causes}). How a learner sets its trust in practice is the subject of \cref{sec:method}. Proofs are in \cref{app:proofs}.
+The levels of \cref{sec:levels} describe how a lineage can fail and to what extent it collapsed; in this section we explore why each level occurs. Under a fixed budget, the previous model is a lineage's only record of its earlier real data, so every generation has to weigh that record against its new batch. Trusting the previous model too little loses what was learned, and trusting it too much wastes the fresh data. We analyze this trade-off for a generic parametric learner, adding one source of error at a time. Its risk takes a single form (\cref{lem:spine}), in which each term carries one cause, and each cause produces one level of collapse (\cref{tab:causes}). How a learner sets its trust in practice is the subject of \cref{sec:method}, and how learners respond to these causes in practice is the subject of \cref{sec:tractable,sec:lm}. Proofs are in \cref{app:proofs}.
 
 \begin{table}[t]
-  \caption{The causes of collapse, the term of \eqref{eq:spine} that carries each, the level it produces, and what removes it.}
+  \caption{The levels of collapse, the cause of each, with the term of \cref{lem:spine} that carries it, and what removes it.}
   \label{tab:causes}
   \centering
   \small
   \setlength{\tabcolsep}{4pt}
   \begin{tabular}{@{}lll@{}}
     \toprule
-    Cause (term) & Level & Removed by\\
+    Level & Cause (term) & Removed by\\
     \midrule
-    Low trust ($a_n$ large) & \degr{degradation} & moderate trust\\
-    Constant trust ($a_n$) & \satu{saturation} & growing trust\\
-    Copy loss ($\tau_n^2$) & \satu{saturation} & exact copy\\
-    Absorption loss ($B$) & \vani{vanishing efficiency} & open\\
-    -- & \noco{no collapse} & -- \\
+    \degr{degradation} & Low trust ($a_n$ large) & moderate trust\\
+    \satu{saturation} & Constant trust ($a_n$) & growing trust\\
+    \satu{saturation} & Copy loss ($\tau_n^2$) & exact copy\\
+    \vani{vanishing efficiency} & Absorption loss ($B$) & open\\
+    \noco{no collapse} & -- & -- \\
     \bottomrule
   \end{tabular}
 \end{table}
 
 \subsection{Model and recursion}
 \label{sec:recursion}
-The learner fits a parametric family $\{p_\theta\}$, and $\theta^\circ$ denotes the best parameter in the family, the one with the lowest test loss $\mathcal L(p_\theta)$. Generation~0 is the fit to $N$ real examples. Every later generation has two estimates: the fit $\hat\theta_n$ to its batch, and its copy $\tilde\theta_{n-1}$ of the previous model, which can differ from $\theta_{n-1}$ by a copy error. It takes a weighted average of the two:
+The learner fits a parametric family $\{p_\theta\}$, and $\theta^\star$ denotes the best parameter in the family, the one with the lowest risk. Generation~0 is the fit to $N$ real examples. Every later generation has access to two estimates: the fit $\hat\theta_n$ to its batch, and its copy $\tilde\theta_{n-1}$ of the previous model, which can differ from $\theta_{n-1}$ by a copy error. It takes a weighted average of the two:
 \begin{equation}
 \theta_n=a_n\,\hat\theta_n+(1-a_n)\,\tilde\theta_{n-1},\qquad a_n\in[0,1].
 \label{eq:average}
 \end{equation}
-The weight $a_n$ is what the learner gives its new batch, so its \emph{trust} in its predecessor is $1-a_n$. A learner with $a_n=1$ simply refits its batch; it still inherits a share $1-f$ of its predecessor, through the synthetic examples.
+The weight $a_n$ is what the learner gives its new batch, so its \emph{trust} in its predecessor is $1-a_n$. A learner with $a_n=1$ simply refits its batch, and so its predecessor can only act through the synthetic share $1-f$.
 
-We make one assumption, stated in full as \cref{as:local} in \cref{app:proofs}: the learner behaves as a regular model near its optimum, so that its risk is quadratic in the parameter error, a fit is unbiased for the mixture its batch was drawn from, and the errors of different generations are independent.
+We make one assumption (\cref{as:local} in \cref{app:proofs}): the learner is a regular model close to its optimum. There, its risk is quadratic in the parameter error to second order, and a fit is unbiased for the mixture its batch was drawn from.
 
 \begin{lemma}[One recursion]
 \label{lem:spine}
-The risk of generation $n$ is $\mathcal R_n=B+V_n$. Here $B$ is the risk of the best model in the family, $p_{\theta^\circ}$, and $V_n$, the expected risk of $\theta_n$ in excess of $B$, satisfies
+The risk of generation $n$ is $\mathcal R_n=B+V_n$, where $B$ is the risk of the best model in the family, $p_{\theta^\star}$, and $V_n$ is the expected risk of $\theta_n$ in excess of $B$, which satisfies
 \begin{equation}
-V_n=(1-fa_n)^2\,V_{n-1}+(1-a_n)^2\,\tau_n^2+a_n^2\,V_0,
+V_n=(1-fa_n)^2\,V_{n-1}+(1-a_n)^2\,\tau_n^2+a_n^2\,V_0.
 \label{eq:spine}
 \end{equation}
-where $V_0$ is the excess risk of a fit to one batch and $\tau_n^2$ is the size of the copy error at generation $n$.
+Here, $V_0$ is the excess risk of a fit to one batch and $\tau_n^2$ is the size of the copy error at generation $n$.
 \end{lemma}
-The risk has two parts. The \emph{noise} $V_n$ is the random error of generation $n$, which comes from fitting finite samples and differs from one run to the next. The \emph{systematic error} $B$ is what remains when the noise is averaged away: the part of the target that the family does not resolve.
+The risk $\mathcal R_n$ has two parts. The \emph{noise} term $V_n$ is the random error of generation $n$, which comes from fitting finite samples and differs from one run to the next. The \emph{systematic error} $B$ is what remains when the noise is averaged away: the part of the target that the model family does not resolve.
 
-The terms of \eqref{eq:spine} carry the causes of \cref{tab:causes}, and trust sets the weight of each. The first term is the earlier noise carried forward; it shrinks by $fa_n$, not $a_n$, because only the fresh examples carry information about $P_\star$. The second is the copy loss, which enters with the weight $1-a_n$ of the copy. The third is the noise that the new batch admits. $B$ is the part of the risk that the update never touches. With $\tau_n=0$ this is the recursion of stochastic approximation with step size $a_n$ \citep{robbins1951stochastic,moulines2011nonasymptotic}: a constant step leaves a noise floor, and a decaying step removes it.
+The three terms of \eqref{eq:spine} carry the causes that act through the noise (\cref{tab:causes}), and trust sets the weight of each. The first term is the earlier noise carried forward; it shrinks by $fa_n$, not $a_n$, because only the fresh examples carry information about $P_\star$. The second is the copy loss, which enters with the weight $1-a_n$ of the copy. The third is the noise that the new batch admits. Absorption loss is the one cause outside the recursion. With $\tau_n=0$ (i.e., an exact copy), this is the recursion of stochastic approximation with step size $a_n$ \citep{robbins1951stochastic,moulines2011nonasymptotic}: a constant step leaves a noise floor, and a decaying step removes it.
 
 \subsection{Trust}
 \label{sec:theory-trust}
@@ -308,25 +308,28 @@ The standard choice, a previous model evaluated without dropout, thus asks a dro
 \label{as:local}
 There are a positive definite matrix $H$, with $\|v\|_H^2=v^\top Hv$, and a constant $V_0>0$ such that:
 \begin{enumerate}
-\item[(a)] \emph{Quadratic risk.} The excess test loss of $p_\theta$ is $\mathcal L(p_\theta)-\mathcal L(P_\star)=B+\tfrac12\|\theta-\theta^\circ\|_H^2$, where $B$ is the excess test loss of $p_{\theta^\circ}$.
-\item[(b)] \emph{Batch fit.} The fit to a batch of $N$ examples, $fN$ drawn from $P_\star$ and $(1-f)N$ from a model $p_{\theta'}$, is $\hat\theta=f\theta^\circ+(1-f)\theta'+\xi$. The noise $\xi$ has mean zero given $\theta'$, is independent across generations, and has $\tfrac12\E\|\xi\|_H^2=V_0$. A fit to $m$ real examples alone has noise $V_0N/m$.
+\item[(a)] \emph{Quadratic risk.} The excess test loss of $p_\theta$ is $\mathcal L(p_\theta)-\mathcal L(P_\star)=B+\tfrac12\|\theta-\theta^\star\|_H^2$, where $B$ is the excess test loss of $p_{\theta^\star}$.
+\item[(b)] \emph{Batch fit.} The fit to a batch of $N$ examples, $fN$ drawn from $P_\star$ and $(1-f)N$ from a model $p_{\theta'}$, is $\hat\theta=f\theta^\star+(1-f)\theta'+\xi$. The noise $\xi$ has mean zero given $\theta'$, is independent across generations, and has $\tfrac12\E\|\xi\|_H^2=V_0$. A fit to $m$ real examples alone has noise $V_0N/m$.
 \item[(c)] \emph{Copy.} The copy is $\tilde\theta_{n-1}=\theta_{n-1}+\zeta_n$, where the copy error $\zeta_n$ has mean zero, is independent of everything else, and has $\tfrac12\E\|\zeta_n\|_H^2=\tau_n^2$. The synthetic examples of generation $n$ are drawn from the previous model itself, $p_{\theta_{n-1}}$.
 \end{enumerate}
 \end{assumption}
-The assumption describes a regular model trained by maximum likelihood, near its optimum. Part (a) is the second-order expansion of the risk around $\theta^\circ$, with $H$ the Hessian of the test loss. Part (b) is derived below. Part (c) is a model of imperfect training; an exact copy is $\tau_n=0$. \Cref{sec:tractable} tests the analysis where the assumption holds, and \cref{sec:lm} where it is at best approximate.
+The assumption describes a regular model trained by maximum likelihood, near its optimum. Part (a) is the second-order expansion of the risk around $\theta^\star$, with $H$ the Hessian of the test loss. Part (b) is derived below. Part (c) is a model of imperfect training; an exact copy is $\tau_n=0$. \Cref{sec:tractable} tests the analysis where the assumption holds, and \cref{sec:lm} where it is at best approximate.
 
-\paragraph{Where part (b) comes from.} Let $\ell(\theta;x)=-\log p_\theta(x)$, and let $\hat\theta$ minimize the average loss $\widehat{\mathcal L}$ on the batch. Suppose that near $\theta^\circ$ the loss has the same curvature on real and on synthetic examples, $H=F$, where $F$ is the Fisher information. Since the loss is quadratic there, the fit moves away from $\theta^\circ$ by the batch gradient at $\theta^\circ$, scaled by the inverse curvature: $\hat\theta-\theta^\circ\approx-H^{-1}\nabla\widehat{\mathcal L}(\theta^\circ)$. This gradient averages over real and synthetic examples, $\nabla\widehat{\mathcal L}(\theta^\circ)=f\,\bar g^{\mathrm{real}}+(1-f)\,\bar g^{\mathrm{syn}}$, and the two parts pull in different directions. The real examples pull toward $\theta^\circ$: their mean gradient $\E_{P_\star}\nabla\ell(\theta^\circ;x)$ is zero by the definition of $\theta^\circ$. The synthetic examples pull toward the model that generated them: for $x\sim p_{\theta'}$, the mean gradient is $\nabla_\theta\KL(p_{\theta'}\|p_\theta)\big|_{\theta^\circ}\approx F(\theta^\circ-\theta')$. Around these means, each example's gradient varies with covariance $\approx F$, so the batch gradient varies with covariance $\approx H/N$. Collecting the terms,
+\paragraph{Where part (b) comes from.} Let $\ell(\theta;x)=-\log p_\theta(x)$, and let $\hat\theta$ minimize the average loss $\widehat{\mathcal L}$ on the batch. Suppose that near $\theta^\star$ the loss has the same curvature on real and on synthetic examples, $H=F$, where $F$ is the Fisher information. Since the loss is quadratic there, the fit moves away from $\theta^\star$ by the batch gradient at $\theta^\star$, scaled by the inverse curvature: $\hat\theta-\theta^\star\approx-H^{-1}\nabla\widehat{\mathcal L}(\theta^\star)$. This gradient averages over real and synthetic examples, $\nabla\widehat{\mathcal L}(\theta^\star)=f\,\bar g^{\mathrm{real}}+(1-f)\,\bar g^{\mathrm{syn}}$, and the two parts pull in different directions. The real examples pull toward $\theta^\star$: their mean gradient $\E_{P_\star}\nabla\ell(\theta^\star;x)$ is zero by the definition of $\theta^\star$. The synthetic examples pull toward the model that generated them: for $x\sim p_{\theta'}$, the mean gradient is $\nabla_\theta\KL(p_{\theta'}\|p_\theta)\big|_{\theta^\star}\approx F(\theta^\star-\theta')$. Around these means, each example's gradient varies with covariance $\approx F$, so the batch gradient varies with covariance $\approx H/N$. Collecting the terms,
 \[
-\hat\theta-\theta^\circ\approx(1-f)\,(\theta'-\theta^\circ)+\xi,\qquad\operatorname{Cov}\xi\approx H^{-1}/N,
+\hat\theta-\theta^\star\approx(1-f)\,(\theta'-\theta^\star)+\xi,\qquad\operatorname{Cov}\xi\approx H^{-1}/N,
 \]
-which is (b), with $V_0=\tfrac12\E\|\xi\|_H^2=d/(2N)$ for a family with $d$ parameters. Only the synthetic share $1-f$ of the batch pulls the fit toward the previous model; the real share pulls it toward $\theta^\circ$. In the same way, a fit to $m$ real examples has noise $d/(2m)=V_0N/m$. The two curvatures agree when the family contains $P_\star$, so that $B=0$, and also when it is a linear subfamily of a larger family that contains $P_\star$, which allows $B>0$. The derivation takes the synthetic examples to be unbiased samples from the model, as in all our experiments.
+which is (b), with $V_0=\tfrac12\E\|\xi\|_H^2=d/(2N)$ for a family with $d$ parameters. Only the synthetic share $1-f$ of the batch pulls the fit toward the previous model; the real share pulls it toward $\theta^\star$. In the same way, a fit to $m$ real examples has noise $d/(2m)=V_0N/m$. The two curvatures agree when the family contains $P_\star$, so that $B=0$, and also when it is a linear subfamily of a larger family that contains $P_\star$, which allows $B>0$. The derivation takes the synthetic examples to be unbiased samples from the model, as in all our experiments.
 
-\paragraph{Proof of \cref{lem:spine}.} Write $e_n=\theta_n-\theta^\circ$ and $V_n=\tfrac12\E\|e_n\|_H^2$. By (a), the excess test loss of $p_{\theta_n}$ is $B+\tfrac12\|e_n\|_H^2$, so $\mathcal R_n=B+V_n$. By (b) with $\theta'=\theta_{n-1}$, the batch fit is $\hat\theta_n=f\theta^\circ+(1-f)\theta_{n-1}+\xi_n$, and by (c) the copy is $\theta_{n-1}+\zeta_n$. Substituting both into \eqref{eq:average},
+\paragraph{Proof of \cref{lem:spine}.} Write $e_n=\theta_n-\theta^\star$ and $V_n=\tfrac12\E\|e_n\|_H^2$. By (a), the excess test loss of $p_{\theta_n}$ is $B+\tfrac12\|e_n\|_H^2$, so $\mathcal R_n=B+V_n$. By (b) with $\theta'=\theta_{n-1}$, the batch fit is $\hat\theta_n=f\theta^\star+(1-f)\theta_{n-1}+\xi_n$, and by (c) the copy is $\theta_{n-1}+\zeta_n$. Substituting both into \eqref{eq:average} and subtracting $\theta^\star$,
 \begin{equation}
-e_n=(1-fa_n)\,e_{n-1}+(1-a_n)\,\zeta_n+a_n\xi_n.
+\begin{aligned}
+e_n&=a_n\bigl[(1-f)\,e_{n-1}+\xi_n\bigr]+(1-a_n)\bigl[e_{n-1}+\zeta_n\bigr]\\
+&=(1-fa_n)\,e_{n-1}+(1-a_n)\,\zeta_n+a_n\xi_n,
+\end{aligned}
 \label{eq:error}
 \end{equation}
-The terms $e_{n-1}$, $\zeta_n$ and $\xi_n$ have zero cross-expectations, because $\zeta_n$ and $\xi_n$ have mean zero given the past. Taking $\tfrac12\E\|\cdot\|_H^2$ gives \eqref{eq:spine}. Generation~0 is a fit to $N$ real examples, so its noise is $V_0$. \hfill$\square$
+since $a_n(1-f)+(1-a_n)=1-fa_n$. The terms $e_{n-1}$, $\zeta_n$ and $\xi_n$ have zero cross-expectations, because $\zeta_n$ and $\xi_n$ have mean zero given the past. Taking $\tfrac12\E\|\cdot\|_H^2$ gives \eqref{eq:spine}. Generation~0 is a fit to $N$ real examples, so its noise is $V_0$. \hfill$\square$
 
 In the proofs of \cref{prop:constant,prop:schedule,prop:inexact}, $B=0$, so $\mathcal R_n=V_n$, $\mathcal R_0=V_0$, and by (b) the learning curve is $\mathcal R_{\mathrm{real}}(m)=V_0N/m$, so $\meff(n)=NV_0/\mathcal R_n$. With $\tau_n=0$, \eqref{eq:spine} reads
 \begin{equation}
