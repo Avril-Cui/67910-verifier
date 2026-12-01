@@ -183,21 +183,23 @@ The risk $\mathcal R_n$ has two parts. The \emph{noise} term $V_n$ is the random
 
 The three terms of \eqref{eq:spine} carry the causes that act through the noise (\cref{tab:causes}), and trust sets the weight of each. The first term is the earlier noise carried forward; it shrinks by $fa_n$, not $a_n$, because only the fresh examples carry information about $P_\star$. The second is the copy loss, which enters with the weight $1-a_n$ of the copy. The third is the noise that the new batch admits. Absorption loss is the one cause outside the recursion. With $\tau_n=0$ (i.e., an exact copy), this is the recursion of stochastic approximation with step size $a_n$ \citep{robbins1951stochastic,moulines2011nonasymptotic}: a constant step leaves a noise floor, and a decaying step removes it.
 
+In the rest of this section, we add the sources of error one at a time to analyze the cause of each level: sampling noise alone (\cref{sec:theory-trust}), then copy loss (\cref{sec:theory-copy}), then systematic error (\cref{sec:theory-absorption}).
+
 \subsection{Trust}
 \label{sec:theory-trust}
-Suppose first that noise is the only error: the family contains $P_\star$, so $B=0$, and the copy is exact, so $\tau_n=0$. Then $\mathcal R_n=V_n$ and $\meff(n)=NV_0/V_n$, and the level of a lineage is decided by how its trust changes over generations.
+We first suppose that sampling noise is the only source of error: the family contains $P_\star$, so $B=0$, and the copy is exact, so $\tau_n=0$. Then $\mathcal R_n=V_n$ and $\meff(n)=NV_0/V_n$. Thus, the level of a lineage is decided by how its trust changes over generations.
 
 \begin{proposition}[Constant trust]
 \label{prop:constant}
 For a constant weight $a_n=a\in(0,1]$, $\meff(n)\to Nf(2-fa)/a$. The lineage \satu{saturates} for every $a$, and \degr{degrades} if $a>2f/(1+f^2)$.
 \end{proposition}
-A learner that refits its batch ($a=1$) has the limit $Nf(2-f)<N$: the lineage ends below generation~0, because every generation takes in a full batch of noise, part of it from synthetic examples that carry no new information. More trust prevents this, but no constant trust escapes saturation: it gives the inherited model a fixed weight although the evidence behind that model keeps growing.
+A learner that refits its batch ($a=1$) has the limit $Nf(2-f)<N$: the lineage ends below generation~0, because every generation takes in a full batch of noise, part of it from synthetic examples that carry no new information. This is the statistical approximation error of \citet{shumailov2024collapse}: sampling noise that compounds from one generation to the next. More trust prevents the degradation, but no constant trust escapes saturation, as it gives the inherited model a fixed weight, while the evidence behind that model keeps growing.
 
 \begin{proposition}[Growing trust]
 \label{prop:schedule}
 The schedule $a_n=f/(1+nf^2)$ minimizes $\mathcal R_n$ at every $n$ over all schedules and gives $\mathcal R_n=V_0/(1+nf^2)$. Hence $\meff(n)=N(1+nf^2)$ and $\eta_n=(1+nf^2)/(1+nf)\to f>0$: the lineage shows \noco{no collapse}.
 \end{proposition}
-Trust has to grow in step with the evidence behind the inherited model: the weight on the batch decays as $a_n\approx1/(fn)$, the Robbins--Monro rate. The limit is $f$ rather than $1$, and this is the price of unlabelled synthetic data. A learner that knew which examples were fresh could average them alone and reach $\eta_n=1$; without labels, each generation's $fN$ fresh examples add only $f^2N$ effective ones. The learner need not know $f$: any $a_n\approx1/(cn)$ with $0<c<2f$ also shows no collapse (\cref{app:proofs}).
+Trust has to grow in step with the evidence behind the inherited model: the weight on the batch decays as $a_n\approx1/(fn)$, the Robbins--Monro rate. The limit is $f$ rather than $1$, and this is the price of unlabelled synthetic data in the batch. A learner that knew which examples were fresh could average them alone and reach $\eta_n=1$; without labels, each generation's $fN$ fresh examples add only $f^2N$ effective ones. The learner need not know $f$: any $a_n\approx1/(cn)$ with $0<c<2f$ also shows no collapse (\cref{app:proofs}).
 
 \subsection{Copy loss}
 \label{sec:theory-copy}
