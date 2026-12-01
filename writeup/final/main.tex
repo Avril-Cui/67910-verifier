@@ -141,20 +141,20 @@ Since $M_n\to\infty$, each of (i)--(iii) implies the next, and we assign a linea
 The levels of \cref{sec:levels} describe how a lineage can fail and to what extent it collapsed; in this section we explore why each level occurs. Under a fixed budget, the previous model is a lineage's only record of its earlier real data, so every generation has to weigh that record against its new batch. Trusting the previous model too little loses what was learned, and trusting it too much wastes the fresh data. We analyze this trade-off for a generic parametric learner, adding one source of error at a time. Its risk takes a single form (\cref{lem:spine}), in which each term carries one cause, and each cause produces one level of collapse (\cref{tab:causes}). How a learner sets its trust in practice is the subject of \cref{sec:method}, and how learners respond to these causes in practice is the subject of \cref{sec:tractable,sec:lm}. Proofs are in \cref{app:proofs}.
 
 \begin{table}[t]
-  \caption{The levels of collapse, the cause of each, with the term of \cref{lem:spine} that carries it, and what removes it.}
+  \caption{The levels of collapse, the cause of each, with the term of \cref{lem:spine} that carries it, what removes it, and the section that analyzes it.}
   \label{tab:causes}
   \centering
   \small
-  \setlength{\tabcolsep}{4pt}
-  \begin{tabular}{@{}lll@{}}
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{@{}llll@{}}
     \toprule
-    Level & Cause (term) & Removed by\\
+    Level & Cause (term) & Removed by & Sec.\\
     \midrule
-    \degr{degradation} & Low trust ($a_n$ large) & moderate trust\\
-    \satu{saturation} & Constant trust ($a_n$) & growing trust\\
-    \satu{saturation} & Copy loss ($\tau_n^2$) & exact copy\\
-    \vani{vanishing efficiency} & Absorption loss ($B$) & open\\
-    \noco{no collapse} & -- & -- \\
+    \degr{degradation} & Low trust ($a_n$ large) & moderate trust & \ref{sec:theory-trust}\\
+    \satu{saturation} & Constant trust ($a_n$) & growing trust & \ref{sec:theory-trust}\\
+    \satu{saturation} & Copy loss ($\tau_n^2$) & exact copy & \ref{sec:theory-copy}\\
+    \vani{vanishing efficiency} & Absorption loss ($B$) & open & \ref{sec:theory-absorption}\\
+    \noco{no collapse} & -- & -- & \ref{sec:theory-trust}\\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -232,31 +232,31 @@ Absorption loss thus places a lineage between two limits. With no systematic err
 \section{Setting Trust in Practice: The KL Anchor}
 \label{sec:method}
 
-The analysis is stated in terms of the trust $1-a_n$. To test it we need a learner whose trust can be set directly, also in a neural network, where two models cannot simply be averaged.
+In \cref{sec:analysis}, we conducted an analysis of trust: every generation takes a weighted average of its batch fit and its predecessor. A neural network cannot do this directly, as averaging the weights of two networks does not average their predictions. This section introduces the learner we use in all experiments that sets trust through its training objective.
 
 \paragraph{Anchoring to the previous model.} At generation $n$, the learner fits its batch $D_n=D_n^{\mathrm{real}}\cup D_n^{\mathrm{syn}}$ under a penalty, the \emph{anchor}, that keeps its predictions close to those of the previous model:
 \begin{equation}
 \begin{aligned}
-\mathcal L_n(\theta)={}&\widehat{\mathcal L}(\theta;D_n)\\
+\theta_n=\arg\min_\theta\ &\widehat{\mathcal L}(\theta;D_n)\\
 &+\lambda_n\,\E_{c\sim\nu}\bigl[\KL\bigl(p_{\theta_{n-1}}(\cdot\mid c)\,\|\,p_\theta(\cdot\mid c)\bigr)\bigr].
 \end{aligned}
 \label{eq:method}
 \end{equation}
-Here, $\widehat{\mathcal L}$ is the average negative log-likelihood of the batch, $\theta_{n-1}$ is the previous model, kept frozen, and $\nu$ is a distribution over contexts (absent for unconditional models). The anchor strength $\lambda_n$ sets the learner's trust: the larger it is, the more the new model relies on its predecessor and the less on its batch. The anchor stores no data and uses no labels; its only cost is evaluating the previous model on contexts drawn from $\nu$.
+Here, $\widehat{\mathcal L}$ is the average negative log-likelihood of the batch, $\theta_{n-1}$ is the previous model, kept frozen, $\nu$ is a distribution over contexts (absent for unconditional models), and $\lambda_n\ge0$ is the \emph{anchor strength}. The anchor is knowledge distillation from the previous generation \citep{hinton2015distilling,furlanello2018born}, used as a regularizer as in continual learning \citep{li2018lwf}. It fits the setting of \cref{sec:setup}: it stores no data and uses no labels, and its only cost is evaluating the previous model on contexts drawn from $\nu$.
 
-\paragraph{From anchor strength to trust.} When the batch loss and the KL penalty are both quadratic in the parameters, minimizing \eqref{eq:method} gives exactly the weighted average \eqref{eq:average} with
+\paragraph{From anchor strength to trust.} Under the assumption of \cref{sec:analysis}, the minimizer of \eqref{eq:method} is the weighted average \eqref{eq:average}, with an exact copy and
 \begin{equation}
-a_n=\frac1{1+\lambda_n},
+a_n=\frac1{1+\lambda_n}
 \label{eq:trust}
 \end{equation}
-and for any regular model whose fit reaches its optimum this holds to first order (\cref{app:proofs}). The results of \cref{sec:theory-trust} then read as follows. A constant anchor saturates, and it prevents degradation once $\lambda>(1+f^2)/(2f)-1$ (\cref{prop:constant}). The optimal schedule of \cref{prop:schedule} is the \emph{growing anchor}
+(\cref{app:proofs}). The trust is therefore $1-a_n=\lambda_n/(1+\lambda_n)$: the stronger the anchor, the more the new model relies on its predecessor and the less on its batch. The results of \cref{sec:theory-trust} translate directly. With no anchor ($\lambda_n=0$), the lineage \degr{degrades}. A constant anchor prevents degradation once $\lambda\ge(1-f)^2/(2f)$, but \satu{saturates} at every strength (\cref{prop:constant}). The optimal schedule of \cref{prop:schedule} is the \emph{growing anchor}
 \begin{equation}
 \lambda_n=\frac{1+nf^2}{f}-1,
 \label{eq:growing}
 \end{equation}
-and any linear schedule $\lambda_n\approx cn$ with $0<c<2f$ also avoids collapse.
+which increases by $f$ every generation and, with no copy loss and no absorption loss, shows \noco{no collapse}.
 
-\paragraph{Why an anchor.} Synthetic examples already tie a model to its predecessor. For $x\sim p_{\theta_{n-1}}$, $\E[-\log p_\theta(x)]=\KL(p_{\theta_{n-1}}\|p_\theta)+H(p_{\theta_{n-1}})$, so the loss on the synthetic part of the batch is, up to a constant, a Monte Carlo estimate of the divergence that the anchor computes exactly. A mixed batch therefore carries a trust of $1-f$ on its own, but through a noisy sample, and the learner cannot remove that noise because it cannot tell which examples are synthetic. The anchor adds trust without adding noise, so trust can be set independently of $f$.
+\paragraph{What the anchor controls.} Of the causes in \cref{tab:causes}, the anchor addresses trust. Whether the copy is exact depends on how \eqref{eq:method} is minimized. The tractable models of \cref{sec:tractable} minimize it exactly, so they isolate trust. A neural network minimizes it only approximately, which is where copy loss enters (\cref{sec:lm-scratch}). And however well it is minimized, the anchored update remains an average of the previous model and the batch fit, so it is subject to absorption loss (\cref{sec:lm-warm}).
 
 \section{Tractable Models}
 \label{sec:tractable}
@@ -400,7 +400,7 @@ More data help only through the noise term; the change in the chosen $k$ has no 
 \end{equation}
 Write $g(x)=[(1-\alpha)+\alpha/(1+x)]^{-1/\alpha}$ with $x=nf^2$. Then $g(0)=1$ and $g'(0)=1$, so $g(x)=1+x+O(x^2)$: the first generations follow \cref{prop:schedule}. The function $g$ is increasing with $g(x)\to(1-\alpha)^{-1/\alpha}$, which is finite for $\alpha<1$; for $\alpha=1$, $g(x)=1+x$. The noise share is $V_n/\mathcal R_n=\alpha/[\alpha+(1-\alpha)(1+nf^2)]$, which for $\alpha<1$ is below the share $\alpha$ of a model fit on real data from the first generation on.
 
-\paragraph{The anchor and \eqref{eq:trust}.} Suppose the average negative log-likelihood of a batch is $\tfrac12\|\theta-\hat\theta_n\|_H^2$ up to a constant, where $\hat\theta_n$ is its fit, and $\KL(p_{\theta'}\|p_\theta)=\tfrac12\|\theta-\theta'\|_H^2$. Then the objective \eqref{eq:method} is $\tfrac12\|\theta-\hat\theta_n\|_H^2+\tfrac{\lambda_n}2\|\theta-\theta_{n-1}\|_H^2$, and its minimizer is $(\hat\theta_n+\lambda_n\theta_{n-1})/(1+\lambda_n)$, which is \eqref{eq:average} with $a_n=1/(1+\lambda_n)$ and an exact copy. Both conditions hold exactly for the mean of a Gaussian with known covariance, with $H=\Sigma^{-1}$ and $V_0=d/(2N)$, and to first order for any regular model near its optimum, with $H$ the Fisher information. In terms of $\lambda$, the condition $a>2f/(1+f^2)$ of \cref{prop:constant} is $\lambda<(1+f^2)/(2f)-1$, its limit is $Nf[2(1+\lambda)-f]$, and the schedule of \cref{prop:schedule} is \eqref{eq:growing}.
+\paragraph{The anchor and \eqref{eq:trust}.} Suppose the average negative log-likelihood of a batch is $\tfrac12\|\theta-\hat\theta_n\|_H^2$ up to a constant, where $\hat\theta_n$ is its fit, and $\KL(p_{\theta'}\|p_\theta)=\tfrac12\|\theta-\theta'\|_H^2$. Then the objective \eqref{eq:method} is $\tfrac12\|\theta-\hat\theta_n\|_H^2+\tfrac{\lambda_n}2\|\theta-\theta_{n-1}\|_H^2$, and its minimizer is $(\hat\theta_n+\lambda_n\theta_{n-1})/(1+\lambda_n)$, which is \eqref{eq:average} with $a_n=1/(1+\lambda_n)$ and an exact copy. Both conditions hold exactly for the mean of a Gaussian with known covariance, with $H=\Sigma^{-1}$ and $V_0=d/(2N)$, and to first order for any regular model near its optimum, with $H$ the Fisher information. In terms of $\lambda$, the condition $a>2f/(1+f^2)$ of \cref{prop:constant} is $\lambda<(1+f^2)/(2f)-1=(1-f)^2/(2f)$, its limit is $Nf[2(1+\lambda)-f]$, and the schedule of \cref{prop:schedule} is \eqref{eq:growing}.
 
 \section{Proof of \cref{lem:matched}}
 \label{app:matched}

@@ -952,11 +952,13 @@ class TinyStoryV2Tests(unittest.TestCase):
         side = expected(frozen, centers, model, rows, lengths, c, device)
         for g in centers:
             self.assertEqual(tuple(side[g].shape), (2, g, 30))
-            self.assertAlmostEqual(side[g][0].sum().item(), int(lengths[0::2].sum()), places=6)   # one unit per context
-            self.assertAlmostEqual(side[g][1].sum().item(), int(lengths[1::2].sum()), places=6)
+            # one unit per context; the sum of float32 probabilities is exact only to about 1e-6 per unit
+            self.assertAlmostEqual(side[g][0].sum().item(), int(lengths[0::2].sum()), places=4)
+            self.assertAlmostEqual(side[g][1].sum().item(), int(lengths[1::2].sum()), places=4)
         whole = side[3].sum(0)
-        self.assertEqual(tilts(3 * whole, whole, [1, 50]).abs().max().item(), 0)       # the memory agrees with the model
-        self.assertEqual(tilts(torch.zeros_like(whole), whole, [1]).abs().max().item(), 0)   # no evidence
+        # zero up to rounding (a log-ratio of equal numbers can differ from 0 by one unit in the last place)
+        self.assertLess(tilts(3 * whole, whole, [1, 50]).abs().max().item(), 1e-9)      # the memory agrees with the model
+        self.assertLess(tilts(torch.zeros_like(whole), whole, [1]).abs().max().item(), 1e-9)   # no evidence
         self.assertLess(tilts(batch[3], whole, [1e12]).abs().max().item(), 1e-6)       # infinite shrinkage
         hand = tilts(torch.tensor([[30., 10.], [-5., 8.], [7., 7.]], dtype=torch.float64),
                      torch.tensor([[4., 4.], [1., 3.], [0., 0.]], dtype=torch.float64), [10.])
