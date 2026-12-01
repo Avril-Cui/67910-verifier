@@ -36,8 +36,6 @@
 \theoremstyle{definition}
 \newtheorem{definition}[theorem]{Definition}
 \newtheorem{assumption}[theorem]{Assumption}
-\crefname{assumption}{Assumption}{Assumptions}
-\Crefname{assumption}{Assumption}{Assumptions}
 \theoremstyle{remark}
 \newtheorem{remark}[theorem]{Remark}
 
@@ -118,7 +116,7 @@ Generation $n$ fits $\widehat P_n$ to $D_n^{\mathrm{real}}\cup D_n^{\mathrm{syn}
 \section{Levels of Collapse}
 \label{sec:levels}
 
-\paragraph{Effective sample size.} We measure each model by how much real data it is worth \citep{dohmatob2024tale}. Let $\mathcal R_n=\E[\KL(P_\star\|\widehat P_n)]$ be the risk at generation $n$, and let the \emph{learning curve} $\mathcal R_{\mathrm{real}}(m)$ be the risk of the same kind of model trained on $m$ real examples alone. The \emph{effective sample size} (ESS) is the number of real examples at which the learning curve reaches the current risk, and the \emph{efficiency} is its share of the real data received:
+\paragraph{Effective sample size.} We measure each model by how much real data it is worth \citep{dohmatob2024tale}. We score a model $\widehat P$ by its test loss on real data, $\mathcal L(\widehat P)=\E_{x\sim P_\star}[-\log\widehat P(x)]$. No model does better than $P_\star$ itself, so the \emph{risk} at generation $n$ is the excess test loss, $\mathcal R_n=\E[\mathcal L(\widehat P_n)]-\mathcal L(P_\star)=\E[\KL(P_\star\|\widehat P_n)]$, with the expectation over the data the lineage draws. Let the \emph{learning curve} $\mathcal R_{\mathrm{real}}(m)$ be the risk of the same kind of model trained on $m$ real examples alone. The \emph{effective sample size} (ESS) is the number of real examples at which the learning curve reaches the current risk, and the \emph{efficiency} is its share of the real data received:
 \begin{equation}
 \meff(n)=\mathcal R_{\mathrm{real}}^{-1}(\mathcal R_n),\qquad \eta_n=\frac{\meff(n)}{M_n}.
 \label{eq:ess}
@@ -138,10 +136,15 @@ Since $M_n\to\infty$, each of (i)--(iii) implies the next, and we assign a linea
 
 \section{Analysis: A Cause for Each Level}
 \label{sec:analysis}
-The levels of \cref{sec:levels} describe how a lineage can fail; this section we explore why each level occur. Under a fixed budget, the previous model is a lineage's only record of its earlier real data, so every generation has to weigh that record against its new batch. Trusting the previous model too little loses what was learned, and trusting it too much wastes the fresh data. We analyze this trade-off for a generic parametric learner under three assumptions, adding one source of error at a time. Its risk follows a single recursion, \eqref{eq:spine}, in which each term carries one cause, and each cause produces one level of collapse (\cref{tab:causes}). How a learner sets its trust in practice is the subject of \cref{sec:method}. Proofs are in \cref{app:proofs}.
+
+Each generation trains a model $p_\theta$, with parameters $\theta\in\mathbb R^d$, by minimizing the average loss $\ell(\theta;x)=-\log p_\theta(x)$ over its batch, as in ordinary maximum-likelihood training. Its expected test loss is $\mathcal L(\theta)=\E_{P_\star}\ell(\theta;x)$. Let $\theta_\star$ be the parameter that minimizes it, the best model in the family, and let $e_n=\theta_n-\theta_\star$ be the error of generation $n$. We assume that the family contains $P_\star$ and that every model in the lineage stays close enough to $\theta_\star$ for $\mathcal L$ to be quadratic there, with Hessian $H$; then $H$ is also the Fisher information $F$, and the risk of \cref{sec:levels} is
+\begin{equation}
+\mathcal R_n\approx\tfrac12\E\bigl[e_n^\top He_n\bigr]=\tfrac12\E\|e_n\|_H^2.
+\label{eq:quadratic}
+\end{equation}
 
 \begin{table}[t]
-  \caption{The causes of collapse, the term of \eqref{eq:spine} that carries each, the level it produces, and what removes it.}
+  \caption{The causes of collapse, the term of \eqref{eq:error} that carries each, the level it produces, and what removes it.}
   \label{tab:causes}
   \centering
   \small
@@ -152,105 +155,108 @@ The levels of \cref{sec:levels} describe how a lineage can fail; this section we
     \midrule
     Low trust ($a_n$ large) & \degr{degradation} & moderate trust\\
     Constant trust ($a_n$) & \satu{saturation} & growing trust\\
-    Copy loss ($\tau_n^2$) & \satu{saturation} & exact copy\\
-    Absorption loss ($B$) & \vani{vanishing efficiency} & open\\
+    Sampling bias ($\beta$) & \satu{saturation} & unbiased sampler\\
+    Copy loss ($\delta_n$) & \satu{saturation} & exact copy\\
+    Absorption loss ($P$) & \vani{vanishing efficiency} & open\\
     None & \noco{no collapse} & \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-\subsection{Model and recursion}
-\label{sec:recursion}
-The learner fits a family $\{p_\theta:\theta\in\mathbb R^d\}$. Let $\theta^\circ$ be the best parameter in the family, the minimizer of $\KL(P_\star\|p_\theta)$, and write $\|v\|_H^2=v^\top Hv$ for a positive definite matrix $H$.
-
-\begin{assumption}[Quadratic risk]
-\label{as:risk}
-$\KL(P_\star\|p_\theta)=B+\tfrac12\|\theta-\theta^\circ\|_H^2$, where $B=\KL(P_\star\|p_{\theta^\circ})$.
-\end{assumption}
-\begin{assumption}[Batch fit]
-\label{as:fit}
-The fit to a batch of $N$ examples, $fN$ drawn from $P_\star$ and $(1-f)N$ from a model $p_{\theta'}$, is $\hat\theta=f\theta^\circ+(1-f)\theta'+\xi$. The noise $\xi$ has mean zero given $\theta'$, is independent across generations, and has $\tfrac12\E\|\xi\|_H^2=V_0$. A fit to $m$ real examples alone has noise $V_0N/m$.
-\end{assumption}
-\begin{assumption}[Update]
-\label{as:update}
-Generation~0 is the fit to $N$ real examples. Generation $n\ge1$ inherits its predecessor only through a copy $\tilde\theta_{n-1}=\theta_{n-1}+\zeta_n$, where the copy error $\zeta_n$ has mean zero, is independent of everything else, and has $\tfrac12\E\|\zeta_n\|_H^2=\tau_n^2$. It forms a weighted average of the fit $\hat\theta_n$ to its batch, whose synthetic examples come from that copy, and the copy itself:
+A generation does two things: it fits its new batch, and it carries over what its predecessor knew. Consider the fit first. Let $\hat\theta_n$ minimize the average loss $\widehat{\mathcal L}_n$ on the batch $D_n$. Since the loss is quadratic near $\theta_\star$, the fit moves away from $\theta_\star$ by the batch gradient there, scaled by the inverse curvature: $\hat\theta_n-\theta_\star\approx-H^{-1}\nabla\widehat{\mathcal L}_n(\theta_\star)$. This gradient averages over real and synthetic examples, $\nabla\widehat{\mathcal L}_n(\theta_\star)=f\,\bar g_n^{\mathrm{real}}+(1-f)\,\bar g_n^{\mathrm{syn}}$, and the two parts pull in different directions. The real examples pull toward $\theta_\star$: their mean gradient $\E_{P_\star}\nabla\ell(\theta_\star;x)$ is zero by the definition of $\theta_\star$. The synthetic examples pull toward the model that generated them: for $x\sim p_{\theta_{n-1}}$, the mean gradient is $\nabla_\theta\KL(p_{\theta_{n-1}}\|p_\theta)\big|_{\theta_\star}\approx F(\theta_\star-\theta_{n-1})=-He_{n-1}$. A sampler may also draw from a distribution whose best fit in the family is $\theta_{n-1}+\beta$ rather than $\theta_{n-1}$; we call $\beta$ the \emph{sampling bias}, and the synthetic pull is then toward $\theta_{n-1}+\beta$. Around these means, each example's gradient varies with covariance $\approx F=H$, so the batch gradient varies with covariance $\approx H/N$. Collecting the terms,
 \begin{equation}
-\theta_n=a_n\,\hat\theta_n+(1-a_n)\,\tilde\theta_{n-1},\qquad a_n\in[0,1].
+\hat\theta_n-\theta_\star\approx(1-f)\,(e_{n-1}+\beta)+\xi_n,\qquad \operatorname{Cov}\xi_n\approx H^{-1}/N,
+\label{eq:fit}
+\end{equation}
+where the \emph{sampling noise} $\xi_n$ is the variation of the batch gradient, scaled by $-H^{-1}$. Its size is $\tfrac12\E\|\xi_n\|_H^2=d/(2N)=:\sigma^2$. Only the synthetic share $1-f$ of the batch pulls the fit toward the previous model; the real share pulls it toward $\theta_\star$. Generation~0 is the fit to $N$ real examples, so $e_0=\xi_0$ and $\mathcal R_0=\sigma^2$. In the same way a fit to $m$ real examples has risk $d/(2m)$, so $\mathcal R_{\mathrm{real}}(m)=N\sigma^2/m$ and $\meff(n)=N\sigma^2/\mathcal R_n$.
+
+Now consider what the generation carries over. It starts from a copy of its predecessor, which may be imperfect, $\theta_{n-1}+\delta_n$; we call $\delta_n$ the \emph{copy error}. It then takes a weighted average of this copy and the batch fit:
+\begin{equation}
+\theta_n=(1-a_n)(\theta_{n-1}+\delta_n)+a_n\hat\theta_n .
 \label{eq:average}
 \end{equation}
-\end{assumption}
-The weight $a_n$ is what the learner gives its new batch, so its \emph{trust} in its predecessor is $1-a_n$. A learner with $a_n=1$ simply refits its batch; it still inherits a share $1-f$ of its predecessor, through the synthetic examples.
-
-\begin{lemma}[One recursion]
-\label{lem:spine}
-Under \cref{as:risk,as:fit,as:update}, the risk is $\mathcal R_n=B+V_n$, where $V_n=\tfrac12\E\|\theta_n-\theta^\circ\|_H^2$ satisfies
+The weight $a_n\in[0,1]$ is what the learner gives its new batch, so its \emph{trust} in its predecessor is $1-a_n$; a learner with $a_n=1$ simply refits its batch. Subtracting $\theta_\star$ and using \eqref{eq:fit}, the error of generation $n$ is the same weighted average of the copy's error and the fit's error:
 \begin{equation}
-V_n=(1-fa_n)^2\bigl(V_{n-1}+\tau_n^2\bigr)+a_n^2\,V_0.
-\label{eq:spine}
+e_n=(1-a_n)(e_{n-1}+\delta_n)+a_n\bigl[(1-f)(e_{n-1}+\beta)+\xi_n\bigr].
+\label{eq:error}
 \end{equation}
-\end{lemma}
-The risk has two parts. The \emph{noise} $V_n$ is the random error of generation $n$, which comes from fitting finite samples and differs from one run to the next. The \emph{systematic error} $B$ is what remains when the noise is averaged away: the part of the target that the family does not resolve. In the recursion, $1-fa_n$ is the share of the previous noise carried forward, and $a_n^2V_0$ is the noise that the new batch admits. The noise shrinks by $fa_n$, not $a_n$, because only the fresh examples carry information about $P_\star$; the synthetic ones add noise without moving the learner toward it. With $\tau_n=0$ this is the recursion of stochastic approximation with $a_n$ as the step size \citep{robbins1951stochastic,moulines2011nonasymptotic}: a constant step leaves a noise floor, and a decaying step removes it.
+We take $\xi_n$ and $\delta_n$ to have mean zero and to be independent of each other and of the past.
 
-The assumptions describe a regular model near its optimum: \cref{as:risk,as:fit} hold to first order when the fit reaches the optimum of its likelihood, with $H$ the Fisher information and $V_0=d/(2N)$ when the family contains $P_\star$. \Cref{as:fit} also takes the synthetic examples to be unbiased samples from the model, as in all our experiments. \Cref{sec:tractable} tests the analysis where the assumptions hold, and \cref{sec:lm} where they do not.
+The terms of \eqref{eq:error} carry the causes of collapse (\cref{tab:causes}). A learner with an unbiased sampler ($\beta=0$) and an exact copy ($\delta_n=0$) still pays for the sampling noise $\xi_n$, and how much it pays depends on its trust. Two further causes are \emph{sampling bias} ($\beta\neq0$) and \emph{copy loss} ($\delta_n\neq0$). The last, \emph{absorption loss}, arises when an update cannot move in every direction (\cref{sec:theory-absorption}). We take them one at a time below; \cref{sec:method} shows how a learner sets its trust, and proofs are in \cref{app:proofs}. The derivation is exact for the mean of a Gaussian with known covariance, which \cref{sec:tractable} uses.
 
-\subsection{Trust}
+\subsection{Sampling noise and trust}
 \label{sec:theory-trust}
-Suppose first that noise is the only error: the family contains $P_\star$, so $B=0$, and the copy is exact, so $\tau_n=0$. Then $\mathcal R_n=V_n$ and $\meff(n)=NV_0/V_n$, and the level of a lineage is decided by how its trust changes over generations.
+With noise as the only error ($\beta=0$, $\delta_n=0$), \eqref{eq:error} reads $e_n=(1-fa_n)e_{n-1}+a_n\xi_n$, and since $\xi_n$ has mean zero,
+\begin{equation}
+\mathcal R_n=(1-fa_n)^2\,\mathcal R_{n-1}+a_n^2\sigma^2.
+\label{eq:risk}
+\end{equation}
+The factor $1-fa_n$ is the share of the previous error carried forward, and $a_n^2\sigma^2$ is the noise that the new batch admits. The error shrinks by $fa_n$, not $a_n$, because only the fresh examples carry information about $P_\star$; the synthetic ones add noise without moving the learner toward it. The recursion is that of stochastic approximation with $a_n$ as the step size \citep{robbins1951stochastic,moulines2011nonasymptotic}: a constant step leaves a noise floor, and a decaying step removes it. The level of a lineage is therefore decided by how its trust changes over generations.
 
 \begin{proposition}[Constant trust]
 \label{prop:constant}
-For a constant weight $a\in(0,1]$, let $\rho=1-fa$. Then $\mathcal R_n=\rho^{2n}V_0+(1-\rho^{2n})\mathcal R_\infty$ with $\mathcal R_\infty=aV_0/(f(2-fa))$, so $\meff(n)\to Nf(2-fa)/a$. The lineage \satu{saturates} for every $a$, and \degr{degrades} if $a>2f/(1+f^2)$.
+For a constant weight $a\in(0,1]$, let $\rho=1-fa$. Then $\mathcal R_n=\rho^{2n}\sigma^2+(1-\rho^{2n})\mathcal R_\infty$ with $\mathcal R_\infty=a\sigma^2/(f(2-fa))$, so $\meff(n)\to Nf(2-fa)/a$. The lineage \satu{saturates} for every $a$, and \degr{degrades} if $a>2f/(1+f^2)$.
 \end{proposition}
 A learner that refits its batch ($a=1$) has the limit $Nf(2-f)<N$: the lineage ends below generation~0, because every generation takes in a full batch of noise, part of it from synthetic examples that carry no new information. More trust prevents this, but no constant trust escapes saturation: it gives the inherited model a fixed weight although the evidence behind that model keeps growing. For $N=200$ and $f=0.2$ the limit is 72 effective samples at $a=1$ and 872 at $a=1/11$.
 
 \begin{proposition}[Growing trust]
 \label{prop:schedule}
-The schedule $a_n=f/(1+nf^2)$ minimizes $\mathcal R_n$ at every $n$ over all schedules and gives $\mathcal R_n=V_0/(1+nf^2)$. Hence $\meff(n)=N(1+nf^2)$ and $\eta_n=(1+nf^2)/(1+nf)\to f>0$: the lineage shows \noco{no collapse}.
+The schedule $a_n=f/(1+nf^2)$ minimizes $\mathcal R_n$ at every $n$ over all schedules and gives $\mathcal R_n=\sigma^2/(1+nf^2)$. Hence $\meff(n)=N(1+nf^2)$ and $\eta_n=(1+nf^2)/(1+nf)\to f>0$: the lineage shows \noco{no collapse}.
 \end{proposition}
-Trust has to grow in step with the evidence behind the inherited model: the weight on the batch decays as $a_n\approx1/(fn)$, the Robbins--Monro rate. The limit is $f$ rather than $1$, and this is the price of unlabelled synthetic data. A learner that knew which examples were fresh could average them alone and reach $\eta_n=1$; without labels the synthetic examples stay in every batch, and each generation's $fN$ fresh examples add only $f^2N$ effective ones. The learner need not know $f$ exactly: any $a_n\approx1/(cn)$ with $0<c<2f$ gives $\eta_n\to c(2f-c)/f>0$, which is still $\tfrac34f$ at $c=f/2$ or $c=3f/2$.
+Trust has to grow in step with the evidence behind the inherited model: the weight on the batch decays as $a_n\approx1/(fn)$, the Robbins--Monro rate. The limit is $f$ rather than $1$, and this is the price of unlabelled synthetic data. A learner that knew which examples were fresh could average them alone and reach $\eta_n=1$; without labels the synthetic examples stay in every batch, and each generation's $fN$ fresh examples add only $f^2N$ effective ones. The learner need not know $f$ exactly: any $a_n\approx1/(cn)$ with $0<c<2f$ gives $\eta_n\to c(2f-c)/f>0$, which is still $\tfrac34f$ at $c=f/2$ or $c=3f/2$. \Cref{sec:tractable} tests both propositions.
+
+\subsection{Sampling bias}
+\label{sec:theory-bias}
+Growing trust removes the noise, but not a bias in the synthetic examples.
+\begin{proposition}[Bias floor]
+\label{prop:bias}
+Let $\delta_n=0$ and $\beta\neq0$ be fixed. Then the lineage \satu{saturates} under every schedule, and if $\sum_na_n=\infty$, then $\liminf_n\mathcal R_n\ge\tfrac12\bigl(\tfrac{1-f}{f}\bigr)^2\|\beta\|_H^2$.
+\end{proposition}
+The mean error moves toward the fixed point $\tfrac{1-f}{f}\beta$ of \eqref{eq:error}, which does not depend on the trust: each generation inherits the bias through its synthetic share $1-f$ and corrects it only through its real share $f$. Our experiments sample without bias, so $\beta=0$ in all of them.
 
 \subsection{Copy loss}
 \label{sec:theory-copy}
-Trust helps only if the new model inherits what its predecessor knew. A neural network has to be trained to reproduce its predecessor, and can fail to even when given no new data; we call this failure \emph{copy loss}. It is the error $\tau_n^2$ of \cref{as:update}, added to the inherited model before each update. With $B=0$, \eqref{eq:spine} reads
+Trust helps only if the new model inherits what its predecessor knew. A neural network has to be trained to reproduce its predecessor, and can fail to even when given no new data; we call this failure \emph{copy loss}, and measure it by $\tau_n^2=\tfrac12\E\|\delta_n\|_H^2$. With $\beta=0$, \eqref{eq:error} reads $e_n=(1-fa_n)e_{n-1}+(1-a_n)\delta_n+a_n\xi_n$, which gives
 \begin{equation}
-\mathcal R_n=(1-fa_n)^2\bigl(\mathcal R_{n-1}+\tau_n^2\bigr)+a_n^2V_0.
+\mathcal R_n=(1-fa_n)^2\,\mathcal R_{n-1}+(1-a_n)^2\tau_n^2+a_n^2\sigma^2.
 \label{eq:inexact}
 \end{equation}
+The copy error is damped by $1-a_n$: the batch fit is computed from samples of the true predecessor, so it does not contain $\delta_n$, and the update pulls the copy error toward zero with weight $a_n$. As trust grows, $a_n\to0$, and the copy error is carried forward almost undamped.
 \begin{proposition}[Ceiling under copy loss]
 \label{prop:inexact}
-Under \eqref{eq:inexact}: (i)~if $\tau_n^2\ge\tau^2>0$ for all $n$, then every schedule has $\liminf_n\mathcal R_n\ge\mathcal R^\star=\tfrac12\bigl(-\tau^2+\sqrt{\tau^4+4V_0\tau^2/f^2}\bigr)$, so $\limsup_n\meff(n)/N\le V_0/\mathcal R^\star\approx f\sqrt{V_0}/\tau$ and the lineage \satu{saturates}; (ii)~if $\tau_n^2=O(n^{-2})$, the schedule of \cref{prop:schedule} keeps $\mathcal R_n=O(1/n)$, so $\eta_n$ stays bounded away from zero.
+Under \eqref{eq:inexact}: (i)~if $\tau_n^2\ge\tau^2>0$ for all $n$, then every schedule has $\liminf_n\mathcal R_n\ge\mathcal R^\star$, the positive root of $f^2R^2+f(2-f)\tau^2R-\sigma^2\tau^2=0$, so $\limsup_n\meff(n)/N\le\sigma^2/\mathcal R^\star\approx f\sigma/\tau$ and the lineage \satu{saturates}; (ii)~if $\tau_n^2=O(n^{-2})$, the schedule of \cref{prop:schedule} keeps $\mathcal R_n=O(1/n)$, so $\eta_n$ stays bounded away from zero.
 \end{proposition}
-No schedule compensates for a persistent copy loss. Growing trust helps only while the copy is accurate: with a constant copy loss the best schedule grows and then levels off, and one that keeps growing piles up copy loss and eventually degrades. The copy therefore has to be exact, or become more faithful over time, the analogue of summable errors in inexact proximal methods \citep{rockafellar1976monotone,schmidt2011inexact}.
+No schedule compensates for a persistent copy loss. Growing trust helps only while the copy is accurate: with a constant copy loss the best schedule grows and then levels off, and one that keeps growing piles up copy loss and eventually degrades. The copy therefore has to be exact, or become more faithful over time, the analogue of summable errors in inexact proximal methods \citep{rockafellar1976monotone,schmidt2011inexact}. \Cref{sec:lm-scratch} measures $\tau_n^2$ and tests the ceiling, and \cref{sec:lm-warm} makes the copy exact.
 
 \subsection{Absorption loss}
 \label{sec:theory-absorption}
-So far $B=0$: the family contains $P_\star$, and all error is noise. A learner whose capacity is set by its data is different. Fit to $m$ examples, it resolves only as much of the target as $m$ examples support, and what it has not resolved is a systematic error, shared by every fit of that size. In \cref{as:risk} this is $B>0$: the best model in the family is still wrong.
+So far every update could move in every direction. A learner whose capacity is set by its data is different: fit to $m$ examples, it resolves only as much of the target as $m$ examples support. We model this by letting the update move only within a $k$-dimensional subspace $S$, its \emph{reach}: the weight $a_n$ in \eqref{eq:average} becomes $a_nP$, where $P$ is the projection onto $S$ that is orthogonal in $\|\cdot\|_H$. Generation~0 is also fit within $S$, from a starting point $\theta_\circ$, so its error outside $S$ is $(I-P)(\theta_\circ-\theta_\star)$. This error is a \emph{systematic error}, shared by every fit with this reach, of size $B=\tfrac12\|(I-P)(\theta_\circ-\theta_\star)\|_H^2$. The error inside $S$ is \emph{noise}, $V_n=\tfrac12\E\|Pe_n\|_H^2$, with $V_0=k/(2N)$.
 
 \begin{proposition}[Systematic error]
 \label{prop:systematic}
-Let $B>0$ and $\tau_n=0$. Then for every schedule $\mathcal R_n=B+V_n$ with
+Let $\beta=0$, $\delta_n=0$ and the reach be $S$. Then for every schedule $\mathcal R_n=B+V_n$ with
 \begin{equation}
 V_n=(1-fa_n)^2\,V_{n-1}+a_n^2\,V_0.
 \label{eq:noise}
 \end{equation}
 Hence (i)~the schedule of \cref{prop:schedule} still minimizes $\mathcal R_n$ at every $n$ and gives $\mathcal R_n=B+V_0/(1+nf^2)$; (ii)~under it, each update removes the share $fa_n$ of the current noise and nothing else, $\mathcal R_{n-1}-\mathcal R_n=fa_n\,V_{n-1}$.
 \end{proposition}
-The update is a weighted average of the previous model and the batch, and an average cancels noise. The systematic error is common to both and passes through unchanged. The fresh examples do carry information about the unresolved part of the target, but an update that averages within a fixed family cannot take it up. We call this \emph{absorption loss}.
+Outside $S$, \eqref{eq:error} multiplies the error by the identity and adds nothing, so the systematic error passes through every generation unchanged. The update averages the previous model with the batch fit, and an average cancels noise, but the systematic error is common to both. The fresh examples do carry information about the unresolved part of the target, but an update that averages cannot take it up. We call this \emph{absorption loss}.
 
 How large the systematic error is can be read from the learning curve.
 \begin{lemma}[Noise share]
 \label{lem:share}
-Suppose a fit to $m$ real examples chooses the number $k$ of parameters it resolves to minimize its risk, $\mathcal R_{\mathrm{real}}(m)=\min_k\{B(k)+k/(2m)\}$, with $k$ continuous and $B$ decreasing, convex and differentiable. Then $\mathcal R_{\mathrm{real}}'(m)=-V(m)/m$, where $V(m)=k(m)/(2m)$ is the noise at the chosen $k$. In particular, if $\mathcal R_{\mathrm{real}}(m)=\mathcal R_0\,(m/N)^{-\alpha}$, the noise share is $V(m)/\mathcal R_{\mathrm{real}}(m)=\alpha$ at every $m$.
+Suppose a fit to $m$ real examples chooses its dimension to minimize risk, $\mathcal R_{\mathrm{real}}(m)=\min_k\{B(k)+k/(2m)\}$, with $k$ continuous and $B$ decreasing, convex and differentiable. Then $\mathcal R_{\mathrm{real}}'(m)=-V(m)/m$, where $V(m)=k(m)/(2m)$ is the noise at the chosen dimension. In particular, if $\mathcal R_{\mathrm{real}}(m)=\mathcal R_0\,(m/N)^{-\alpha}$, the noise share is $V(m)/\mathcal R_{\mathrm{real}}(m)=\alpha$ at every $m$.
 \end{lemma}
-The exponent of the learning curve is thus the share of a model's error that is noise: $\alpha=1$ when all of it is, and less when a fit is also limited by what it has not resolved. A fit on all $M_n$ real examples keeps this share while its risk falls as $M_n^{-\alpha}$, so its noise and its systematic error both shrink as $n^{-\alpha}$. Whether a lineage collapses depends on whether its own systematic error keeps up.
+The exponent of the learning curve is thus the share of a model's error that is noise: $\alpha=1$ when all of it is, as with full reach, and less when a fit is also limited by what it has not resolved. A fit on all $M_n$ real examples keeps this share while its risk falls as $M_n^{-\alpha}$, so its noise and its systematic error both shrink as $n^{-\alpha}$. Whether a lineage collapses depends on whether its own systematic error keeps up.
 
 \begin{corollary}[The level is set by the systematic error]
 \label{cor:levels}
-Let $\mathcal R_{\mathrm{real}}(m)=\mathcal R_0\,(m/N)^{-\alpha}$ with $0<\alpha\le1$, and let $\mathcal R_n=B_n+V_n$ with $B_n,V_n\ge0$. (i)~If $B_n\ge B>0$ for all $n$, the lineage \satu{saturates}; for a fixed family under the schedule of \cref{prop:schedule}, $\meff(n)/N\to(1-\alpha)^{-1/\alpha}$. (ii)~If $B_n\,n^{\alpha}\to\infty$, the lineage shows \vani{vanishing efficiency}, whatever its noise; it avoids saturation if also $\mathcal R_n\to0$. (iii)~There is \noco{no collapse} if and only if $\mathcal R_n=O(n^{-\alpha})$.
+Let $\mathcal R_{\mathrm{real}}(m)=\mathcal R_0\,(m/N)^{-\alpha}$ with $0<\alpha\le1$, and let $\mathcal R_n=B_n+V_n$ with $B_n,V_n\ge0$. (i)~If $B_n\ge B>0$ for all $n$, the lineage \satu{saturates}; for a fixed reach under the schedule of \cref{prop:schedule}, $\meff(n)/N\to(1-\alpha)^{-1/\alpha}$. (ii)~If $B_n\,n^{\alpha}\to\infty$, the lineage shows \vani{vanishing efficiency}, whatever its noise; it avoids saturation if also $\mathcal R_n\to0$. (iii)~There is \noco{no collapse} if and only if $\mathcal R_n=O(n^{-\alpha})$.
 \end{corollary}
-Absorption loss thus places a lineage between two limits. With no systematic error it shows no collapse (\cref{prop:schedule}). If it only averages, so that its family never grows, it saturates. A learner that also resolves new structure from each batch, but more slowly than a fit on all its data would, avoids saturation and still loses efficiency. The analysis does not say how fast a neural network resolves systematic error under a fixed budget; \cref{sec:lm-warm} measures it.
+Absorption loss thus places a lineage between two limits. With no systematic error it shows no collapse (\cref{prop:schedule}). If its reach never grows, it saturates. A learner whose reach grows, but more slowly than that of a fit on all its data, avoids saturation and still loses efficiency. The analysis does not say how fast a neural network's reach grows under a fixed budget; \cref{sec:lm-warm} measures it.
 
-The analysis does give a signature to test for. By \cref{prop:systematic}(ii) the gain of an update is set by the noise, not by the risk, and a model built by such updates has a smaller noise share than the $\alpha$ of a model fit on real data: $V_n/\mathcal R_n=\alpha/[\alpha+(1-\alpha)(1+nf^2)]$ for a fixed family. Of two models with the same risk, the one built by recursive updates therefore gains less from the same batch.
+The analysis does give a signature to test for. By \cref{prop:systematic}(ii) the gain of an update is set by the noise, not by the risk, and a model built by such updates has a smaller noise share than the $\alpha$ of a model fit on real data: $V_n/\mathcal R_n=\alpha/[\alpha+(1-\alpha)(1+nf^2)]$ for a fixed reach. Of two models with the same risk, the one built by recursive updates therefore gains less from the same batch.
 
 \section{Setting Trust in Practice: The KL Anchor}
 \label{sec:method}
@@ -267,12 +273,12 @@ The analysis is stated in terms of the trust $1-a_n$. To test it we need a learn
 \end{equation}
 Here, $\widehat{\mathcal L}$ is the average negative log-likelihood of the batch, $\theta_{n-1}$ is the previous model, kept frozen, and $\nu$ is a distribution over contexts (absent for unconditional models). The anchor strength $\lambda_n$ sets the learner's trust: the larger it is, the more the new model relies on its predecessor and the less on its batch. The anchor stores no data and uses no labels; its only cost is evaluating the previous model on contexts drawn from $\nu$.
 
-\paragraph{From anchor strength to trust.} When the batch loss and the KL penalty are both quadratic in the parameters, minimizing \eqref{eq:method} gives exactly the weighted average \eqref{eq:average} with
+\paragraph{From anchor strength to trust.} Near $\theta_\star$ the batch loss is $\tfrac12\|\theta-\hat\theta_n\|_H^2$ up to a constant, and the anchor is $\tfrac{\lambda_n}2\|\theta-\theta_{n-1}\|_F^2$. With $F=H$, minimizing \eqref{eq:method} gives the update \eqref{eq:average} with an exact copy and
 \begin{equation}
 a_n=\frac1{1+\lambda_n},
 \label{eq:trust}
 \end{equation}
-and for any regular model whose fit reaches its optimum this holds to first order (\cref{app:proofs}). The results of \cref{sec:theory-trust} then read as follows. A constant anchor saturates, and it prevents degradation once $\lambda>(1+f^2)/(2f)-1$ (\cref{prop:constant}). The optimal schedule of \cref{prop:schedule} is the \emph{growing anchor}
+exactly for the Gaussian mean and to second order for any regular model whose fit reaches its optimum (\cref{app:proofs}). The results of \cref{sec:theory-trust} then read as follows. A constant anchor saturates, and it prevents degradation once $\lambda>(1+f^2)/(2f)-1$ (\cref{prop:constant}). The optimal schedule of \cref{prop:schedule} is the \emph{growing anchor}
 \begin{equation}
 \lambda_n=\frac{1+nf^2}{f}-1,
 \label{eq:growing}
@@ -284,7 +290,7 @@ and any linear schedule $\lambda_n\approx cn$ with $0<c<2f$ also avoids collapse
 \section{Tractable Models}
 \label{sec:tractable}
 % Parked text; to be woven in when this section is written.
-The Gaussian mean with known covariance satisfies \cref{as:risk,as:fit,as:update} exactly, with $H=\Sigma^{-1}$, $V_0=d/(2N)$, $B=0$ and $\tau_n=0$; logistic regression satisfies them to first order. In the Gaussian the mean follows \eqref{eq:average} and the covariance is the matching moment of the same mixture.
+In the Gaussian the mean follows \eqref{eq:average} and the covariance is the matching moment of the same mixture.
 % Moved here from the anchored-learner section; to be woven in when this section is written.
 For the Gaussian and for logistic regression we minimize \eqref{eq:method} exactly. For logistic regression a context is an input, $\nu$ is uniform over 256 fixed unlabelled inputs, and the objective is strictly convex.
 
@@ -327,66 +333,59 @@ The standard choice, a previous model evaluated without dropout, thus asks a dro
 \section{Proofs for \cref{sec:analysis}}
 \label{app:proofs}
 
-\paragraph{Proof of \cref{lem:spine}.} Write $e_n=\theta_n-\theta^\circ$. By \cref{as:risk}, $\KL(P_\star\|p_{\theta_n})=B+\tfrac12\|e_n\|_H^2$, so $\mathcal R_n=B+V_n$. By \cref{as:fit} with $\theta'=\tilde\theta_{n-1}=\theta_{n-1}+\zeta_n$, the batch fit is $\hat\theta_n=f\theta^\circ+(1-f)(\theta_{n-1}+\zeta_n)+\xi_n$. Substituting into \eqref{eq:average},
-\begin{equation}
-e_n=(1-fa_n)\,(e_{n-1}+\zeta_n)+a_n\xi_n.
-\label{eq:error}
-\end{equation}
-The terms $e_{n-1}$, $\zeta_n$ and $\xi_n$ have zero cross-expectations, because $\zeta_n$ and $\xi_n$ have mean zero given the past. Taking $\tfrac12\E\|\cdot\|_H^2$ gives \eqref{eq:spine}. Generation~0 is a fit to $N$ real examples, so its noise is $V_0$. \hfill$\square$
+Throughout, $\sigma^2=d/(2N)=\mathcal R_0$ and $\rho=1-fa$, so \eqref{eq:risk} reads $\mathcal R_n=\rho^2\mathcal R_{n-1}+a^2\sigma^2$.
 
-In the proofs of \cref{prop:constant,prop:schedule,prop:inexact}, $B=0$, so $\mathcal R_n=V_n$, $\mathcal R_0=V_0$, and by \cref{as:fit} the learning curve is $\mathcal R_{\mathrm{real}}(m)=V_0N/m$, so $\meff(n)=NV_0/\mathcal R_n$. With $\tau_n=0$, \eqref{eq:spine} reads
-\begin{equation}
-\mathcal R_n=(1-fa_n)^2\,\mathcal R_{n-1}+a_n^2V_0.
-\label{eq:risk}
-\end{equation}
+\paragraph{Derivation of \eqref{eq:risk} and \eqref{eq:inexact}.} With $\beta=0$, \eqref{eq:error} reads $e_n=(1-fa_n)e_{n-1}+(1-a_n)\delta_n+a_n\xi_n$. The three terms are independent and the last two have mean zero, so the cross terms of $\tfrac12\E\|e_n\|_H^2$ vanish. Since $\operatorname{Cov}\xi_n=H^{-1}/N$, $\tfrac12\E\|\xi_n\|_H^2=\tfrac1{2N}\operatorname{tr}(HH^{-1})=d/(2N)=\sigma^2$, and $\tfrac12\E\|\delta_n\|_H^2=\tau_n^2$ by definition. This gives \eqref{eq:inexact}, and \eqref{eq:risk} when $\delta_n=0$. For the Gaussian mean with known covariance $\Sigma$, the fit is the batch mean, $H=F=\Sigma^{-1}$, and every step of the derivation is exact.
 
-\paragraph{Proof of \cref{prop:constant}.} For constant $a$, with $\rho=1-fa$, the recursion \eqref{eq:risk} is affine with fixed point $\mathcal R_\infty=a^2V_0/(1-\rho^2)$. Since $1-\rho^2=fa(2-fa)$,
+\paragraph{Proof of \cref{prop:constant}.} For constant $a$ the recursion is affine with fixed point $\mathcal R_\infty=a^2\sigma^2/(1-\rho^2)$. Since $1-\rho^2=fa(2-fa)$,
 \[
-\mathcal R_\infty=\frac{a\,V_0}{f(2-fa)},
+\mathcal R_\infty=\frac{a\,\sigma^2}{f(2-fa)},
 \]
-and $\mathcal R_n-\mathcal R_\infty=\rho^2(\mathcal R_{n-1}-\mathcal R_\infty)$ gives $\mathcal R_n=\rho^{2n}V_0+(1-\rho^{2n})\mathcal R_\infty$. The risk moves monotonically from $V_0$ to $\mathcal R_\infty>0$, so $\meff(n)\to Nf(2-fa)/a<\infty$: the lineage saturates. The limit is below $N$ exactly when $f(2-fa)<a$, that is $a>2f/(1+f^2)$, and then the lineage degrades. \hfill$\square$
+and $\mathcal R_n-\mathcal R_\infty=\rho^2(\mathcal R_{n-1}-\mathcal R_\infty)$ gives $\mathcal R_n=\rho^{2n}\sigma^2+(1-\rho^{2n})\mathcal R_\infty$. The risk moves monotonically from $\sigma^2$ to $\mathcal R_\infty>0$, and $\meff(n)=N\sigma^2/\mathcal R_n$, so $\meff(n)\to Nf(2-fa)/a<\infty$: the lineage saturates. The limit is below $N$ exactly when $f(2-fa)<a$, that is $a>2f/(1+f^2)$, and then the lineage degrades. \hfill$\square$
 
 \paragraph{Proof of \cref{prop:schedule}.} For a given $\mathcal R_{n-1}=R$, completing the square gives
 \[
-(1-fa)^2R+V_0a^2=(V_0+f^2R)\Bigl(a-\frac{fR}{V_0+f^2R}\Bigr)^2+h(R),\qquad h(R)=\frac{V_0R}{V_0+f^2R}.
+(1-fa)^2R+\sigma^2a^2=(\sigma^2+f^2R)\Bigl(a-\frac{fR}{\sigma^2+f^2R}\Bigr)^2+h(R),\qquad h(R)=\frac{\sigma^2R}{\sigma^2+f^2R}.
 \]
-Because $h$ is increasing, every schedule satisfies $\mathcal R_n\ge h(\mathcal R_{n-1})\ge h(R^\circ_{n-1})=R^\circ_n$ by induction, where $R^\circ_0=V_0$ and $R^\circ_n=h(R^\circ_{n-1})$. This greedy sequence satisfies $1/R^\circ_n=1/R^\circ_{n-1}+f^2/V_0$, so $R^\circ_n=V_0/(1+nf^2)$, attained by $a_n=f/(1+nf^2)\in[0,1]$. Hence $\meff(n)=N(1+nf^2)$ and $\eta_n=(1+nf^2)/(1+nf)\to f$. \hfill$\square$
+Because $h$ is increasing, every schedule satisfies $\mathcal R_n\ge h(\mathcal R_{n-1})\ge h(R^\circ_{n-1})=R^\circ_n$ by induction, where $R^\circ_0=\sigma^2$ and $R^\circ_n=h(R^\circ_{n-1})$. This greedy sequence satisfies $1/R^\circ_n=1/R^\circ_{n-1}+f^2/\sigma^2$, so $R^\circ_n=\sigma^2/(1+nf^2)$, attained by $a_n=f/(1+nf^2)\in[0,1]$. Hence $\meff(n)=N(1+nf^2)$ and $\eta_n=(1+nf^2)/(1+nf)\to f$. \hfill$\square$
 
-\paragraph{Linear growth without knowing $f$.} Let $a_n\approx1/(cn)$, which is the weight of an anchor $\lambda_n=cn$ by \eqref{eq:trust}. Substituting $\mathcal R_n\approx K/n$ into \eqref{eq:risk} and matching terms of order $n^{-2}$ gives $K(2f/c-1)=V_0/c^2$, which has a positive solution only for $0<c<2f$: $K=V_0/(c(2f-c))$. Then $\meff(n)\approx Nc(2f-c)n$ and $\eta_n\to c(2f-c)/f$, maximized at $c=f$ with value $f$, matching \cref{prop:schedule}.
+\paragraph{Linear growth without knowing $f$.} Let $a_n\approx1/(cn)$, which is the weight of an anchor $\lambda_n=cn$ by \eqref{eq:trust}. Substituting $\mathcal R_n\approx K/n$ into \eqref{eq:risk} and matching terms of order $n^{-2}$ gives $K(2f/c-1)=\sigma^2/c^2$, which has a positive solution only for $0<c<2f$: $K=\sigma^2/(c(2f-c))$. Then $\meff(n)\approx Nc(2f-c)n$ and $\eta_n\to c(2f-c)/f$, maximized at $c=f$ with value $f$, matching \cref{prop:schedule}.
 
-\paragraph{Proof of \cref{prop:inexact}(i).} If $\tau_n^2\ge\tau^2>0$, completing the square as above gives $\mathcal R_n\ge g(\mathcal R_{n-1})$ with
+\paragraph{Proof of \cref{prop:bias}.} With $\delta_n=0$, the mean error $m_n=\E e_n$ follows $m_n=(1-fa_n)m_{n-1}+a_n(1-f)\beta$ from $m_0=0$, and the fluctuation $e_n-m_n$ follows \eqref{eq:error} with $\beta=0$, so its size $V_n=\tfrac12\E\|e_n-m_n\|_H^2$ follows \eqref{eq:risk} and $\mathcal R_n=\tfrac12\|m_n\|_H^2+V_n$. Let $m^\star=\tfrac{1-f}f\beta$ and $\pi_n=\prod_{k\le n}(1-fa_k)$. Then $m_n-m^\star=(1-fa_n)(m_{n-1}-m^\star)$, so $m_n=(1-\pi_n)m^\star$. Each factor of $\pi_n$ is at least $1-f>0$. If $\sum_na_n=\infty$, then $\pi_n\to0$, $m_n\to m^\star$, and $\liminf_n\mathcal R_n\ge\tfrac12\|m^\star\|_H^2>0$. Otherwise $\pi_n\to\pi_\infty>0$, and $V_n\ge\pi_n^2\sigma^2\ge\pi_\infty^2\sigma^2>0$. In both cases $\mathcal R_n$ is positive for every $n$ and bounded away from zero for large $n$, so $\inf_n\mathcal R_n>0$ and $\meff(n)=N\sigma^2/\mathcal R_n$ is bounded: the lineage saturates. \hfill$\square$
+
+\paragraph{Proof of \cref{prop:inexact}(i).} If $\tau_n^2\ge\tau^2>0$, then $\mathcal R_n\ge q(a_n)$ with $q(a)=(1-fa)^2R+(1-a)^2\tau^2+a^2\sigma^2$ and $R=\mathcal R_{n-1}$. Minimizing the quadratic $q$ over all real $a$ gives $\mathcal R_n\ge g(\mathcal R_{n-1})$ with
 \[
-g(R)=\frac{V_0(R+\tau^2)}{V_0+f^2(R+\tau^2)},
+g(R)=R+\tau^2-\frac{(fR+\tau^2)^2}{f^2R+\tau^2+\sigma^2}=\frac{R\bigl(\sigma^2+(1-f)^2\tau^2\bigr)+\sigma^2\tau^2}{f^2R+\tau^2+\sigma^2},
 \]
-which holds even if the unconstrained minimizing step lies outside $[0,1]$. The function $g$ is increasing, and its unique positive fixed point solves $f^2R(R+\tau^2)=V_0\tau^2$, giving $\mathcal R^\star$ as stated. Since $g(R)-R$ is positive below $\mathcal R^\star$ and negative above it, the sequence $x_0=V_0$, $x_n=g(x_{n-1})$ converges monotonically to $\mathcal R^\star$, and induction gives $\mathcal R_n\ge x_n$. Hence $\liminf_n\mathcal R_n\ge\mathcal R^\star$ and $\limsup_n\meff(n)/N\le V_0/\mathcal R^\star$. For small $\tau$, $\mathcal R^\star\sim\sqrt{V_0}\,\tau/f$. \hfill$\square$
+which holds even if the unconstrained minimizing step lies outside $[0,1]$. The function $g$ is increasing: the numerator of $g'$ is $(\sigma^2+(1-f)^2\tau^2)(\tau^2+\sigma^2)-f^2\sigma^2\tau^2\ge\sigma^4>0$. Its unique positive fixed point solves $f^2R^2+f(2-f)\tau^2R-\sigma^2\tau^2=0$, giving $\mathcal R^\star$ as stated. Since $g(R)-R$ is positive below $\mathcal R^\star$ and negative above it, the sequence $x_0=\sigma^2$, $x_n=g(x_{n-1})$ converges monotonically to $\mathcal R^\star$, and induction gives $\mathcal R_n\ge x_n$. Hence $\liminf_n\mathcal R_n\ge\mathcal R^\star$ and $\limsup_n\meff(n)/N\le\sigma^2/\mathcal R^\star$. For small $\tau$, $\mathcal R^\star\sim\sigma\tau/f$. \hfill$\square$
 
-\paragraph{Proof of \cref{prop:inexact}(ii).} Use the schedule of \cref{prop:schedule} and set $b_n=1+nf^2$, so $1-fa_n=b_{n-1}/b_n$ and $a_n=f/b_n$. Multiplying \eqref{eq:inexact} by $b_n^2$ gives $b_n^2\mathcal R_n=b_{n-1}^2\mathcal R_{n-1}+b_{n-1}^2\tau_n^2+V_0f^2$. Summing from $\mathcal R_0=V_0$,
+\paragraph{Proof of \cref{prop:inexact}(ii).} Use the schedule of \cref{prop:schedule} and set $b_n=1+nf^2$, so $1-fa_n=b_{n-1}/b_n$ and $a_n=f/b_n$. Multiplying \eqref{eq:inexact} by $b_n^2$ gives $b_n^2\mathcal R_n=b_{n-1}^2\mathcal R_{n-1}+b_n^2(1-a_n)^2\tau_n^2+\sigma^2f^2$. Summing from $\mathcal R_0=\sigma^2$,
 \[
-\mathcal R_n=\frac{V_0}{b_n}+\frac{\sum_{k=1}^n b_{k-1}^2\tau_k^2}{b_n^2}.
+\mathcal R_n=\frac{\sigma^2}{b_n}+\frac{\sum_{k=1}^n b_k^2(1-a_k)^2\tau_k^2}{b_n^2}.
 \]
-If $\tau_k^2\le C/k^2$, each summand is at most $C(1+f^2)^2$, so the sum is $O(n)$ and $\mathcal R_n=O(1/n)$; hence $\meff(n)/M_n$ stays bounded away from zero. \hfill$\square$
+If $\tau_k^2\le C/k^2$, each summand is at most $b_k^2\tau_k^2\le C(1+f^2)^2$, so the sum is $O(n)$ and $\mathcal R_n=O(1/n)$; hence $\meff(n)/M_n$ stays bounded away from zero. \hfill$\square$
 
-\paragraph{Proof of \cref{prop:systematic}.} With $\tau_n=0$, \cref{lem:spine} gives $\mathcal R_n=B+V_n$ and \eqref{eq:noise}. This is \eqref{eq:risk} with $V_n$ in place of $\mathcal R_n$, and $B$ does not depend on the schedule, so the proof of \cref{prop:schedule} gives (i) with $V_n=V_0/(1+nf^2)$. For (ii), $V_{n-1}-V_n=V_0f^2/[(1+(n-1)f^2)(1+nf^2)]=fa_nV_{n-1}$ because $a_n=f/(1+nf^2)$. \hfill$\square$
+\paragraph{Proof of \cref{prop:systematic}.} Because $P$ is orthogonal in $\|\cdot\|_H$, $\|e\|_H^2=\|Pe\|_H^2+\|(I-P)e\|_H^2$ for every $e$. With $\beta=0$, $\delta_n=0$ and $a_n$ replaced by $a_nP$, \eqref{eq:error} reads $e_n=(I-fa_nP)e_{n-1}+a_nP\xi_n$; apply $I-P$ and $P$ to it. Since $(I-P)P=0$, $(I-P)e_n=(I-P)e_{n-1}=\dots=(I-P)(\theta_\circ-\theta_\star)$, so $\tfrac12\|(I-P)e_n\|_H^2=B$ at every $n$. Since $P^2=P$, $Pe_n=(1-fa_n)Pe_{n-1}+a_nP\xi_n$, the error recursion of \cref{sec:theory-trust} restricted to $S$. Because $P$ is $H$-self-adjoint, $HPH^{-1}=P^\top$, so $\tfrac12\E\|P\xi_n\|_H^2=\tfrac1{2N}\operatorname{tr}(P)=k/(2N)=V_0$, and generation~0, a fit within $S$ to $N$ real examples, has $\tfrac12\E\|Pe_0\|_H^2=V_0$. This gives $\mathcal R_n=B+V_n$ with \eqref{eq:noise}, which is \eqref{eq:risk} with $\sigma^2$ replaced by $V_0$. Since $B$ does not depend on the schedule, the proof of \cref{prop:schedule} gives (i) with $V_n=V_0/(1+nf^2)$. For (ii), $V_{n-1}-V_n=V_0f^2/[(1+(n-1)f^2)(1+nf^2)]=fa_nV_{n-1}$ because $a_n=f/(1+nf^2)$. \hfill$\square$
 
 \paragraph{Proof of \cref{lem:share}.} Let $k(m)$ be the minimizer, so $B'(k(m))=-1/(2m)$. Differentiating $\mathcal R_{\mathrm{real}}(m)=B(k(m))+k(m)/(2m)$,
 \[
 \mathcal R_{\mathrm{real}}'(m)=\Bigl(B'(k(m))+\frac1{2m}\Bigr)k'(m)-\frac{k(m)}{2m^2}=-\frac{V(m)}{m}.
 \]
-More data help only through the noise term; the change in the chosen $k$ has no first-order effect. If $\mathcal R_{\mathrm{real}}(m)=\mathcal R_0(m/N)^{-\alpha}$, then $\mathcal R_{\mathrm{real}}'(m)=-\alpha\mathcal R_{\mathrm{real}}(m)/m$, so $V(m)=\alpha\mathcal R_{\mathrm{real}}(m)$. \hfill$\square$
+More data help only through the noise term; the change in the chosen dimension has no first-order effect. If $\mathcal R_{\mathrm{real}}(m)=\mathcal R_0(m/N)^{-\alpha}$, then $\mathcal R_{\mathrm{real}}'(m)=-\alpha\mathcal R_{\mathrm{real}}(m)/m$, so $V(m)=\alpha\mathcal R_{\mathrm{real}}(m)$. \hfill$\square$
 
 \paragraph{Proof of \cref{cor:levels}.} Inverting the learning curve gives $\meff(n)=N(\mathcal R_n/\mathcal R_0)^{-1/\alpha}$, and $M_n=N(1+fn)$, so
 \begin{equation}
 \eta_n=\frac{(\mathcal R_n/\mathcal R_0)^{-1/\alpha}}{1+fn}.
 \label{eq:eta-rate}
 \end{equation}
-(i)~If $B_n\ge B>0$ then $\mathcal R_n\ge B$ and $\meff(n)\le N(B/\mathcal R_0)^{-1/\alpha}$ for all $n$. For a fixed family, generation~0 is a fit to $N$ real examples that chose its $k$, so by \cref{lem:share} $V_0=\alpha\mathcal R_0$ and $B=(1-\alpha)\mathcal R_0$. \Cref{prop:systematic}(i) then gives $\mathcal R_n=\mathcal R_0[(1-\alpha)+\alpha/(1+nf^2)]$, and
+(i)~If $B_n\ge B>0$ then $\mathcal R_n\ge B$ and $\meff(n)\le N(B/\mathcal R_0)^{-1/\alpha}$ for all $n$. For a fixed reach, generation~0 is a fit to $N$ real examples that chose its dimension, so by \cref{lem:share} $V_0=\alpha\mathcal R_0$ and $B=(1-\alpha)\mathcal R_0$. \Cref{prop:systematic}(i) then gives $\mathcal R_n=\mathcal R_0[(1-\alpha)+\alpha/(1+nf^2)]$, and
 \begin{equation}
 \frac{\meff(n)}{N}=\Bigl[(1-\alpha)+\frac{\alpha}{1+nf^2}\Bigr]^{-1/\alpha}.
 \label{eq:meff-systematic}
 \end{equation}
 Write $g(x)=[(1-\alpha)+\alpha/(1+x)]^{-1/\alpha}$ with $x=nf^2$. Then $g(0)=1$ and $g'(0)=1$, so $g(x)=1+x+O(x^2)$: the first generations follow \cref{prop:schedule}. The function $g$ is increasing with $g(x)\to(1-\alpha)^{-1/\alpha}$, which is finite for $\alpha<1$; for $\alpha=1$, $g(x)=1+x$. The noise share is $V_n/\mathcal R_n=\alpha/[\alpha+(1-\alpha)(1+nf^2)]$. (ii)~Since $\mathcal R_n\ge B_n$, \eqref{eq:eta-rate} gives $\eta_n\le(\mathcal R_0/(B_n\,n^{\alpha}))^{1/\alpha}\,n/(1+fn)\to0$. The lineage saturates if and only if $\inf_n\mathcal R_n>0$, so it avoids saturation when $\mathcal R_n\to0$. (iii)~By \eqref{eq:eta-rate}, $\liminf_n\eta_n>0$ if and only if $\limsup_n\mathcal R_n^{1/\alpha}(1+fn)<\infty$, that is $\mathcal R_n=O(n^{-\alpha})$. \hfill$\square$
 
-\paragraph{The anchor and \eqref{eq:trust}.} Suppose the average negative log-likelihood of a batch is $\tfrac12\|\theta-\hat\theta_n\|_H^2$ up to a constant, where $\hat\theta_n$ is its fit, and $\KL(p_{\theta'}\|p_\theta)=\tfrac12\|\theta-\theta'\|_H^2$. Then the objective \eqref{eq:method} is $\tfrac12\|\theta-\hat\theta_n\|_H^2+\tfrac{\lambda_n}2\|\theta-\theta_{n-1}\|_H^2$, and its minimizer is $(\hat\theta_n+\lambda_n\theta_{n-1})/(1+\lambda_n)$, which is \eqref{eq:average} with $a_n=1/(1+\lambda_n)$ and an exact copy. Both conditions hold exactly for the mean of a Gaussian with known covariance, with $H=\Sigma^{-1}$ and $V_0=d/(2N)$, and to first order for any regular model near its optimum, with $H$ the Fisher information. In terms of $\lambda$, the condition $a>2f/(1+f^2)$ of \cref{prop:constant} is $\lambda<(1+f^2)/(2f)-1$, its limit is $Nf[2(1+\lambda)-f]$, and the schedule of \cref{prop:schedule} is \eqref{eq:growing}.
+\paragraph{The anchor in the Gaussian: \eqref{eq:trust}.} The average Gaussian negative log-likelihood of the batch is $\tfrac12\|\mu-\bar Z_n\|^2_{\Sigma^{-1}}$ up to a constant, and $\KL(\mathcal N(\hat\mu_{n-1},\Sigma)\,\|\,\mathcal N(\mu,\Sigma))=\tfrac12\|\mu-\hat\mu_{n-1}\|^2_{\Sigma^{-1}}$. The objective \eqref{eq:method} is their sum with weights $1$ and $\lambda_n$, so its minimizer is $\hat\mu_n=(\bar Z_n+\lambda_n\hat\mu_{n-1})/(1+\lambda_n)$, which is \eqref{eq:average} with $\delta_n=0$, $P_n=I$ and $a_n=1/(1+\lambda_n)$. Then $a>2f/(1+f^2)$ is $\lambda<(1+f^2)/(2f)-1$, the limit of \cref{prop:constant} is $Nf[2(1+\lambda)-f]$, and $a_n=f/(1+nf^2)$ is \eqref{eq:growing}. For a regular model near $\theta_\star$, $\KL(p_{\theta'}\|p_\theta)\approx\tfrac12\|\theta-\theta'\|^2_F$ and the batch loss is $\tfrac12\|\theta-\hat\theta_n\|_H^2$ up to a constant; with $F=H$ the same computation holds to second order.
 
 \section{Proof of \cref{lem:matched}}
 \label{app:matched}
