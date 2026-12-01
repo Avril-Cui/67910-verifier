@@ -137,12 +137,12 @@ Since $M_n\to\infty$, each of (i)--(iii) implies the next, and we assign a linea
 \section{Analysis: A Cause for Each Level}
 \label{sec:analysis}
 
-A lineage's only record of its earlier real data is the previous model. Trusting it too little loses what was learned; trusting it too much wastes the fresh data. We analyze this balance in a model that can be solved exactly, and add one source of error at a time. The results combine into one recursion for the risk $\mathcal R_n=B+V_n$,
+A lineage's only record of its earlier real data is the previous model. Trusting it too little loses what was learned; trusting it too much wastes the fresh data. We analyze this balance in the simplest setting that can be solved exactly, estimating the mean of a Gaussian, and add one source of error at a time. The results combine into one recursion for the risk $\mathcal R_n=B+V_n$,
 \begin{equation}
 V_n=(1-fa_n)^2\bigl(V_{n-1}+\tau_n^2\bigr)+a_n^2\,V_0,
 \label{eq:spine}
 \end{equation}
-in which $a_n\in[0,1]$ is the weight the learner gives its new batch, so that its \emph{trust} in its predecessor is $1-a_n$, $V_0$ is the noise of one batch, $\tau_n^2$ is the copy loss, and $B$ is the systematic error. Each term carries one cause, and each cause produces one level of collapse (\cref{tab:causes}). How a learner sets its trust is the subject of \cref{sec:method}. Proofs are in \cref{app:proofs}.
+in which $a_n\in[0,1]$ is the weight the learner gives its new batch, so that its \emph{trust} in its predecessor is $1-a_n$, $V_0$ is the noise of one batch, $\tau_n^2$ is the copy loss, and $B$ is the systematic error. Each term carries one cause, and each cause produces one level of collapse (\cref{tab:causes}). \Cref{prop:constant,prop:schedule,prop:inexact,prop:systematic} are proved in this Gaussian setting, where the recursion is exact; \cref{lem:share,cor:levels} assume only a learning curve of the stated form. How a learner sets its trust is the subject of \cref{sec:method}. Proofs are in \cref{app:proofs}.
 
 \begin{table}[t]
   \caption{The causes of collapse, the term of \eqref{eq:spine} that carries each, the level it produces, and what removes it.}
@@ -165,7 +165,7 @@ in which $a_n\in[0,1]$ is the weight the learner gives its new batch, so that it
 
 \subsection{One recursion}
 \label{sec:recursion}
-Let $P_\star=\mathcal N(\mu_\star,\Sigma)$ with $\Sigma$ known, so that a model is its mean. Generation~0 is the mean of $N$ real examples, with risk $\mathcal R_0=\sigma^2:=d/(2N)$. At generation $n$ the learner forms a weighted average of the mean of its batch, $\bar Z_n$, and the previous model:
+The setting is Gaussian mean estimation: $P_\star=\mathcal N(\mu_\star,\Sigma)$ with $\Sigma$ known, so that a model is its mean $\hat\mu_n$. Generation~0 is the mean of $N$ real examples, with risk $\mathcal R_0=\sigma^2:=d/(2N)$. At generation $n$ the learner forms a weighted average of the mean of its batch, $\bar Z_n$, and the previous model:
 \begin{equation}
 \hat\mu_n=a_n\bar Z_n+(1-a_n)\hat\mu_{n-1}.
 \label{eq:average}
