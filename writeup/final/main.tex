@@ -203,13 +203,13 @@ Trust has to grow in step with the evidence behind the inherited model: the weig
 
 \subsection{Copy loss}
 \label{sec:theory-copy}
-Trust helps only if the new model inherits what its predecessor knew. A neural network has to be trained to reproduce its predecessor, and can fail to even when given no new data; we call this failure \emph{copy loss}. In \eqref{eq:spine} it is the term $\tau_n^2$. The batch fit does not contain the copy error, because the synthetic examples are sampled from the previous model itself, so the update damps it by $1-a_n$; as trust grows, $a_n\to0$, and it is carried forward almost in full. We keep $B=0$.
+Previously, we assumed that the new model faithfully inherits what its predecessor knew. In practice, it often cannot. Successive generations of a model usually differ in architecture or size, so weights cannot be carried over, and what the predecessor knew passes only through its outputs, by training the new model to reproduce them \citep{hinton2015distilling}. Such training is imperfect: a neural network trained from scratch can fail to reproduce its predecessor even when given no new data. We call this failure \emph{copy loss}. In \eqref{eq:spine}, it is the term $\tau_n^2$. The copy error enters only through the copy, which has weight $1-a_n$ in the update; the batch fit is free of it, because the synthetic examples are sampled from the previous model itself. As trust grows, $a_n\to0$, and the copy error is carried forward almost in full. We keep $B=0$.
 
 \begin{proposition}[Ceiling under copy loss]
 \label{prop:inexact}
-(i)~If $\tau_n^2\ge\tau^2>0$ for all $n$, the lineage \satu{saturates} under every schedule; for small $\tau$ its ESS is at most about $Nf\sqrt{V_0}/\tau$. (ii)~If $\tau_n^2=O(n^{-2})$, the schedule of \cref{prop:schedule} still shows \noco{no collapse}.
+(i)~If $\tau_n^2\ge\tau^2>0$ for all $n$, the lineage \satu{saturates} under every schedule; for small $\tau$, its ESS is $O(Nf\sqrt{V_0}/\tau)$. (ii)~If $\tau_n^2=O(n^{-2})$, the schedule of \cref{prop:schedule} still shows \noco{no collapse}.
 \end{proposition}
-No schedule compensates for a persistent copy loss. Growing trust helps only while the copy is accurate: with a constant copy loss the best schedule grows and then levels off, and one that keeps growing piles up copy loss and eventually degrades. The copy therefore has to be exact, or become more faithful over time, the analogue of summable errors in inexact proximal methods \citep{rockafellar1976monotone,schmidt2011inexact}.
+No schedule compensates for a persistent copy loss. Under a constant copy loss, the best schedule raises its trust at first and then holds it level. A schedule whose trust keeps growing does worse: it relies ever more on a copy that adds the same error every generation, so these errors accumulate and the lineage eventually degrades. Therefore, for a lineage to show \noco{no collapse}, the copy has to be exact or become more faithful over time, the analogue of summable errors in inexact proximal methods \citep{rockafellar1976monotone,schmidt2011inexact}.
 
 \subsection{Absorption loss}
 \label{sec:theory-absorption}
@@ -366,7 +366,7 @@ If $\tau_n^2\ge\tau^2>0$, then $\mathcal R_n\ge q(a_n;\mathcal R_{n-1})$ with $q
 \[
 g(R)=R+\tau^2-\frac{(fR+\tau^2)^2}{f^2R+\tau^2+V_0}.
 \]
-The function $g$ is nondecreasing, as a minimum of functions that increase in $R$. Moreover $g(R)>R$ exactly when $f^2R^2+f(2-f)\tau^2R-V_0\tau^2<0$, that is for $R$ below the positive root $\mathcal R^\star$ of this quadratic, and $g(R)<R$ above it. The sequence $x_0=V_0$, $x_n=g(x_{n-1})$ therefore converges monotonically to $\mathcal R^\star$, and induction gives $\mathcal R_n\ge x_n$. For small $\tau$, $\mathcal R^\star\sim\sqrt{V_0}\,\tau/f$, so the ceiling is about $Nf\sqrt{V_0}/\tau$.
+The function $g$ is nondecreasing, as a minimum of functions that increase in $R$. Moreover $g(R)>R$ exactly when $f^2R^2+f(2-f)\tau^2R-V_0\tau^2<0$, that is for $R$ below the positive root $\mathcal R^\star$ of this quadratic, and $g(R)<R$ above it. The sequence $x_0=V_0$, $x_n=g(x_{n-1})$ therefore converges monotonically to $\mathcal R^\star$, and induction gives $\mathcal R_n\ge x_n$. With $x=(2-f)\tau/(2\sqrt{V_0})$, $\mathcal R^\star=(\sqrt{V_0}\,\tau/f)(\sqrt{1+x^2}-x)$, so $V_0/\mathcal R^\star=(f\sqrt{V_0}/\tau)(\sqrt{1+x^2}+x)\le f\sqrt{V_0}/\tau+f(2-f)$. The ESS is therefore at most $N(f\sqrt{V_0}/\tau+1)$ for every $\tau$, which is $O(Nf\sqrt{V_0}/\tau)$ for small $\tau$.
 
 (ii)~Use the schedule of \cref{prop:schedule} and set $b_n=1+nf^2$, so $1-fa_n=b_{n-1}/b_n$, $a_n=f/b_n$ and $b_n(1-a_n)=b_n-f$. Multiplying \eqref{eq:inexact} by $b_n^2$ gives $b_n^2\mathcal R_n=b_{n-1}^2\mathcal R_{n-1}+(b_n-f)^2\tau_n^2+V_0f^2$. Summing from $\mathcal R_0=V_0$,
 \[
