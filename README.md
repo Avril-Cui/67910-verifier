@@ -23,6 +23,7 @@ kde/                 One-dimensional grid Gaussian KDE
   audit.py           Independent saved-data checks
   tests.py           Mathematical and protocol tests
   results/           Saved trajectories, metadata, CSVs and figures
+histogram/           Histogram density lineage: a control for absorption loss (histogram/README.md)
 language_model/      TinyStories GPT experiments (language_model/tinystory_v2/)
 reports/             Markdown results (SUMMARY.md) and saved TinyStories summaries and figures
 writeup/             final/ (final report, ICML 2026 template), two_pager/ (interim report), full/ (earlier full report)
