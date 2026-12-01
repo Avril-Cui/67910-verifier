@@ -27,7 +27,13 @@ It needs internet access for Google Fonts and KaTeX (CDN). The charts and figure
 | `figs/`, `build_figs.sh` | paper figures as PNG, used for the backup slides |
 
 ## Colours
-Each colour means the same thing on every slide:
+Slides 1-5 follow the revised paper (`../final/main.tex`) and colour by level of collapse, as the paper does:
+- red: degradation
+- amber: saturation
+- blue: vanishing efficiency
+- green: no collapse
+
+Slides 6-12 are not revised yet and still colour by method:
 - gold: growing anchor / exact copy
 - purple: constant anchor
 - red: no anchor and copy loss
@@ -41,9 +47,9 @@ Blue is used only for interface elements.
 |---|---|---|
 | 1 | Title | 0:10 |
 | 2 | Setting | 0:35 |
-| 3 | Effective sample size (learning-curve read-across) | 0:50 |
-| 4 | Collapse comes in degrees (measured Gaussian) | 0:35 |
-| 5 | Method: KL anchor | 0:30 |
+| 3 | Effective sample size (learning-curve read-across) | 0:45 |
+| 4 | Collapse comes in levels (four levels, 5-D Gaussian) | 0:40 |
+| 5 | One recursion, three causes | 0:40 |
 | 6 | Condition 1: trust grows | 0:50 |
 | 7 | Check: logistic regression | 0:30 |
 | 8 | Condition 2: faithful copy | 0:40 |

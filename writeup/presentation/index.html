@@ -23,6 +23,8 @@
      gold = growing anchor / exact copy (the hero), purple = constant anchor, red = no anchor / copy loss,
      slate = eval-mode teacher, grey = from scratch / reference lines. Blue is UI only. */
   --gold:#c08a1e; --gold-bg:#fbf3e2; --purple:#5b4aa6; --red:#d9614a; --slate:#6b7a8f; --grey:#aeaeb2;
+  /* the four levels, as in the paper: degradation, saturation, vanishing efficiency, no collapse */
+  --deg:#b5351b; --sat:#c47f00; --van:#2f5fd0; --ok:#00795c;
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#000;overflow:hidden}
@@ -46,6 +48,9 @@ body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased
 .grow{flex:1;min-height:0}
 .center{display:flex;align-items:center;justify-content:center}
 .g{color:var(--gold)} .r{color:var(--red)} .p{color:var(--purple)}
+.lv{font-weight:600} .lv.deg{color:var(--deg)} .lv.sat{color:var(--sat)} .lv.van{color:var(--van)} .lv.ok{color:var(--ok)}
+.facts{display:flex;gap:16px;justify-content:center;flex-wrap:nowrap}
+.fact{border-radius:999px;background:#fff;padding:12px 26px;font:500 23px/1.3 var(--text);color:var(--ink);white-space:nowrap}
 
 /* ---------- boxes ---------- */
 .ph{border-radius:28px;background:var(--band);padding:24px;overflow:hidden}
@@ -116,17 +121,17 @@ svg.chart text{font-family:var(--text)}
   <div class="grow" style="display:flex;flex-direction:column;justify-content:center">
     <p class="eyebrow blue">6.7910 · Final project</p>
     <h1 class="hero">Beyond the Plateau.</h1>
-    <p class="lede" style="font-size:34px">What it takes to avoid collapse when models train on their predecessors' outputs.</p>
+    <p class="lede" style="font-size:34px">Three levels of collapse in recursive training on synthetic data.</p>
     <p class="authors" style="margin-top:56px">Avril Cui<span>·</span>Joy Zhuo</p>
   </div>
-  <aside class="notes">Hi, I'm Joy, and this is joint work with Avril. Language models are increasingly trained on text written by earlier models. We ask what it takes for a lineage like that to keep getting better instead of collapsing.</aside>
+  <aside class="notes">Hi, I'm Joy, and this is joint work with Avril. Language models are increasingly trained on text written by earlier models. We ask in what ways such a lineage can fail, and what causes each kind of failure.</aside>
 </section>
 
 <!-- 2 ─────────────────────────────── SETTING -->
 <section class="slide band" data-time="0:35">
   <p class="eyebrow">The setting</p>
-  <h2 class="hx">Each model learns from its predecessor.</h2>
-  <div class="grow center">
+  <h2 class="hx">Only the model carries data forward.</h2>
+  <div class="grow center" style="flex-direction:column;gap:48px">
     <div class="flow">
       <div class="node ink">model $n-1$</div>
       <div class="arrow">→</div>
@@ -135,59 +140,67 @@ svg.chart text{font-family:var(--text)}
         <div class="node fresh">$f\,N$ fresh<span class="sub">real data from $P_\star$</span></div>
       </div>
       <div class="arrow">→</div>
-      <div class="node">fit on the mix<span class="sub">no labels · no archive</span></div>
+      <div class="node">fit on the mix<span class="sub">then discard the batch</span></div>
       <div class="arrow">→</div>
       <div class="node ink">model $n$</div>
     </div>
+    <div class="facts"><div class="fact">fixed budget of $N$ examples</div><div class="fact">no archive of past data</div><div class="fact">no labels on synthetic text</div><div class="fact">no outside verifier</div></div>
   </div>
-  <aside class="notes">Generation zero trains on N real examples. After that, each generation gets the same budget of N. A fraction f is fresh real data, and the rest is written by the previous model. The learner can't tell which rows are real, and it keeps no archive: after fitting, only the model survives. Prior work shows that in this setting the error settles at a constant multiple of a single fit's error, even though real data keep arriving.</aside>
+  <aside class="notes">Generation zero trains on N real examples. After that, each generation gets the same budget of N. A fraction f is fresh real data, and the rest is written by the previous model. The learner can't tell which examples are real. After the fit the batch is thrown away, and nothing outside checks the synthetic text. So the model is the only thing that carries data forward. Keeping all the data, labelling synthetic text, or verifying it would each help, and we rule them out on purpose: we want to know what a model alone can retain.</aside>
 </section>
 
-<!-- 3 ─────────────────────────────── EFFECTIVE SAMPLE SIZE (new) -->
-<section class="slide" data-time="0:50">
-  <p class="eyebrow">Measuring progress</p>
+<!-- 3 ─────────────────────────────── EFFECTIVE SAMPLE SIZE -->
+<section class="slide" data-time="0:45">
+  <p class="eyebrow">Measuring a lineage</p>
   <h2 class="hx">Count a model in real samples.</h2>
   <div class="grow" style="display:grid;grid-template-columns:1fr 470px;gap:40px;margin-top:28px;min-height:0">
-    <div class="ph" style="padding:16px 20px 8px"><svg id="ch-ess" class="chart" role="img" aria-label="TinyStories learning curve: test loss against the number of real stories, with two learners at generation 12 read across to their effective sample sizes"></svg></div>
+    <div class="ph" style="padding:16px 20px 8px"><svg id="ch-ess" class="chart" role="img" aria-label="TinyStories learning curve: test loss against the number of real stories, with two lineages at generation 12 read across to their effective sample sizes"></svg></div>
     <div style="display:flex;flex-direction:column;justify-content:center;gap:30px">
-      <div class="card"><div class="label">Effective sample size</div><div class="eq">$m_{\text{eff}}(n)=\mathcal R_{\text{real}}^{-1}(\mathcal R_n)$</div></div>
+      <div class="card"><div class="label">Effective sample size (ESS)</div><div class="eq">$m_{\text{eff}}(n)=\mathcal R_{\text{real}}^{-1}(\mathcal R_n)$</div></div>
       <div class="card"><div class="label">Efficiency</div><div class="eq">$\eta_n=\dfrac{m_{\text{eff}}(n)}{M_n}$</div>
         <div class="stat-l" style="font-size:20px">$M_n=N(1+fn)$: all real data received</div></div>
     </div>
   </div>
-  <aside class="notes">To say what "better" means, we count every model in real samples. The grey points are measured: plain models trained on 9 different amounts of real TinyStories data, and their test loss. Now take two learners at the same generation, 12. Measure each one's test loss, read across to the curve, then down. With no anchor, the loss is 2.41, which is what a plain fit on 0.66 N real stories gets: worse than where it started. Ours, at 1.86, is worth 2.75 N. By generation 12 the lineage has received 7 N real stories, so efficiency, eta, is 0.09 for the first and 0.39 for ours. Eta equal to one would mean no sample is wasted.</aside>
+  <aside class="notes">To say how much a lineage has retained, we count every model in real samples. The grey points are measured: the same model trained on 9 different amounts of real TinyStories data. Now take two lineages at generation 12, measure each one's test loss, read across to the curve, then down. One that simply refits each batch is at 2.41, which is what 0.66 N real stories would give: worse than where it started. One whose trust in its predecessor grows is at 1.86, worth 2.75 N. That number is the effective sample size. By generation 12 the lineage has received 7 N real stories, so the efficiency, eta, is 0.09 for the first and 0.39 for the second. Eta equal to one would mean nothing was wasted.</aside>
 </section>
 
 <!-- 4 ─────────────────────────────── LEVELS -->
-<section class="slide band" data-time="0:35">
-  <p class="eyebrow">Definitions · 5-D Gaussian, measured</p>
-  <h2 class="hx">Collapse comes in degrees.</h2>
-  <div class="grow" style="display:grid;grid-template-columns:1fr 460px;gap:40px;margin-top:28px;min-height:0">
-    <div class="ph" style="padding:16px 20px 8px"><svg id="ch-levels" class="chart" role="img" aria-label="5-D Gaussian, 300 generations: no anchor degrades to 0.40N, a constant anchor saturates near 7.8N, a too-fast schedule (theory) grows sublinearly, and the growing anchor grows linearly to 13.1N"></svg></div>
+<section class="slide band" data-time="0:40">
+  <p class="eyebrow">Definitions · shown in a 5-D Gaussian</p>
+  <h2 class="hx">Collapse comes in levels.</h2>
+  <div class="grow" style="display:grid;grid-template-columns:1fr 480px;gap:40px;margin-top:28px;min-height:0">
+    <div class="ph" style="padding:16px 20px 8px"><svg id="ch-levels" class="chart" role="img" aria-label="5-D Gaussian, 300 generations: one lineage degrades to 0.40N, one saturates near 7.8N, a theory curve keeps growing but ever more slowly, and one grows linearly to 13.1N"></svg></div>
     <div class="legend" style="justify-content:center">
-      <div class="it"><span class="sw" style="background:var(--red)"></span><span class="nm">Degrades</span><span class="cd">ends below gen 0: $m_{\text{eff}}\lt N$</span></div>
-      <div class="it"><span class="sw" style="background:var(--purple)"></span><span class="nm">Saturates</span><span class="cd">stops growing: $\sup_n m_{\text{eff}}<\infty$</span></div>
-      <div class="it"><span class="sw" style="background:repeating-linear-gradient(90deg,#9d92cf 0 7px,transparent 7px 12px)"></span><span class="nm">Vanishing efficiency</span><span class="cd">grows, but $\eta_n\to0$ <i style="font-size:19px">(theory)</i></span></div>
-      <div class="it"><span class="sw" style="background:var(--gold)"></span><span class="nm">Avoids all three</span><span class="cd">$m_{\text{eff}}$ grows linearly</span></div>
+      <div class="it"><span class="sw" style="background:var(--deg)"></span><span class="nm lv deg">Degradation</span><span class="cd">ends below generation 0</span></div>
+      <div class="it"><span class="sw" style="background:var(--sat)"></span><span class="nm lv sat">Saturation</span><span class="cd">ESS stops growing</span></div>
+      <div class="it"><span class="sw" style="background:repeating-linear-gradient(90deg,var(--van) 0 7px,transparent 7px 12px)"></span><span class="nm lv van">Vanishing efficiency</span><span class="cd">ESS grows, but $\eta_n\to0$ <i style="font-size:19px">(theory here)</i></span></div>
+      <div class="it"><span class="sw" style="background:var(--ok)"></span><span class="nm lv ok">No collapse</span><span class="cd">ESS grows with the data: $\eta_n\not\to0$</span></div>
     </div>
   </div>
-  <aside class="notes">That gives three degrees of collapse, shown here with measured runs in a 5-D Gaussian. Red, no anchor: it degrades to 0.40 N, worse than generation zero. Most prior work stops here. Purple, a constant anchor: much better, but it saturates near 7.8 N while data keep arriving. The dashed lilac line is the one level we never ran: theory for a schedule that grows too fast. It keeps improving, but more and more slowly, so efficiency goes to zero. Each level implies the next. Gold, our growing anchor, grows linearly to 13.1 N and avoids all three.</aside>
+  <aside class="notes">This gives four levels, shown here in a 5-D Gaussian. Red is degradation: the lineage ends at 0.40 N, below where it started. Most prior work stops at this question. Amber is saturation: much better, but it flattens near 7.8 N while real data keep arriving. Blue, dashed, is vanishing efficiency: it keeps growing, but ever more slowly than its data, so the share it retains goes to zero. Here that is a theory curve; later you will see a real language model do exactly this. Green is no collapse: growth in proportion to the data, 13.1 N here. Each level of collapse implies the next, so the question for any lineage is how far up it gets.</aside>
 </section>
 
-<!-- 5 ─────────────────────────────── METHOD -->
-<section class="slide" data-time="0:30">
-  <p class="eyebrow">Method</p>
-  <h2 class="hx">Anchor to the previous model.</h2>
-  <div class="grow center" style="flex-direction:column;gap:36px">
-    <div class="ph" style="width:100%;text-align:center;padding:44px 24px">
-      <div class="eq" style="font-size:42px">$\mathcal L_n(\theta)=\underbrace{\text{NLL}(\theta;\,\text{batch})}_{\text{fit new data}}\;+\;\textcolor{#c08a1e}{\lambda_n}\,\underbrace{D_{\mathrm{KL}}\!\bigl(p_{\theta_{n-1}}\,\|\,p_\theta\bigr)}_{\text{stay close to predecessor}}$</div>
-    </div>
-    <div class="ph" style="width:100%;text-align:center;padding:30px 24px;background:#fff;box-shadow:inset 0 0 0 1px var(--hair)">
-      <div class="label" style="margin-bottom:6px">For a Gaussian mean, the fit is a weighted average</div>
-      <div class="eq">$\hat\mu_n=\textcolor{#c08a1e}{a_n}\,\bar x_{\text{batch}}+(1-\textcolor{#c08a1e}{a_n})\,\hat\mu_{n-1},\qquad \textcolor{#c08a1e}{a_n}=\tfrac{1}{1+\lambda_n}$</div>
+<!-- 5 ─────────────────────────────── ONE RECURSION, THREE CAUSES -->
+<section class="slide" data-time="0:40">
+  <p class="eyebrow">Analysis</p>
+  <h2 class="hx">One recursion, three causes.</h2>
+  <div class="ph" style="margin-top:30px;text-align:center;padding:30px 24px 26px">
+    <div class="eq" style="font-size:40px">$\mathcal R_n=B+V_n,\qquad V_n=(1-f\,a_n)^2\,\bigl(V_{n-1}+\tau_n^2\bigr)+a_n^2\,V_0$</div>
+    <div style="display:flex;justify-content:center;gap:52px;margin-top:16px;font-size:21px;color:var(--ink2)">
+      <span>$1-a_n$ · trust in the predecessor</span><span>$\tau_n^2$ · copy loss</span><span>$B$ · systematic error</span><span>$V_0$ · noise of one batch</span>
     </div>
   </div>
-  <aside class="notes">Our method adds one term: a KL penalty that keeps the new model close to the previous one. It needs one stored model and no stored data. Lambda-n is how much we trust the predecessor. For a Gaussian mean, the fit is a weighted average, with a-n on the new batch. So a-n is a step size, and the rest reads like SGD.</aside>
+  <div class="grow" style="display:flex;align-items:center">
+    <table>
+      <tr><th>Cause</th><th>Term</th><th>Level it produces</th><th>Removed by</th></tr>
+      <tr><td>Too little trust</td><td>$a_n$ large</td><td><span class="lv deg">Degradation</span></td><td>moderate trust</td></tr>
+      <tr><td>Constant trust</td><td>$a_n$ constant</td><td><span class="lv sat">Saturation</span></td><td>trust that grows</td></tr>
+      <tr><td>Copy loss</td><td>$\tau_n^2&gt;0$</td><td><span class="lv sat">Saturation</span></td><td>an exact copy</td></tr>
+      <tr><td>Absorption loss</td><td>$B$ shrinks too slowly</td><td><span class="lv van">Vanishing efficiency</span></td><td>open</td></tr>
+      <tr><td>None of these</td><td>noise only</td><td><span class="lv ok">No collapse</span></td><td></td></tr>
+    </table>
+  </div>
+  <aside class="notes">Each level has a cause, and all of them are terms of one recursion. The risk is a systematic part, B, plus noise, V. Every generation keeps part of the old noise and takes in some new noise from its batch. a-n is the weight on the new batch, so one minus a-n is the trust in the predecessor. Tau-squared is what is lost in copying the predecessor. B is what an average cannot touch. With too little trust the lineage degrades. With constant trust it saturates. With copy loss it saturates again. With systematic error that shrinks too slowly, efficiency vanishes: we call that absorption loss. With none of them, there is no collapse. The rest of the talk takes these one at a time.</aside>
 </section>
 
 <!-- 6 ─────────────────────────────── CONDITION 1 -->
@@ -355,7 +368,7 @@ svg.chart text{font-family:var(--text)}
 
 <script>
 /* ================= charts ================= */
-const NS='http://www.w3.org/2000/svg', C={gold:'#c08a1e',purple:'#5b4aa6',lilac:'#9d92cf',red:'#d9614a',slate:'#6b7a8f',grey:'#aeaeb2',ink:'#1d1d1f',ink2:'#6e6e73',hair:'#e8e8ed'};
+const NS='http://www.w3.org/2000/svg', C={deg:'#b5351b',sat:'#c47f00',van:'#2f5fd0',ok:'#00795c',gold:'#c08a1e',purple:'#5b4aa6',lilac:'#9d92cf',red:'#d9614a',slate:'#6b7a8f',grey:'#aeaeb2',ink:'#1d1d1f',ink2:'#6e6e73',hair:'#e8e8ed'};
 /* chart(id, spec): line chart with direct end labels. The x scale can be log. */
 function chart(id,o){
   /* draw in the container's own CSS pixels, so chart text matches slide text and nothing is letterboxed */
@@ -401,7 +414,7 @@ const range=(a,b,s=1)=>{const r=[];for(let v=a;v<=b+1e-9;v+=s)r.push(+v.toFixed(
     xlabel:'real stories in a plain fit (measured, 9 sizes)',ylabel:'test loss',R:40,
     series:[{x:c.m_over_N,y:c.test_ce,color:C.ink2,w:2,dots:7}]});
   const x0=g.X(0.25), y0=g.Y(1.7);
-  [[c.unreg_ce,C.red,'no anchor'],[c.matched_ce,C.gold,'ours']].forEach(([ce,col,name])=>{
+  [[c.unreg_ce,C.deg,'refit each batch'],[c.matched_ce,C.van,'trust that grows']].forEach(([ce,col,name])=>{
     const m=invert(ce), x=g.X(m), y=g.Y(ce);
     g.el('polyline',{points:`${x0},${y} ${x},${y} ${x},${y0}`,fill:'none',stroke:col,'stroke-width':3,'stroke-dasharray':'8 6'});
     g.el('circle',{cx:x,cy:y,r:10,fill:col,stroke:'#fff','stroke-width':3});
@@ -411,17 +424,17 @@ const range=(a,b,s=1)=>{const r=[];for(let v=a;v<=b+1e-9;v+=s)r.push(+v.toFixed(
   });
 })();
 
-/* slide 4: the levels, measured in the 5-D Gaussian; vanishing efficiency is theory only (never run) */
+/* slide 4: the levels in the 5-D Gaussian, coloured by level; vanishing efficiency is a theory curve here (measured later, in the language model) */
 (function(){
   const g=D.gauss, x=g.n, last=k=>fmtN(g[k][g[k].length-1]);
   const ch=chart('ch-levels',{x:[0,300],y:[0,14.5],xticks:[0,100,200,300],yticks:[0,1,4,7,10,13],yfmt:v=>v+'N',xlabel:'generation n',ylabel:'effective sample size',R:96,
     hlines:[{y:1,color:C.ink2,dash:'2 5',w:1.5,label:'gen 0',lx:230}],
     series:[
       {x,y:x.map(k=>1+0.2*k),color:C.grey,w:2.5,dash:'4 6'},
-      {x,y:g.method2_growing,color:C.gold,w:4.5,label:last('method2_growing')},
-      {x,y:g.too_fast_theory,color:C.lilac,w:3.5,dash:'7 5',label:last('too_fast_theory')},
-      {x,y:g.method2,color:C.purple,w:3.5,label:last('method2')},
-      {x,y:g.mixed_unregularized,color:C.red,w:3.5,label:last('mixed_unregularized')},
+      {x,y:g.method2_growing,color:C.ok,w:4.5,label:last('method2_growing')},
+      {x,y:g.too_fast_theory,color:C.van,w:3.5,dash:'7 5',label:last('too_fast_theory')},
+      {x,y:g.method2,color:C.sat,w:3.5,label:last('method2')},
+      {x,y:g.mixed_unregularized,color:C.deg,w:3.5,label:last('mixed_unregularized')},
     ]});
   const a=ch.X(30), b=ch.Y(1+0.2*30), ang=Math.atan2(ch.Y(1+0.2*40)-b, ch.X(40)-a)*180/Math.PI;
   ch.el('text',{x:a+6,y:b-12,'font-size':19,fill:C.ink2,transform:`rotate(${ang} ${a+6} ${b-12})`},'all real data received');
