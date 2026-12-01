@@ -370,6 +370,15 @@ class TinyStoryV2Tests(unittest.TestCase):
                 self.assertEqual(read(fourth / 'initial_s3100/g00/metrics.json'),
                                  read(first / 'initial_s3100/g00/metrics.json'))
                 self.assertFalse((fourth / 'wcarry_s3100').exists())
+                # Generation 0 does not depend on the fresh fraction: it alone may be reused by a run with another f.
+                fifth = root / 'fifth'
+                plan(dict(longer, fresh_fraction=.25), 'recursion', data, fifth)
+                with self.assertRaises(SystemExit):
+                    reuse(first, fifth, ['wcarry'], allow_code_change=True)
+                self.assertFalse((fifth / 'initial_s3100').exists())
+                self.assertEqual(reuse(first, fifth, [], allow_code_change=True), {})
+                self.assertEqual(read(fifth / 'initial_s3100/g00/metrics.json'),
+                                 read(first / 'initial_s3100/g00/metrics.json'))
             for g in (0, 1, 2):
                 name = 'initial_s3100/g00' if g == 0 else f'wcarry_s3100/g0{g}'
                 self.assertEqual(read(second / name / 'metrics.json'), read(first / name / 'metrics.json'))
@@ -452,6 +461,19 @@ class TinyStoryV2Tests(unittest.TestCase):
             self.assertEqual([variant_strength(longer, variant(longer, 'wm_grow'), n) for n in (20, 21, 40)],
                              [11., 11.5, 21.])
             self.assertEqual(rows_needed(longer, 'recursion'), 610000)
+        # Other fresh fractions: the same learner from the same generation 0 for 6 generations. Only f differs, and
+        # with it the anchor schedule (1 + n f^2)/f - 1 and the number of training stories the run needs.
+        for name, f, strengths, rows in (('config_warm_f20.json', .2, (4.2, 5.2), 100000),
+                                         ('config_warm_f80.json', .8, (1.05, 5.05), 118000)):
+            other = dict(config(Path(__file__).with_name(name)), epochs=21)
+            check_recursion(other)
+            self.assertEqual((other['fresh_fraction'], other['generations'], other['seeds']), (f, 6, [3100]))
+            skip = ('generations', 'seeds', 'baselines', 'variants', 'fresh_fraction')
+            self.assertEqual({k: x for k, x in other.items() if k not in skip}, {k: x for k, x in m.items() if k not in skip})
+            self.assertEqual([v['name'] for v in other['variants']], ['wm_grow'])
+            self.assertEqual(variant(other, 'wm_grow'), {k: x for k, x in variant(m, 'wm_grow').items() if k != 'control'})
+            np.testing.assert_allclose([variant_strength(other, variant(other, 'wm_grow'), n) for n in (1, 6)], strengths)
+            self.assertEqual(rows_needed(other, 'recursion'), rows)
         full = dict(config(Path(__file__).with_name('config_scratch12.json')), epochs=21)
         check_recursion(full)
         old = {v['name']: v for name in ('config.json', 'config_overnight.json')

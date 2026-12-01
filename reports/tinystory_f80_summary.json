@@ -1,0 +1,96 @@
+{
+  "config": {
+    "dataset": "roneneldan/TinyStories",
+    "split_seed": 7910,
+    "tokenizer_stories": 4096,
+    "vocab_size": 8192,
+    "length": 512,
+    "layers": 8,
+    "width": 256,
+    "heads": 4,
+    "dropout": 0.1,
+    "seeds": [
+      3100
+    ],
+    "learning_rate": 0.0003,
+    "weight_decay": 0.1,
+    "warmup_steps": 100,
+    "microbatch": 16,
+    "accumulation": 2,
+    "generation_batch": 256,
+    "eval_batch": 32,
+    "eval_stories": 4096,
+    "checkpoint_steps": 200,
+    "sweep_sizes": [
+      2500,
+      3750,
+      5000,
+      7500,
+      10000,
+      15000,
+      20000,
+      30000,
+      40000
+    ],
+    "max_epochs": 60,
+    "patience": 4,
+    "stories": 10000,
+    "fresh_fraction": 0.8,
+    "generations": 6,
+    "epochs": 21,
+    "baselines": [],
+    "variants": [
+      {
+        "name": "wm_grow",
+        "schedule": "growing",
+        "anchor_factor": 2,
+        "epoch_factor": 2,
+        "fresh": true,
+        "ce": true,
+        "init": "warm",
+        "learning_rate": 0.0001,
+        "weight_decay": 0,
+        "warmup_steps": 50,
+        "lr_decay": "cosine",
+        "carry_optimizer": true,
+        "matched_masks": true
+      }
+    ]
+  },
+  "sweep": "/orcd/pool/007/avrilcui/recursive-lm/ts2-sweep",
+  "generation0_test_nll": 2.2110798002422425,
+  "sweep_ce_at_N": 2.2107288768743905,
+  "methods": {
+    "KL growing $\\lambda_n=(1+nf^2)/f-1$ (warm start, +2N KL contexts, 2x epochs, lr 0.0001 cosine, matched dropout masks, wd 0, AdamW state carried) [wm_grow]": {
+      "seeds": 1,
+      "seeds_per_generation": [
+        1
+      ],
+      "test_nll": [
+        2.2110798002422425
+      ],
+      "standard_error": null,
+      "measured_meff_over_N": [
+        0.9992346945462477
+      ],
+      "theory_meff_over_N": [
+        1.0,
+        1.6400000000000001,
+        2.2800000000000002,
+        2.9200000000000004,
+        3.5600000000000005,
+        4.2,
+        4.840000000000001
+      ],
+      "predicted_test_nll": [
+        2.2107288768743905,
+        2.0228780716793056,
+        1.91374165141625,
+        1.840700200098839,
+        1.78640306706623,
+        null,
+        null
+      ]
+    }
+  }
+}

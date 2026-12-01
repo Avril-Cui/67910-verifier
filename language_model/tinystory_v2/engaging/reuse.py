@@ -8,9 +8,12 @@ finished (g01, g02, ... up to the first unfinished one, at most OUT's generation
 has a metrics.json is not retrained, so OUT trains from the next generation on. Existing targets are kept, so
 rerunning is safe. A mixed learner's data at generation n does not depend on the run's generation count.
 Without --variants only generation 0 is copied: new learners then start from the same model as SRC's learners.
+Generation 0 is a fit on N real stories and does not depend on the fresh fraction, so a run that copies only
+generation 0 may use another fresh_fraction than SRC.
 
 It refuses unless the copied fits are what OUT would have trained:
-  * every shared setting is equal (all keys except generations, seeds, baselines, variants);
+  * every shared setting is equal (all keys except generations, seeds, baselines, variants; and fresh_fraction
+    when only generation 0 is copied);
   * each listed variant has the same training keys in both runs (name, seeds and control may differ);
   * every copied generation recorded the strength, epochs, initialization and optimizer that OUT's config gives it
     (a field an older run did not record is skipped);
@@ -42,7 +45,8 @@ def reuse(src, out, names, allow_code_change=False):
     sys.path.insert(0, str(out / 'code'))      # OUT's frozen copy decides what OUT would train
     from language_model.tinystory_v2.common import optimizer_settings, variant_epochs, variant_strength
 
-    differ = sorted(k for k in set(a) | set(b) if k not in SHARED_EXCEPT and a.get(k) != b.get(k))
+    free = SHARED_EXCEPT | (set() if names else {'fresh_fraction'})   # generation 0 does not depend on f
+    differ = sorted(k for k in set(a) | set(b) if k not in free and a.get(k) != b.get(k))
     if differ:
         raise SystemExit(f'Shared settings differ from {src.name}: {differ}. Refusing to reuse its generations.')
     changed = {}

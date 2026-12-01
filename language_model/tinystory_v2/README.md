@@ -480,6 +480,40 @@ in `reports/tinystory_sweepx_curve.json` (1.661 at 6N, 1.610 at 8N). What to com
 | follows m_eff^2 = 1 + 0.54 n, as it has for 20 generations (efficiency falls slowly to zero) | about 4.8N | 0.06N |
 | saturates | levels off below about 4N | falls toward 0 |
 
+## Other fresh fractions (`f20`, `f80`, `fractions`)
+
+Every language-model run so far uses f = 0.5. These two runs repeat the matched-mask growing anchor (`wm_grow`, seed
+3100, 6 generations) with f = 0.2 (80% synthetic) and f = 0.8 (20% synthetic). Nothing else changes: both start from
+the generation 0 of `ts2-warmmatch-f50` (generation 0 is a fit on N real stories and does not depend on f, so
+`engaging/reuse.py` copies it), and the anchor schedule lambda_n = (1 + n f^2)/f - 1 uses each run's own f.
+
+| Launch name | f | Batch per generation | lambda at generations 1, 6 | Output on Engaging |
+|---|---|---|---|---|
+| `f20` | 0.2 | 2,000 real + 8,000 synthetic | 4.2, 5.2 | `ts2-warmmatch-f20` |
+| `f80` | 0.8 | 8,000 real + 2,000 synthetic | 1.05, 5.05 | `ts2-warmmatch-f80` |
+
+```bash
+bash language_model/tinystory_v2/engaging/from_mac.sh launch fractions   # both runs, one GPU each; or: launch f80
+bash language_model/tinystory_v2/engaging/from_mac.sh status fractions   # finished generations, m_eff against theory
+bash language_model/tinystory_v2/engaging/from_mac.sh fetch fractions    # reports/tinystory_f20_*, tinystory_f80_*
+```
+
+What to compare (m_eff/N). "Square root" is the form sqrt(1 + 2 n f^2) that describes the f = 0.5 learner within 5%
+for 40 generations; whether its dependence on f is right is what these runs test.
+
+| Generation | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| f = 0.8, theory 1 + n f^2 | 1.64 | 2.28 | 2.92 | 3.56 | 4.20 | 4.84 |
+| f = 0.8, square root | 1.51 | 1.89 | 2.20 | 2.47 | 2.72 | 2.95 |
+| f = 0.2, theory 1 + n f^2 | 1.04 | 1.08 | 1.12 | 1.16 | 1.20 | 1.24 |
+| f = 0.2, square root | 1.04 | 1.08 | 1.11 | 1.15 | 1.18 | 1.22 |
+| f = 0.5, measured (`wm_grow`) | 1.27 | 1.47 | 1.64 | 1.79 | 1.92 | 2.06 |
+
+`f80` separates the two within a few generations. `f20` cannot within 6 generations: the two predictions differ by
+0.02N at generation 6, about the spread between seeds, so it only checks that the learner improves at roughly the
+predicted small rate; telling them apart at f = 0.2 takes about 40 generations. The exact-copy theory passes 4N, the
+end of the learning curve, at generation 5 for f = 0.8, so its predicted loss is blank from there.
+
 ## A count memory beside the learner (`memory`, `memory.py`)
 
 Can evidence the model has not absorbed be kept beside it, without stories and without provenance? `memory` trains no

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs on Engaging (called by from_mac.sh through ssh; also usable directly after logging in):
-#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc|diversity|diagnose|ensemble|memory] [noreuse]
+#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|f20|f80|fractions|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc|diversity|diagnose|ensemble|memory] [noreuse]
 #   cancel RUN: cancel that run's queued and running jobs (finished generations and checkpoints are kept).
 #   resume RUN [after OTHER]: continue RUN from what it has saved, now or once OTHER's jobs have ended.
 #   launch RUN after OTHER: plan and submit RUN once OTHER's jobs have ended (a recursion run after its sweep).
@@ -13,6 +13,7 @@ case "${2:-}" in
   level) GROUP="level_ref2 level_ref3 level_arch level_six" ;;   # the same update from models trained on real data only
   levelmore) GROUP="level2_ref2 level2_six level_fresh" ;;          # second seed of the level test, and wo_fresh
   warm40all) GROUP="warm40 warm40s2 warm40s3" ;;                    # the matched-mask learner to 40 generations, three seeds
+  fractions) GROUP="f20 f80" ;;                                    # the matched-mask learner at fresh fractions 0.2 and 0.8
 esac
 if [ -n "$GROUP" ]; then
   failed=""
@@ -200,6 +201,13 @@ case "${2:-predict}" in
   # run, so each variant starts from the model wm_grow started from.
   kltemp)     CONFIG=language_model/tinystory_v2/config_warm_kltemp.json; RUN=ts2-kltemp-f50; PARALLEL=3
               REUSE_FROM=ts2-warmmatch-f50; REUSE_VARIANTS=''; REUSE_FLAGS='--allow-code-change' ;;
+  # Other fresh fractions (README: other fresh fractions): the matched-mask growing anchor with f = 0.2 (80% synthetic)
+  # and f = 0.8 (20% synthetic), seed 3100, 6 generations, from the generation 0 that wm_grow started from. The anchor
+  # schedule lambda_n = (1 + n f^2)/f - 1 and the theory 1 + n f^2 use each run's own f.
+  f20)        CONFIG=language_model/tinystory_v2/config_warm_f20.json; RUN=ts2-warmmatch-f20; PARALLEL=1
+              REUSE_FROM=ts2-warmmatch-f50; REUSE_VARIANTS=''; REUSE_FLAGS='--allow-code-change' ;;
+  f80)        CONFIG=language_model/tinystory_v2/config_warm_f80.json; RUN=ts2-warmmatch-f80; PARALLEL=1
+              REUSE_FROM=ts2-warmmatch-f50; REUSE_VARIANTS=''; REUSE_FLAGS='--allow-code-change' ;;
   # More contexts in the KL anchor (README: anchor contexts): the matched-mask growing anchor with 0, 4N and 8N extra
   # KL contexts, against wm_grow's 2N (seed 3100, 6 generations), from the generation 0 that wm_grow started from.
   contexts)   CONFIG=language_model/tinystory_v2/config_warm_contexts.json; RUN=ts2-contexts-f50; PARALLEL=3
@@ -280,7 +288,7 @@ case "${2:-predict}" in
              DATA_DIR=wikitext103-data-v1 ;;
   wikiwarm)  CONFIG=language_model/tinystory_v2/config_wikitext_warm.json; RUN=wt2-warmmatch-f50
              DATA_DIR=wikitext103-data-v1; SWEEP=wt2-sweep ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, warm40, warm40s2, warm40s3, evalmode20, growing20, control20, fig4, warmtune, temperature, kltemp, contexts, epochs, oracles, smallsweep, small, batch0, batch6, batch, level_ref2, level_ref3, level_arch, level_six, level, fixes, level2_ref2, level2_six, level_fresh, levelmore, ewc, constlam, level_recipe, ewc_strong, level_ewc, wikisweep, wikiwarm" >&2; exit 2 ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, warm40, warm40s2, warm40s3, f20, f80, evalmode20, growing20, control20, fig4, warmtune, temperature, kltemp, contexts, epochs, oracles, smallsweep, small, batch0, batch6, batch, level_ref2, level_ref3, level_arch, level_six, level, fixes, level2_ref2, level2_six, level_fresh, levelmore, ewc, constlam, level_recipe, ewc_strong, level_ewc, wikisweep, wikiwarm" >&2; exit 2 ;;
 esac
 STAGE="${STAGE:-recursion}"
 export TS_DATA="$HOME/orcd/pool/recursive-lm/${DATA_DIR:-tinystory-data-v1}"
@@ -459,7 +467,7 @@ for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
 PY
     ;;
   *)
-    echo "usage: remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc] [noreuse | after OTHER]" >&2
+    echo "usage: remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|f20|f80|fractions|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc] [noreuse | after OTHER]" >&2
     exit 2
     ;;
 esac
