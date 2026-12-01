@@ -97,21 +97,24 @@ We measure a model by its \emph{effective sample size} (ESS), the number of real
 
 We analyze the cause of each level. The first two levels are governed by \emph{trust}, how much a model relies on its predecessor rather than on its new batch, which we set with an \emph{anchor}: a penalty on disagreement with the previous model's predictions \citep{hinton2015distilling}. Our analysis of the resulting recursion shows that a lineage degrades when trust is too low, because sampling noise compounds, and saturates when trust stays constant, because every generation admits a fixed amount of new noise. Only trust that grows with the evidence behind the inherited model avoids both, which Gaussian and logistic models confirm. Saturation has a second cause, \emph{copy loss}: the error a model makes in reproducing its predecessor. In a small GPT trained on TinyStories, the measured copy loss predicts where the lineage plateaus, and an exact copy removes the plateau. With trust growing and the copy exact, the language model keeps improving, but its ESS grows more slowly than its real data, so its efficiency still vanishes. We call the cause \emph{absorption loss}: an anchored update averages the previous model with the new batch, which cancels noise but leaves systematic error, the part of the target that neither has learned. We regard insufficient trust, copy loss, and absorption loss, as the central causes of model collapse in our setting.
 
-After related work (\cref{sec:related}), \cref{sec:setup} defines the setting and the four levels, and \cref{sec:method} introduces the anchored learner. \Cref{sec:analysis} analyzes the cause of each level. We then test each cause in turn: trust in Gaussian and logistic models (\cref{sec:tractable}), copy loss in a language model trained from scratch (\cref{sec:lm-scratch}), and absorption loss in a language model with an exact copy (\cref{sec:lm-warm}). \Cref{sec:discussion} discusses implications and limitations.
+After related work (\cref{sec:related}), \cref{sec:setup} defines the setting, \cref{sec:levels} the ESS and the four levels of collapse, and \cref{sec:method} the anchored learner. \Cref{sec:analysis} analyzes the cause of each level. We then test each cause in turn: trust in Gaussian and logistic models (\cref{sec:tractable}), copy loss in a language model trained from scratch (\cref{sec:lm-scratch}), and absorption loss in a language model with an exact copy (\cref{sec:lm-warm}). \Cref{sec:discussion} discusses implications and limitations.
 
 
 \section{Related Work}
 \label{sec:related}
 
-\section{Setting and Levels of Collapse}
+\section{Setting}
 \label{sec:setup}
 
-\paragraph{Recursive training under a fixed budget.} Let $P_\star$ be a fixed distribution of real data. Generation~0 fits a model $\widehat P_0$ to $N$ real examples. Every later generation $n\ge1$ trains on a batch of the same size $N$, a fraction $f$, unknown of it fresh real examples, unseen by earlier generations, and the rest synthetic examples sampled from the previous model:
+Let $P_\star$ be a fixed distribution of real data. Generation~0 fits a model $\widehat P_0$ to $N$ real examples. Every later generation $n\ge1$ trains on a batch of the same size $N$, a fraction $f$ of it fresh real examples, unseen by earlier generations, and the rest synthetic examples sampled from the previous model:
 \begin{equation}
 D_n^{\mathrm{real}}\sim P_\star^{\otimes fN},\qquad D_n^{\mathrm{syn}}\sim\widehat P_{n-1}^{\otimes(1-f)N}.
 \label{eq:generation}
 \end{equation}
 Generation $n$ fits $\widehat P_n$ to $D_n^{\mathrm{real}}\cup D_n^{\mathrm{syn}}$. Models do not know what $f$ equals, and the batch carries no labels marking which examples are synthetic. After the fit, the batch is discarded, and no outside system checks or filters the synthetic examples. By generation $n$, the lineage has received $M_n=N(1+fn)$ real examples, but its fit sees only $fN$ of them; the others can reach $\widehat P_n$ only through $\widehat P_{n-1}$.
+
+\section{Levels of Collapse}
+\label{sec:levels}
 
 \paragraph{Effective sample size.} We measure each model by how much real data it is worth \citep{dohmatob2024tale}. Let $\mathcal R_n=\E[\KL(P_\star\|\widehat P_n)]$ be the risk at generation $n$, and let the \emph{learning curve} $\mathcal R_{\mathrm{real}}(m)$ be the risk of the same kind of model trained on $m$ real examples alone. The \emph{effective sample size} (ESS) is the number of real examples at which the learning curve reaches the current risk, and the \emph{efficiency} is its share of the real data received:
 \begin{equation}
@@ -120,6 +123,7 @@ Generation $n$ fits $\widehat P_n$ to $D_n^{\mathrm{real}}\cup D_n^{\mathrm{syn}
 \end{equation}
 $\eta_n=1$ means the lineage is as accurate as a model trained on all $M_n$ real examples it has received. We compute the learning curve directly for the tractable models; for the language model, we measure it, by training the same model on real data alone at several sizes.
 
+\paragraph{Four levels.} Tracking the ESS across generations grades a lineage into four levels.
 \begin{definition}[Levels of collapse]
 \label{def:collapse}
 A lineage shows
