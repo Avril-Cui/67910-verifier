@@ -133,17 +133,47 @@ Since $M_n\to\infty$, each of (i)--(iii) implies the next, and we assign a linea
 \section{The Anchored Learner}
 \label{sec:method}
 
+A lineage's only record of its earlier real data is the previous model. Trusting it too little loses what was learned; trusting it too much wastes the fresh data. To study this balance, we use a learner whose trust can be set directly.
+
+\paragraph{Anchoring to the previous model.} At generation $n$, the learner fits its batch $D_n=D_n^{\mathrm{real}}\cup D_n^{\mathrm{syn}}$ under a penalty, the \emph{anchor}, that keeps its predictions close to those of the previous model:
+\begin{equation}
+\begin{aligned}
+\mathcal L_n(\theta)={}&\widehat{\mathcal L}(\theta;D_n)\\
+&+\lambda_n\,\E_{c\sim\nu}\bigl[\KL\bigl(p_{\theta_{n-1}}(\cdot\mid c)\,\|\,p_\theta(\cdot\mid c)\bigr)\bigr].
+\end{aligned}
+\label{eq:method}
+\end{equation}
+Here, $\widehat{\mathcal L}$ is the average negative log-likelihood of the batch, $\theta_{n-1}$ is the previous model, kept frozen, and $\nu$ is a distribution over contexts (absent for unconditional models). The anchor strength $\lambda_n$ sets the learner's \emph{trust}: the larger it is, the more the new model relies on its predecessor and the less on its batch. The anchor stores no data and uses no labels; its only cost is evaluating the previous model on contexts drawn from $\nu$.
+
+\paragraph{Why an anchor.} Synthetic examples already tie a model to its predecessor. For $x\sim p_{\theta_{n-1}}$, $\E[-\log p_\theta(x)]=\KL(p_{\theta_{n-1}}\|p_\theta)+H(p_{\theta_{n-1}})$, so the loss on the synthetic part of the batch is, up to a constant, a Monte Carlo estimate of the divergence that the anchor computes exactly. A mixed batch therefore carries a trust of $1-f$ on its own, but through a noisy sample, and the learner cannot remove that noise because it cannot tell which examples are synthetic. The anchor adds trust without adding noise, so trust can be set independently of $f$.
+
 \section{Analysis: A Cause for Each Level}
 \label{sec:analysis}
+% Moved here from the anchored-learner section; to be woven in when this section is written.
+In the Gaussian, minimizing \eqref{eq:method} gives a weighted average of the batch and the previous model: with $a_n=1/(1+\lambda_n)$ and batch mean $\bar x_n$, the mean is $\mu_n=a_n\bar x_n+(1-a_n)\mu_{n-1}$, and the covariance is the matching moment of the same mixture. The trust is the weight $1-a_n$.
+
+% Moved here from the anchored-learner section; to be woven in with the analysis of inexact copying.
+\paragraph{Copy loss.} Trust helps only if the new model actually inherits what its predecessor knew. A model that minimizes \eqref{eq:method} exactly does. A neural network minimizes it only approximately, and can fail to reproduce its predecessor even when given no new data; we call this failure \emph{copy loss}. We measure it with a \emph{copy-only control}, which trains with the anchor alone and no fresh data, so that any change from the predecessor is copy loss.
 
 \section{Trust: Tractable Models}
 \label{sec:tractable}
+% Moved here from the anchored-learner section; to be woven in when this section is written.
+For the Gaussian and for logistic regression we minimize \eqref{eq:method} exactly. For logistic regression a context is an input, $\nu$ is uniform over 256 fixed unlabelled inputs, and the objective is strictly convex.
 
 \section{Copy Loss: A Language Model Trained from Scratch}
 \label{sec:lm-scratch}
+% Moved here from the anchored-learner section; to be woven in when this section is written.
+For a language model a context is a token prefix, the KL compares full next-token distributions, and $\nu$ consists of the prefixes of the batch, optionally extended with sequences sampled from the previous model that enter only the anchor. This objective is non-convex and minimized only approximately, which is where copy loss enters.
 
 \section{Absorption Loss: A Language Model with an Exact Copy}
 \label{sec:lm-warm}
+% Moved here from the anchored-learner section; to be woven in when this section is written.
+\paragraph{An exact copy.} Copy loss can be removed. If generation $n$ starts from the weights $\theta_{n-1}$, an exact copy exists at initialization, and whether training keeps it depends on how the anchor treats dropout. Write $p_{\theta,m}$ for the network under dropout mask $m$ and $p_\theta$ for the network without dropout.
+\begin{lemma}[Matched masks keep the copy]
+\label{lem:matched}
+Let $J(\theta)=\E_{m}\E_{c\sim\nu}\KL\bigl(p_{\theta_{n-1},m}(\cdot\mid c)\,\|\,p_{\theta,m}(\cdot\mid c)\bigr)$, with the same mask $m$ in the previous model and the new one. Then $J$ attains its minimum $0$ at $\theta_{n-1}$, and its stochastic gradient at $\theta_{n-1}$ is zero for every mask and every minibatch of contexts, so a gradient method started at $\theta_{n-1}$ stays there. If the previous model is instead evaluated without dropout, $J'(\theta)=\E_m\E_c\KL(p_{\theta_{n-1}}\|p_{\theta,m})$ is positive at $\theta_{n-1}$ unless dropout leaves every prediction unchanged, and $\theta_{n-1}$ is in general not a stationary point of $J'$.
+\end{lemma}
+The standard choice, a previous model evaluated without dropout, thus asks a dropout-perturbed network to match a network it is not, and even a model that starts as an exact copy drifts every generation. Giving both networks the same masks removes the drift at no extra cost, and keeps dropout for the fit on fresh data. The proof is in \cref{app:matched}.
 
 \section{Discussion}
 \label{sec:discussion}
@@ -154,5 +184,14 @@ Since $M_n\to\infty$, each of (i)--(iii) implies the next, and we assign a linea
 % ===========================================================================
 \bibliography{references}
 \bibliographystyle{icml2026}
+
+% ===========================================================================
+\newpage
+\appendix
+\onecolumn
+
+\section{Proof of \cref{lem:matched}}
+\label{app:matched}
+For any mask $m$ and context $c$, $\KL(p_{\theta_{n-1},m}(\cdot\mid c)\|p_{\theta,m}(\cdot\mid c))\ge0$, with equality at $\theta=\theta_{n-1}$, since the two networks then compute the same function under the same mask. So $J\ge0=J(\theta_{n-1})$. The per-sample loss $\ell_{m,c}(\theta)=\KL(p_{\theta_{n-1},m}\|p_{\theta,m})$ is differentiable and attains its minimum $0$ at $\theta_{n-1}$, so $\nabla\ell_{m,c}(\theta_{n-1})=0$; the stochastic gradient over any minibatch of contexts and any mask is an average of such terms and is zero. Gradient methods, including adaptive ones such as AdamW without weight decay, then leave $\theta_{n-1}$ unchanged, up to floating-point rounding. Without dropout in the previous model, the per-sample loss at $\theta_{n-1}$ is $\KL(p_{\theta_{n-1}}\|p_{\theta_{n-1},m})$, which is positive whenever mask $m$ changes the prediction at $c$; its gradient need not vanish, so a gradient step from $\theta_{n-1}$ generally moves the model. \hfill$\square$
 
 \end{document}
