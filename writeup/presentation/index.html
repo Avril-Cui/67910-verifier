@@ -45,6 +45,8 @@ body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased
 .lede{font:400 28px/1.36 var(--text);color:var(--ink2);margin:16px 0 0;max-width:1280px;text-wrap:pretty}
 .lede b{color:var(--ink);font-weight:500}
 .grow{flex:1;min-height:0}
+/* a split slide has one row of fixed height, so tall content cannot stretch it (charts measure their box when drawn) */
+.grow[style*="display:grid"]{grid-template-rows:minmax(0,1fr)}
 .center{display:flex;align-items:center;justify-content:center}
 .lv{font-weight:600} .lv.deg,.deg-t{color:var(--deg)} .lv.sat,.sat-t{color:var(--sat)} .lv.van,.van-t{color:var(--van)} .lv.ok,.ok-t{color:var(--ok)}
 .facts{display:flex;gap:16px;justify-content:center;flex-wrap:nowrap}
@@ -106,6 +108,23 @@ body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased
 .rules .ic .x{position:absolute;right:-9px;top:-9px;width:28px;height:28px;border-radius:50%;background:var(--deg);box-shadow:0 0 0 3px #fff;display:grid;place-items:center}
 .rules .ic .x svg{width:13px;height:13px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round}
 
+/* ---------- slide 4: the four levels, as defined in the paper ---------- */
+.lvls{padding:18px 26px 12px!important}
+.lvls .implies{font:500 17px/1 var(--text);color:var(--ink2);display:flex;align-items:center;gap:8px}
+.lvls .implies::before{content:"↓";color:var(--ink3);font-size:19px;line-height:1}
+.lrow{position:relative;display:grid;grid-template-columns:38px 1fr auto;align-items:center;column-gap:16px;padding:10px 0}
+.lrow .no{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:600 16px/1 var(--display)}
+.lrow b{display:block;font:600 25px/1.15 var(--display);letter-spacing:-.01em}
+.lrow div span{display:block;font-size:19px;line-height:1.25;color:var(--ink2);margin-top:1px}
+.lrow .m{font-size:22px;white-space:nowrap}
+.lrow.deg .no{background:var(--deg-bg);color:var(--deg)} .lrow.deg b{color:var(--deg)}
+.lrow.sat .no{background:var(--sat-bg);color:var(--sat)} .lrow.sat b{color:var(--sat)}
+.lrow.van .no{background:var(--van-bg);color:var(--van)} .lrow.van b{color:var(--van)}
+.lrow.ok .no{background:var(--ok-bg);color:var(--ok)} .lrow.ok b{color:var(--ok)}
+/* i and ii each point down to the next level: a short stem with an arrowhead between the badges */
+.lrow.imp::before{content:"";position:absolute;left:18px;width:2px;top:calc(50% + 23px);bottom:calc(-50% + 30px);background:var(--ink3)}
+.lrow.imp::after{content:"";position:absolute;left:13px;bottom:calc(-50% + 23px);border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid var(--ink3)}
+
 /* ---------- legend list ---------- */
 .legend{display:flex;flex-direction:column;gap:18px}
 .legend .it{display:grid;grid-template-columns:34px 1fr;gap:3px 14px;align-items:center}
@@ -124,7 +143,10 @@ tr:last-child td{border-bottom:0}
 th{font:600 18px/1.2 var(--text);color:var(--ink2)}
 td small{display:block;font-size:19px;color:var(--ink2);margin-top:3px}
 .yes{color:var(--ok);font-weight:600}.open{color:var(--van);font-weight:600}
-table.roomy td{padding:19px 16px}
+table.roomy td{padding:15px 16px}
+table.fill{height:100%} table.fill th{height:46px;padding:10px 10px} table.fill td{padding:8px 10px;line-height:1.25}
+table.fill tr:not(:first-child) td{height:31%}
+table.fill td:first-child,table.fill td.ref{white-space:nowrap} table.fill td.ref{font-size:18px}
 
 /* ---------- evidence rows (slide 9) ---------- */
 .ev{display:grid;grid-template-columns:132px 1fr;gap:6px 20px;align-items:center}
@@ -220,53 +242,56 @@ svg.chart text{font-family:var(--text)}
 <section class="slide" data-time="0:45">
   <p class="eyebrow">Related work and the open question</p>
   <h2 class="hx">Known remedies need something outside the model.</h2>
-  <div class="grow" style="display:grid;grid-template-columns:1fr 470px;gap:30px;margin-top:30px;min-height:0">
+  <div class="grow" style="display:grid;grid-template-columns:1fr 400px;gap:28px;margin-top:30px;min-height:0">
     <div style="display:flex;flex-direction:column;gap:22px;min-height:0">
       <div class="card" style="padding:24px 32px">
         <div class="label">Model collapse</div>
         <div style="font-size:26px;line-height:1.3;white-space:nowrap">A model retrained on its own samples <span class="lv deg">gets worse</span> every generation.</div>
         <div class="ref" style="margin-top:8px">Shumailov et al. 2024, Alemohammad et al. 2024</div>
       </div>
-      <div class="ph grow" style="padding:6px 32px;display:flex;align-items:center">
-        <table class="roomy" style="font-size:27px">
-          <tr><th style="width:38%">Remedy</th><th style="width:28%">It needs</th><th></th></tr>
-          <tr><td>Keep all past data</td><td>an archive</td><td class="ref">Gerstgrasser et al. 2024<br>Kazdan et al. 2025</td></tr>
-          <tr><td>Label synthetic text</td><td>provenance</td><td class="ref">He et al. 2026</td></tr>
-          <tr><td>Filter synthetic text</td><td>a verifier</td><td class="ref">Feng et al. 2025<br>Yi et al. 2026</td></tr>
+      <div class="ph grow" style="padding:10px 26px 14px;display:flex">
+        <table class="fill" style="font-size:24px">
+          <tr><th style="width:27%">Remedy</th><th style="width:30%">Effect</th><th style="width:16%">It needs</th><th>Literature</th></tr>
+          <tr><td>Keep all past data</td><td>error stays bounded</td><td>an archive</td><td class="ref">Gerstgrasser et al. 2024<br>Kazdan et al. 2025</td></tr>
+          <tr><td>Label synthetic text</td><td>error levels off</td><td>provenance</td><td class="ref">He et al. 2026</td></tr>
+          <tr><td>Filter synthetic text</td><td>improves up to the verifier's level</td><td>a verifier</td><td class="ref">Feng et al. 2025<br>Yi et al. 2026</td></tr>
         </table>
       </div>
     </div>
-    <div class="card dark" style="display:flex;flex-direction:column;justify-content:center;padding:38px 40px">
+    <div class="card dark" style="display:flex;flex-direction:column;justify-content:center;padding:36px 36px">
       <div class="label">Open question</div>
-      <h3 style="font-size:38px;line-height:1.18">With none of these, how much of its real data does a lineage retain?</h3>
-      <h3 style="font-size:38px;line-height:1.18;margin-top:22px;color:var(--ink3)">And what causes the rest to be lost?</h3>
+      <h3 style="font-size:35px;line-height:1.18">With none of these, how much of its real data does a lineage retain?</h3>
+      <h3 style="font-size:35px;line-height:1.18;margin-top:22px;color:var(--ink3)">And what causes the rest to be lost?</h3>
     </div>
   </div>
-  <aside class="notes">What is known? A model retrained on its own samples gets worse every generation: that is model collapse. And there are remedies: keep all past data, label which examples are synthetic, or filter them with a verifier. But each one needs something outside the model. And nearly all of this work asks one question: does the model get worse? In practice a lineage keeps receiving real data, so one that merely holds its level is also failing: it wastes what it is given. So our question is: with none of these remedies, how much of its real data does a lineage retain, and what causes the rest to be lost?</aside>
+  <aside class="notes">What is known? A model retrained on its own samples gets worse every generation: that is model collapse. And there are remedies. Keep all past data, and the error stays bounded. Label the synthetic text, and it levels off. Filter it with a verifier, and it can even improve. But each one needs something outside the model. And nearly all of this work asks one question: does the model get worse? In practice a lineage keeps receiving real data, so one that merely holds its level is also failing: it wastes what it is given. So our question is: with none of these remedies, how much of its real data does a lineage retain, and what causes the rest to be lost?</aside>
 </section>
 
 <!-- 4 ─────────────────────────────── ESS AND THE FOUR LEVELS -->
 <section class="slide band" data-time="0:55">
-  <p class="eyebrow">Measuring a lineage, shown in a 5-D Gaussian</p>
+  <p class="eyebrow">Measuring a lineage</p>
   <h2 class="hx">Collapse comes in levels.</h2>
-  <div class="grow" style="display:grid;grid-template-columns:1fr 500px;gap:36px;margin-top:26px;min-height:0">
-    <div class="ph" style="padding:16px 20px 8px"><svg id="ch-levels" class="chart" role="img" aria-label="5-D Gaussian over 300 generations. Effective sample size in units of N: one lineage degrades to 0.40, one saturates near 7.8, a theory curve keeps growing but ever more slowly to 6.5, and one grows in proportion to its data to 13.1. A grey line shows all real data received."></svg></div>
-    <div style="display:flex;flex-direction:column;justify-content:center;gap:26px">
-      <div class="card" style="padding:22px 28px">
-        <div class="label">Effective sample size (ESS)</div>
-        <div style="font-size:24px;line-height:1.32">The number of real examples a plain fit needs to be as accurate as the model.</div>
-        <div class="label" style="margin-top:16px">Efficiency</div>
-        <div style="font-size:24px;line-height:1.32">$\eta_n=\dfrac{\text{ESS}}{\text{real data received}}$</div>
+  <div class="grow" style="display:grid;grid-template-columns:1fr 600px;gap:30px;margin-top:26px;min-height:0">
+    <div class="ph" style="padding:16px 20px 8px"><svg id="ch-levels" class="chart" role="img" aria-label="Sketch of the effective sample size over generations for the four levels, against the real data received. Degradation falls below its starting value N. Saturation rises and flattens. Vanishing efficiency keeps rising, ever more slowly. No collapse rises in proportion to the real data received."></svg></div>
+    <div style="display:flex;flex-direction:column;justify-content:center;gap:18px">
+      <div class="card" style="padding:20px 26px">
+        <div class="label" style="margin-bottom:6px">Effective sample size (ESS)</div>
+        <div style="display:flex;align-items:baseline;justify-content:space-between;gap:16px">
+          <span style="font-size:27px">$m_{\text{eff}}(n)=\mathcal R_{\text{real}}^{-1}(\mathcal R_n)$</span>
+          <span style="font-size:27px">$\eta_n=\dfrac{m_{\text{eff}}(n)}{M_n}$</span>
+        </div>
+        <div class="note" style="margin-top:8px">The real examples a plain fit needs to match the model's risk $\mathcal R_n$, and its share of the $M_n=N(1+fn)$ real examples received.</div>
       </div>
-      <div class="legend">
-        <div class="it"><span class="sw" style="background:var(--deg)"></span><span class="nm lv deg">Degradation</span><span class="cd">ends below generation 0</span></div>
-        <div class="it"><span class="sw" style="background:var(--sat)"></span><span class="nm lv sat">Saturation</span><span class="cd">ESS stops growing</span></div>
-        <div class="it"><span class="sw" style="background:repeating-linear-gradient(90deg,var(--van) 0 7px,transparent 7px 12px)"></span><span class="nm lv van">Vanishing efficiency</span><span class="cd">ESS grows, but $\eta_n\to0$</span></div>
-        <div class="it"><span class="sw" style="background:var(--ok)"></span><span class="nm lv ok">No collapse</span><span class="cd">ESS grows with the data</span></div>
+      <div class="card lvls">
+        <div class="label" style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><span>Four levels</span><span class="implies">implies the next level</span></div>
+        <div class="lrow deg imp"><span class="no">i</span><div><b>Degradation</b><span>ends below generation 0</span></div><span class="m">$\limsup_n\, m_{\text{eff}}(n)&lt;N$</span></div>
+        <div class="lrow sat imp"><span class="no">ii</span><div><b>Saturation</b><span>ESS stops growing</span></div><span class="m">$\sup_n\, m_{\text{eff}}(n)&lt;\infty$</span></div>
+        <div class="lrow van"><span class="no">iii</span><div><b>Vanishing efficiency</b><span>ESS grows, but slower than its data</span></div><span class="m">$\eta_n\to0$</span></div>
+        <div class="lrow ok"><span class="no">iv</span><div><b>No collapse</b><span>ESS grows in proportion to its data</span></div><span class="m">$\liminf_n\,\eta_n&gt;0$</span></div>
       </div>
     </div>
   </div>
-  <aside class="notes">To answer it, we count a model in real samples. Its effective sample size is the number of real examples a plain fit would need to be equally accurate. Its efficiency is that number divided by all the real data the lineage has received. Tracking it gives four levels, shown here for a Gaussian. Red is degradation: the lineage ends below where it started. Amber is saturation: it improves, then stops, while real data keep arriving. Blue is vanishing efficiency: it keeps growing, but ever more slowly than its data, so the share it retains goes to zero. Green is no collapse: growth in proportion to the data. Each level of collapse implies the next, and these colours mean the same thing on every slide.</aside>
+  <aside class="notes">To answer it, we count a model in real samples. Its effective sample size is the number of real examples a plain fit would need to be equally accurate. Its efficiency is that number divided by all the real data the lineage has received. Tracking it gives four levels, sketched here against the real data received. Red is degradation: the lineage ends below where it started. Amber is saturation: it improves, then stops, while real data keep arriving. Blue is vanishing efficiency: it keeps growing, but ever more slowly than its data, so the share it retains goes to zero. Green is no collapse: growth in proportion to the data. Each level of collapse implies the next, and these colours mean the same thing on every slide.</aside>
 </section>
 
 <!-- 5 ─────────────────────────────── ANALYSIS -->
@@ -504,20 +529,21 @@ const fmtN=(v,d=1)=>(v>=100?v.toFixed(0):v<1?v.toFixed(2):v.toFixed(d))+'N';
 const end=a=>a[a.length-1];
 const DOT='2 7', DASH='9 6';
 
-/* slide 4: the four levels in the 5-D Gaussian. Vanishing efficiency is a theory curve here; it is measured on slides 6 and 9. */
+/* slide 4: a sketch of the four levels (illustrative curves, not data), against the real data received */
 (function(){
-  const g=D.levels, x=g.n;
-  const ch=chart('ch-levels',{x:[0,300],y:[0,14.5],xticks:[0,100,200,300],yticks:[0,1,4,7,10,13],yfmt:v=>v+'N',xlabel:'generation n',ylabel:'effective sample size',R:96,
-    hlines:[{y:1,color:C.ink2,dash:'2 5',w:1.5,label:'generation 0',lx:205}],
+  const f=0.5, x=Array.from({length:61},(_,k)=>k);
+  const ch=chart('ch-levels',{x:[0,60],y:[0,19],yticks:[1],yfmt:()=>'N',xlabel:'generation n',ylabel:'effective sample size',L:64,R:232,T:16,B:50,gap:40,
+    hlines:[{y:1,color:C.ink2,dash:'2 5',w:1.5,label:'generation 0',lx:44}],
     series:[
-      {x,y:x.map(k=>1+g.f*k),color:C.grey,w:2.5,dash:'4 6'},
-      {x,y:g.method2_growing,color:C.ok,w:4.5,label:fmtN(end(g.method2_growing))},
-      {x,y:g.too_fast_theory,color:C.van,w:3.5,dash:'7 5',label:fmtN(end(g.too_fast_theory))},
-      {x,y:g.method2,color:C.sat,w:3.5,label:fmtN(end(g.method2))},
-      {x,y:g.mixed_unregularized,color:C.deg,w:3.5,label:fmtN(end(g.mixed_unregularized))},
+      {x,y:x.map(k=>1+f*k),color:C.grey,w:2.5,dash:'4 6'},
+      {x,y:x.map(k=>1+f*f*k),color:C.ok,w:4.5,label:'no collapse'},
+      {x,y:x.map(k=>Math.sqrt(1+2.4*k)*0.62+0.38),color:C.van,w:4.5,label:'vanishing efficiency'},
+      {x,y:x.map(k=>1+2.6*(1-Math.exp(-k/7))),color:C.sat,w:4.5,label:'saturation'},
+      {x,y:x.map(k=>0.38+0.62*Math.exp(-k/5)),color:C.deg,w:4.5,label:'degradation'},
     ]});
-  const a=ch.X(30), b=ch.Y(1+g.f*30), ang=Math.atan2(ch.Y(1+g.f*40)-b, ch.X(40)-a)*180/Math.PI;
-  ch.el('text',{x:a+6,y:b-12,'font-size':19,fill:C.ink2,transform:`rotate(${ang} ${a+6} ${b-12})`},'all real data received');
+  const a=ch.X(21), b=ch.Y(1+f*21), ang=Math.atan2(ch.Y(1+f*31)-b, ch.X(31)-a)*180/Math.PI;
+  ch.el('text',{x:a,y:b-14,'font-size':19,fill:C.ink2,transform:`rotate(${ang} ${a} ${b-14})`},'real data received, Mₙ');
+  ch.el('text',{x:ch.L+12,y:ch.T+22,'font-size':17,fill:C.ink3},'sketch, not data');
 })();
 
 /* slide 6: one cause at a time (paper Figure 1), coloured by level */
