@@ -10,7 +10,7 @@ stories, f = 0.5, growing anchor lambda_n = (1 + n f^2)/f - 1):
       and with matched masks (3 seeds, band: lowest to highest seed), and no anchor from scratch (2 seeds, 12
       generations); dotted in the colour of the from-scratch learner: Lemma 5.1 of the paper driven by the copy loss of
       its control at every generation, with nothing fitted; dashed: the ceiling of Proposition 5.4 for the control's mean
-      copy loss over generations 2-4;
+      copy loss over generations 2-4; dotted in the colour of the learner with no anchor: Proposition 5.2 with a = 1;
   (c) the matched-mask learner over 40 generations (seed 3100; band: the three seeds through generation 20) between
       the exact-copy theory 1 + n f^2 and the averaging-only learner [(1 - alpha) + alpha / (1 + n f^2)]^(-1/alpha)
       with the learning-curve exponent alpha = 0.40, with the square-root form sqrt(1 + 2 n f^2).
@@ -90,8 +90,8 @@ first = int(np.argmax(beyond))
 
 LABELS = {'scratch': 'From scratch', 'standard': 'Warm start, standard teacher', 'matched': 'Warm start, matched masks'}
 COLORS = {'scratch': SATURATION, 'standard': OTHER, 'matched': VANISHING}
-fig, axes = plt.subplots(1, 3, figsize=(6.8, 2.3))
-fig.subplots_adjust(left=.06, right=.965, bottom=.15, top=.9, wspace=.3)
+fig, axes = plt.subplots(1, 3, figsize=(6.8, 2.5))
+fig.subplots_adjust(left=.06, right=.965, bottom=.235, top=.91, wspace=.3)
 
 
 def end(ax, x, y, text=None, lift=0.0):
@@ -120,6 +120,10 @@ ax.plot(n, standard, '-', color=OTHER, lw=1.7, alpha=.9, label=LABELS['standard'
 ax.plot(n, scratch, '-', color=SATURATION, lw=1.7, alpha=.9, label=LABELS['scratch'])
 ax.plot(np.arange(len(predicted)), predicted, ':', color=SATURATION, lw=1.1, zorder=5)
 ax.plot(np.arange(len(unanchored)), unanchored, '-', color=DEGRADATION, lw=1.7, alpha=.9, label='From scratch, no anchor')
+refit = [1.0]                                                       # no anchor: Proposition 5.2 with a = 1
+for _ in range(len(unanchored) - 1):
+    refit.append(1 / ((1 - f) ** 2 / refit[-1] + 1))
+ax.plot(np.arange(len(refit)), refit, ':', color=DEGRADATION, lw=1.1, zorder=5)
 end(ax, 20, matched.mean(0)[-1]); end(ax, 20, standard[-1]); end(ax, 20, scratch[-1])
 ax.annotate(f'{unanchored[-1]:.2f}', (len(unanchored) - 1, unanchored[-1]), xytext=(len(unanchored) - .6, unanchored[-1] - .02),
             va='center', fontsize=6.4, color=INK)
@@ -134,7 +138,7 @@ x = n * f * f
 averaging = ((1 - ALPHA) + ALPHA / (1 + x)) ** (-1 / ALPHA)
 ax.plot(n, 1 + x, ':', color=INK, lw=1.1, zorder=6, label=r'$1+nf^2$')
 ax.plot(n, averaging, ':', color=SATURATION, lw=1.1, zorder=5, label='Averaging only')
-ax.plot(n, np.sqrt(1 + 2 * x), '--', color=INK, lw=.9, zorder=5, label=r'$\sqrt{1+2nf^2}$')
+ax.plot(n, np.sqrt(1 + 2 * x), '-.', color=INK, lw=.9, zorder=5, label=r'$\sqrt{1+2nf^2}$ (empirical)')
 ax.fill_between(np.arange(21), matched.min(0), matched.max(0), color=VANISHING, alpha=.2, lw=0)
 ax.plot(n, forty, '-', color=VANISHING, lw=1.7, alpha=.9, zorder=4, label='Matched masks')
 end(ax, G, forty[-1])
@@ -150,6 +154,11 @@ for ax in axes:
     ax.tick_params(width=.6, length=2.5, pad=2)
     ax.set_xlabel('Generation $n$', labelpad=1)
     ax.set_xticks(range(0, int(ax.get_xlim()[1]) + 1, 5 if ax.get_xlim()[1] <= 20 else 10))
+STYLE = '#526171'                                                   # line styles, explained once under the panels
+fig.legend([plt.Line2D([], [], color=STYLE, lw=1.7), plt.Line2D([], [], color=STYLE, lw=1.1, ls=':'),
+            plt.Line2D([], [], color=STYLE, lw=.8, ls=(0, (4, 2)))],
+           ['Measured', 'Theory, nothing fitted', 'Ceiling from theory'], loc='lower center', bbox_to_anchor=(.5, 0),
+           ncol=3, frameon=False, handlelength=2.4, columnspacing=2.4, fontsize=6.8)
 OUT.mkdir(parents=True, exist_ok=True)
 for suffix, options in (('pdf', {}), ('png', dict(dpi=250, facecolor='white'))):
     fig.savefig(OUT / f'fig_lm_causes.{suffix}', **options)
@@ -164,7 +173,7 @@ print('predicted   ', np.round(predicted[[1, 4, 6, 12, 17]], 2), f'peak {predict
       'through 12:', np.abs(predicted - scratch[:len(predicted)])[:13].max().round(3))
 print('standard    ', np.round(standard[show], 2), f'peak {standard.max():.2f} at {int(standard.argmax())}')
 print('matched     ', np.round(matched.mean(0)[show], 2), 'seeds at 20:', np.round(matched[:, -1], 2))
-print('no anchor   ', np.round(unanchored[[1, 4, 12]], 2))
+print('no anchor   ', np.round(unanchored[[1, 4, 12]], 2), 'predicted', np.round(np.array(refit)[[1, 4, 12]], 2))
 print('40 gens     ', np.round(forty[[10, 20, 30, 40]], 2), 'averaging only', np.round(averaging[[10, 20, 30, 40]], 2),
       f'limit {(1 - ALPHA) ** (-1 / ALPHA):.2f}', 'sqrt', np.round(np.sqrt(1 + 2 * x)[[10, 20, 30, 40]], 2),
       'first generation above the averaging-only limit:', int(np.argmax(forty > (1 - ALPHA) ** (-1 / ALPHA))),

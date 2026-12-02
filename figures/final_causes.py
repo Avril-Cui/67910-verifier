@@ -134,8 +134,8 @@ def draw(ax, arms, theory, title, legend, ceiling=None):
               title_fontsize=6.4, alignment='left')
 
 
-fig, axes = plt.subplots(1, 3, figsize=(6.8, 2.3))
-fig.subplots_adjust(left=.06, right=.965, bottom=.15, top=.9, wspace=.3)
+fig, axes = plt.subplots(1, 3, figsize=(6.8, 2.5))
+fig.subplots_adjust(left=.06, right=.965, bottom=.235, top=.91, wspace=.3)
 arms_a, theory_a = trust()
 arms_b, theory_b, ceiling_b, kappa = copy()
 arms_c, theory_c, ceiling_c = absorption()
@@ -143,6 +143,11 @@ draw(axes[0], arms_a, theory_a, '(a) Trust: Gaussian', None)
 draw(axes[1], arms_b, theory_b, '(b) Copy loss: Gaussian', 'Copy loss', ceiling_b)
 draw(axes[2], arms_c, theory_c, '(c) Absorption loss: histogram', 'Resolution', ceiling_c)
 axes[0].set_ylabel(r'$m_{\mathrm{eff}}/N$')
+STYLE = '#526171'                                                   # line styles, explained once under the panels
+fig.legend([plt.Line2D([], [], color=STYLE, lw=1.7), plt.Line2D([], [], color=STYLE, lw=1.1, ls=':'),
+            plt.Line2D([], [], color=STYLE, lw=.8, ls=(0, (4, 2)))],
+           ['Measured', 'Theory, nothing fitted', 'Ceiling from theory'], loc='lower center', bbox_to_anchor=(.5, 0),
+           ncol=3, frameon=False, handlelength=2.4, columnspacing=2.4, fontsize=6.8)
 OUT.mkdir(parents=True, exist_ok=True)
 for suffix, options in (('pdf', {}), ('png', dict(dpi=250, facecolor='white'))):
     fig.savefig(OUT / f'fig_causes.{suffix}', **options)
