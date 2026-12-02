@@ -8,14 +8,15 @@ Writes writeup/final/fig_causes.pdf (and .png), three panels of m_eff / N by gen
   (b) copy loss: the same Gaussian with a copy error injected into the model the anchor copies: 1% of the
       generation-0 risk at every generation (growing anchor, and the best schedule), or a copy loss that fades as
       1/n^2 (growing anchor);
-  (c) absorption loss: the histogram lineage (N = 4,000, f = 0.5, 300 runs) with its resolution fixed at the best
-      value for one batch, growing with the evidence, or fixed 8 times finer.
+  (c) absorption loss: the histogram lineage (N = 4,000, f = 0.8, 300 runs, 300 generations) with its resolution
+      fixed at the best value for one batch (saturation), growing with the evidence N (1 + n f^2) (no collapse), or
+      growing with its square root (vanishing efficiency).
 Solid: mean (band: 95% interval of the mean). Dotted, in the colour of the arm: its prediction from Lemma 5.1 of the
-paper, with nothing fitted; black dotted: the exact-copy theory 1 + n f^2. Colours are those of the level an arm ends
-in (degradation, saturation, no collapse).
+paper, with nothing fitted; black dotted: the exact-copy theory 1 + n f^2. Colours rank the arms of a panel from best (green)
+to worst (red).
 Data, nothing is refitted: gaussian/results_growing/ and gaussian/results_eta/gauss_eta.npz (gaussian/growing_simulate.py,
-gaussian/eta_simulate.py), gaussian/results_copy/summary.json (gaussian/copy_loss.py), histogram/results/summary.json
-(histogram/simulate.py).
+gaussian/eta_simulate.py), gaussian/results_copy/summary.json (gaussian/copy_loss.py), histogram/results/levels.json
+(histogram/levels.py).
 """
 import json
 from pathlib import Path
@@ -37,7 +38,8 @@ plt.rcParams.update({    # the two-pager style (figures/two_pager.py)
     'text.color': '#243447', 'axes.labelcolor': '#243447', 'xtick.color': '#526171', 'ytick.color': '#526171',
     'grid.color': '#DAE1E8', 'grid.linewidth': .6, 'pdf.fonttype': 42, 'ps.fonttype': 42,
 })
-DEGRADATION, SATURATION, NOCOLLAPSE, OTHER, INK = '#B5351B', '#C47F00', '#00795C', '#6B7A8C', '#243447'
+DEGRADATION, SATURATION, VANISHING, NOCOLLAPSE, OTHER, INK = ('#B5351B', '#C47F00', '#2F5FD0', '#00795C', '#6B7A8C',
+                                                             '#243447')
 
 
 def meff(risk, sizes, curve):
@@ -89,25 +91,30 @@ def copy():
     return arms, 1 + np.arange(G + 1) * f * f, data['setting']['ceiling'], kappa
 
 
+FRESH_C = '0.8'
+
+
 def absorption():
-    data = json.loads((ROOT / 'histogram' / 'results' / 'summary.json').read_text())
-    entry, base = data['fractions']['0.5'], data['setting']['batch_resolution']
+    """Panel (c): histogram lineages whose resolution grows at three rates (histogram/levels.py, nested bins)."""
+    data = json.loads((ROOT / 'histogram' / 'results' / 'levels.json').read_text())
+    entry = data['fractions'][FRESH_C]
+    base = entry['arms']['0']['resolution'][0]
     theory = np.array(entry['theory'])
     arms = [(label, color, *(np.array(entry['arms'][key][field]) for field in ('meff_over_N', 'meff_low', 'meff_high')),
              prediction)
             for key, label, color, prediction in [
-                ('grow', 'Grows with the evidence', NOCOLLAPSE, None),
-                ('batch', f'Fixed for one batch ({base} bins)', SATURATION, np.array(entry['batch_prediction'])),
-                ('fine', f'Fixed, 8 times finer ({8 * base} bins)', OTHER, None)]]
-    return arms, theory, entry['batch_ceiling']
+                ('1', 'Grows with the evidence', NOCOLLAPSE, None),
+                ('0.5', 'Grows with its square root', SATURATION, None),
+                ('0', f'Fixed for one batch ({base} bins)', DEGRADATION, np.array(entry['fixed_prediction']))]]
+    return arms, theory, entry['fixed_ceiling']
 
 
-def draw(ax, arms, theory, title, legend, ceiling=None):
+def draw(ax, arms, theory, title, legend, ceiling=None, ceiling_color=SATURATION):
     G = len(theory) - 1
     n = np.arange(G + 1)
     ax.plot(n, theory, ':', color=INK, lw=1.1, zorder=6)
     if ceiling is not None:
-        ax.axhline(ceiling, color=SATURATION, lw=.7, ls=(0, (4, 2)), zorder=1)
+        ax.axhline(ceiling, color=ceiling_color, lw=.7, ls=(0, (4, 2)), zorder=1)
     ends = []
     for label, color, mean, low, high, prediction in arms:
         ax.fill_between(n, low, high, color=color, alpha=.2, lw=0)
@@ -122,10 +129,10 @@ def draw(ax, arms, theory, title, legend, ceiling=None):
     for a, b in zip(order, order[1:]):
         ends[b][0] = max(ends[b][0], ends[a][0] + gap)
     for y, value in ends:
-        ax.annotate(f'{value:.1f}' if value >= 1 else f'{value:.2f}', (G, value), xytext=(G * 1.02, y), va='center',
+        ax.annotate(f'{value:.0f}' if value >= 100 else f'{value:.1f}' if value >= 1 else f'{value:.2f}', (G, value), xytext=(G * 1.02, y), va='center',
                     fontsize=6.4, color=INK, annotation_clip=False)
-    ax.set_xticks(range(0, G + 1, 100))
-    ax.yaxis.set_major_locator(matplotlib.ticker.MultipleLocator(5 if theory[-1] < 20 else 10))
+    ax.set_xticks(range(0, G + 1, 100 if G <= 300 else 250))
+    ax.yaxis.set_major_locator(matplotlib.ticker.MultipleLocator(5 if theory[-1] < 20 else 10 if theory[-1] < 60 else 25 if theory[-1] < 120 else 50))
     ax.grid(True, axis='y')
     ax.tick_params(width=.6, length=2.5, pad=2)
     ax.set_xlabel('Generation $n$', labelpad=1)
@@ -141,7 +148,7 @@ arms_b, theory_b, ceiling_b, kappa = copy()
 arms_c, theory_c, ceiling_c = absorption()
 draw(axes[0], arms_a, theory_a, '(a) Trust: Gaussian', None)
 draw(axes[1], arms_b, theory_b, '(b) Copy loss: Gaussian', 'Copy loss', ceiling_b)
-draw(axes[2], arms_c, theory_c, '(c) Absorption loss: histogram', 'Resolution', ceiling_c)
+draw(axes[2], arms_c, theory_c, '(c) Absorption loss: histogram', 'Resolution', ceiling_c, DEGRADATION)
 axes[0].set_ylabel(r'$m_{\mathrm{eff}}/N$')
 STYLE = '#526171'                                                   # line styles, explained once under the panels
 fig.legend([plt.Line2D([], [], color=STYLE, lw=1.7), plt.Line2D([], [], color=STYLE, lw=1.1, ls=':'),
