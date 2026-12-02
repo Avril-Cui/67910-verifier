@@ -1,0 +1,74 @@
+{
+  "config": {
+    "dataset": "roneneldan/TinyStories",
+    "split_seed": 7910,
+    "tokenizer_stories": 4096,
+    "vocab_size": 8192,
+    "length": 512,
+    "layers": 8,
+    "width": 256,
+    "heads": 4,
+    "dropout": 0.1,
+    "seeds": [
+      3100
+    ],
+    "learning_rate": 0.0003,
+    "weight_decay": 0.1,
+    "warmup_steps": 100,
+    "microbatch": 16,
+    "accumulation": 2,
+    "generation_batch": 256,
+    "eval_batch": 32,
+    "eval_stories": 4096,
+    "checkpoint_steps": 200,
+    "sweep_sizes": [
+      2500,
+      3750,
+      5000,
+      7500,
+      10000,
+      15000,
+      20000,
+      30000,
+      40000
+    ],
+    "max_epochs": 60,
+    "patience": 4,
+    "stories": 10000,
+    "fresh_fraction": 0.5,
+    "generations": 1,
+    "epochs": 21,
+    "baselines": [],
+    "variants": [
+      {
+        "name": "distillctx2ep2",
+        "lambda": 1,
+        "anchor_factor": 2,
+        "epoch_factor": 2,
+        "fresh": false,
+        "ce": false
+      }
+    ]
+  },
+  "sweep": "/orcd/pool/007/avrilcui/recursive-lm/ts2-sweep",
+  "generation0_test_nll": 2.063633811716771,
+  "sweep_ce_at_N": 2.2107288768743905,
+  "methods": {
+    "Distill only (no fresh data, KL only) (+2N KL contexts, 2x epochs) [distillctx2ep2]": {
+      "seeds": 1,
+      "seeds_per_generation": [
+        1,
+        1
+      ],
+      "test_nll": [
+        2.063633811716771,
+        2.159009080705763
+      ],
+      "standard_error": null,
+      "measured_meff_over_N": [
+        1.4650630432465244,
+        1.1437112693936877
+      ]
+    }
+  }
+}

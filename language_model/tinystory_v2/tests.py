@@ -474,6 +474,13 @@ class TinyStoryV2Tests(unittest.TestCase):
             self.assertEqual(variant(other, 'wm_grow'), {k: x for k, x in variant(m, 'wm_grow').items() if k != 'control'})
             np.testing.assert_allclose([variant_strength(other, variant(other, 'wm_grow'), n) for n in (1, 6)], strengths)
             self.assertEqual(rows_needed(other, 'recursion'), rows)
+        # Matched copy-only control: the from-scratch control's configuration, for one generation.
+        step = config(Path(__file__).with_name('config_copystep.json'))
+        control = config(Path(__file__).with_name('config_scratch_control20.json'))
+        self.assertEqual((step['generations'], step['seeds']), (1, [3100]))
+        self.assertEqual({k: x for k, x in step.items() if k != 'generations'},
+                         {k: x for k, x in control.items() if k != 'generations'})
+        check_recursion(dict(step, epochs=21))
         full = dict(config(Path(__file__).with_name('config_scratch12.json')), epochs=21)
         check_recursion(full)
         old = {v['name']: v for name in ('config.json', 'config_overnight.json')

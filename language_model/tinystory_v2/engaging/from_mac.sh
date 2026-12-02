@@ -17,6 +17,7 @@
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch warm40     # matched-mask learner, generations 21-40 (seed 3100)
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch warm40all  # warm40 + warm40s2 + warm40s3 (seeds 3100, 3101, 3102)
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch fractions  # f20 + f80: fresh fractions 0.2 and 0.8, 6 generations
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch copystep   # matched copy-only control: one copy step from generations 0, 1, 3, 5, 8, 11, 15, 19 of growing20
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch batch      # batch0 + batch6 together (the batch-size test)
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch level      # level_ref2 + level_ref3 + level_arch + level_six together
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch levelmore  # level2_ref2 + level2_six + level_fresh together
@@ -50,6 +51,8 @@ case "$WHICH" in
   f20) RUN="ts2-warmmatch-f20" ;;
   f80) RUN="ts2-warmmatch-f80" ;;
   fractions) RUN="" ;;  # the two runs above, handled together
+  copystep[0-9][0-9]) RUN="ts2-copystep-g${WHICH#copystep}" ;;
+  copystep) RUN="" ;;   # the eight runs above (00 01 03 05 08 11 15 19), handled together
   evalmode20) RUN="ts2-warmeval-g20-f50" ;;
   growing20) RUN="ts2-growing-ctx2ep2-g20" ;;
   control20) RUN="ts2-scratchcontrol-g20" ;;
@@ -171,6 +174,8 @@ case "$ACTION" in
       PAIRS=("warm40 ts2-warmmatch-g40-f50" "warm40s2 ts2-warmmatch2-g40-f50" "warm40s3 ts2-warmmatch3-g40-f50")
     elif [ "$WHICH" = fractions ]; then
       PAIRS=("f20 ts2-warmmatch-f20" "f80 ts2-warmmatch-f80")
+    elif [ "$WHICH" = copystep ]; then
+      PAIRS=("copystep00 ts2-copystep-g00" "copystep01 ts2-copystep-g01" "copystep03 ts2-copystep-g03" "copystep05 ts2-copystep-g05" "copystep08 ts2-copystep-g08" "copystep11 ts2-copystep-g11" "copystep15 ts2-copystep-g15" "copystep19 ts2-copystep-g19")
     elif [ "$WHICH" = level ]; then
       PAIRS=("level_ref2 ts2-level-ref2" "level_ref3 ts2-level-ref3" "level_arch ts2-level-arch" "level_six ts2-level-six")
     elif [ "$WHICH" = levelmore ]; then

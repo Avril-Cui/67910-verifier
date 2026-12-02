@@ -480,6 +480,30 @@ in `reports/tinystory_sweepx_curve.json` (1.661 at 6N, 1.610 at 8N). What to com
 | follows m_eff^2 = 1 + 0.54 n, as it has for 20 generations (efficiency falls slowly to zero) | about 4.8N | 0.06N |
 | saturates | levels off below about 4N | falls toward 0 |
 
+## Matched copy-only control (`copystep`)
+
+The paper predicts the from-scratch growing anchor (`growing20`) from the copy loss of the copy-only control
+(`control20`). After the first generation the two no longer copy the same model: the control copies its own lineage,
+which gets no fresh data and degrades, and its copy loss doubles. These runs measure the copy loss of the learner's
+own predecessors instead. Each one trains ONE copy-only generation (the control's variant `distillctx2ep2`: anchor
+only, from scratch, 2x epochs, +2N contexts, seed 3100) whose teacher is generation KK of `growing20`, copied in as
+generation 0 by `engaging/start_from.py`.
+
+| Launch name | Teacher | Measures the copy loss of generation | Output on Engaging |
+|---|---|---|---|
+| `copystep00` | generation 0 | 1 | `ts2-copystep-g00` |
+| `copystep01`, `03`, `05`, `08`, `11`, `15`, `19` | generation 1, 3, 5, 8, 11, 15, 19 of `klgrowctx2ep2_s3100` | 2, 4, 6, 9, 12, 16, 20 | `ts2-copystep-gKK` |
+
+```bash
+bash language_model/tinystory_v2/engaging/from_mac.sh launch copystep   # the eight runs, one fit each
+bash language_model/tinystory_v2/engaging/from_mac.sh status copystep
+bash language_model/tinystory_v2/engaging/from_mac.sh fetch copystep    # reports/tinystory_copystepKK_summary.json
+```
+
+In each summary, generation 0 is the teacher (the learner's model) and generation 1 the copy. The copy loss of the
+learner's generation KK+1 is the rise of N/m_eff from generation 0 to 1, in units of the generation-0 risk; the
+paper's recursion uses it, interpolated between the measured generations.
+
 ## Other fresh fractions (`f20`, `f80`, `fractions`)
 
 Every language-model run so far uses f = 0.5. These two runs repeat the matched-mask growing anchor (`wm_grow`, seed

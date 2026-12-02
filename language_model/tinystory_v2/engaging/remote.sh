@@ -14,6 +14,7 @@ case "${2:-}" in
   levelmore) GROUP="level2_ref2 level2_six level_fresh" ;;          # second seed of the level test, and wo_fresh
   warm40all) GROUP="warm40 warm40s2 warm40s3" ;;                    # the matched-mask learner to 40 generations, three seeds
   fractions) GROUP="f20 f80" ;;                                    # the matched-mask learner at fresh fractions 0.2 and 0.8
+  copystep) GROUP="copystep00 copystep01 copystep03 copystep05 copystep08 copystep11 copystep15 copystep19" ;;   # matched copy-only control
 esac
 if [ -n "$GROUP" ]; then
   failed=""
@@ -191,6 +192,16 @@ case "${2:-predict}" in
               REUSE_FROM=ts2-growing-ctx2ep2-g12; REUSE_VARIANTS='klgrowctx2ep2'; REUSE_FLAGS='--allow-code-change' ;;
   control20)  CONFIG=language_model/tinystory_v2/config_scratch_control20.json; RUN=ts2-scratchcontrol-g20
               REUSE_FROM=ts2-scratch12-f50; REUSE_VARIANTS='distillctx2ep2' ;;
+  # Matched copy-only control (README: matched copy-only control). control20 copies its own lineage, which gets no
+  # fresh data and degrades, so after the first generations its copy loss is not that of the anchored learner.
+  # copystepKK runs ONE copy-only generation (the same variant, from scratch) whose teacher is generation KK of
+  # the from-scratch growing anchor (growing20, seed 3100), copied in as generation 0 by engaging/start_from.py:
+  # the rise of N/m_eff from generation 0 to 1 is the copy loss of the learner's own generation KK+1.
+  # `copystep` handles the eight runs (KK = 00 01 03 05 08 11 15 19).
+  copystep[0-9][0-9]) K="${2#copystep}"; CONFIG=language_model/tinystory_v2/config_copystep.json
+              RUN="ts2-copystep-g$K"; PARALLEL=1
+              if [ "$K" = 00 ]; then START_FROM='ts2-growing-ctx2ep2-g20 initial_s{seed}/g00'
+              else START_FROM="ts2-growing-ctx2ep2-g20 klgrowctx2ep2_s{seed}/g$K"; fi ;;
   # Optimizer pilot for the matched-mask growing anchor (README: optimizer pilot): peak learning rate 2e-4 or 3e-4, and
   # 4x epochs, against wm_grow's 1e-4 and 2x (seed 3100, 8 generations). Generation 0 is copied from the warmmatch run, so
   # each variant is compared with wm_grow from the same starting model (its training path is unchanged since then).
