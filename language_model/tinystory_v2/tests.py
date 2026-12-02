@@ -9,7 +9,7 @@ import torch
 from torch.nn import functional as F
 
 from .analysis import Curve
-from .common import (BOS, DATA_KEYS, EOS, check_recursion, config, effective_step, file_hash, growing_meff,
+from .common import (BOS, DATA_KEYS, EOS, check_recursion, config, effective_step, file_hash, fresh_rows, growing_meff,
                      lossy_meff, multiplicity_noise,
                      read, reference_rows, rows_needed, tasks, theory_meff, variant,
                      variant_strength, write)
@@ -481,6 +481,16 @@ class TinyStoryV2Tests(unittest.TestCase):
         self.assertEqual({k: x for k, x in step.items() if k != 'generations'},
                          {k: x for k, x in control.items() if k != 'generations'})
         check_recursion(dict(step, epochs=21))
+        # The same step on the learner's own contexts: the batch keeps the fresh stories of the learner's next generation.
+        learner, order = config(Path(__file__).with_name('config_growing20.json')), np.arange(200000)
+        for k in (0, 1, 3, 5, 8, 11, 15, 19):
+            mix = config(Path(__file__).with_name(f'config_copymix_g{k:02d}.json'))
+            (only,) = mix['variants']
+            self.assertEqual({key: x for key, x in mix.items() if key != 'variants'},
+                             {key: x for key, x in step.items() if key != 'variants'})
+            self.assertEqual(only, dict(step['variants'][0], name='copymixctx2ep2', fresh=True, fresh_start=10000 + 5000 * k))
+            check_recursion(dict(mix, epochs=21))
+            np.testing.assert_array_equal(fresh_rows(order, mix, only, 1), reference_rows(order, learner, k + 1, 'kl'))
         full = dict(config(Path(__file__).with_name('config_scratch12.json')), epochs=21)
         check_recursion(full)
         old = {v['name']: v for name in ('config.json', 'config_overnight.json')
@@ -741,6 +751,71 @@ class TinyStoryV2Tests(unittest.TestCase):
             self.assertAlmostEqual(summary['methods'][label]['test_nll'][0],
                                    read(first / 'plain_s3100/g02/metrics.json')['test_nll'])
             self.assertNotIn('theory_meff_over_N', summary['methods'][label])
+
+    def test_copy_step_on_the_learners_contexts(self):
+        """A mixed variant with fresh_start and no cross-entropy, started from generation K of a mixed learner, is
+        anchored on that learner's batch of generation K+1: its own fN fresh stories plus synthetic ones."""
+        from .engaging.start_from import start_from
+        scratch = dict(anchor_factor=1, epoch_factor=1, fresh=True)
+        first_c = dict(tiny_config(), epochs=2, baselines=[], generations=2,
+                       variants=[dict(scratch, name='plain', schedule='growing', ce=True)])
+        n, fresh = first_c['stories'], round(first_c['stories'] * first_c['fresh_fraction'])
+        seen = n + 2 * fresh                                  # real stories that generation 2 of `plain` has received
+        copy = dict(scratch, name='copymix', ce=False, fresh_start=seen, **{'lambda': 1})
+        c = dict(first_c, generations=1, variants=[copy])
+        check_recursion(c)
+        self.assertEqual(rows_needed(c, 'recursion'), max(rows_needed(dict(c, variants=[]), 'recursion'), seen + fresh))
+        for bad in (dict(copy, fresh=False), dict(copy, fresh_start=n - 1), dict(copy, fresh_start=float(seen))):
+            with self.assertRaises(ValueError):
+                check_recursion(dict(c, variants=[bad]))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data, sweep, first, out = root / 'data', root / 'sweep', root / 'first', root / 'out'
+            fixture(data, c)
+            from . import run as run_module
+            original, calls = run_module.fit, {}
+
+            def recording(model, teacher, rows, lengths, strength, *args, **kw):
+                calls[current[0]] = dict(rows=np.array(rows), teacher=teacher is not None, strength=strength,
+                                         ce_weight=kw['ce_weight'], anchor=len(kw['anchor'][0]))
+                return original(model, teacher, rows, lengths, strength, *args, **kw)
+
+            current = [None]
+            with patch('language_model.tinystory_v2.run.signal.signal'), \
+                    patch('torch.cuda.is_available', return_value=False), patch('builtins.print'):
+                plan(first_c, 'sweep', data, sweep)
+                for task in tasks(first_c, 'sweep'):
+                    self.assertTrue(run(first_c, 'sweep', data, sweep, task, 9999, allow_cpu=True))
+                plan(first_c, 'recursion', data, first, sweep)
+                for task in tasks(first_c, 'recursion'):
+                    self.assertTrue(run(first_c, 'recursion', data, first, task, 9999, allow_cpu=True))
+                plan(c, 'recursion', data, out, sweep)
+                start_from(first, 'plain_s{seed}/g02', out)
+                resolved, value = inputs(out)
+                with patch('language_model.tinystory_v2.run.fit', recording):
+                    for task in value['tasks']:
+                        current[0] = task['id']
+                        self.assertTrue(run(resolved, 'recursion', data, out, task, 9999, allow_cpu=True))
+                report(out)
+            self.assertNotIn('initial_s3100', calls)                                  # generation 0 is not retrained
+            rows = np.load(data / 'train.npy')
+            order = np.random.default_rng(3100).permutation(len(rows))
+            call = calls['copymix_s3100']
+            # The fresh rows come first in the batch: they are the stories `plain` would receive at generation 3.
+            np.testing.assert_array_equal(call['rows'][:fresh], rows[order[seen:seen + fresh]])
+            np.testing.assert_array_equal(order[seen:seen + fresh],
+                                          reference_rows(order, dict(first_c, generations=3), 3, 'kl'))
+            past = np.concatenate([reference_rows(order, first_c, g, 'kl') for g in (0, 1, 2)])
+            self.assertFalse(set(order[seen:seen + fresh]) & set(past))               # none was seen by the start model
+            self.assertEqual((len(call['rows']), call['teacher'], call['strength'], call['ce_weight'], call['anchor']),
+                             (n, True, 1, 0.0, n))
+            m = read(out / 'copymix_s3100/g01/metrics.json')
+            self.assertEqual((m['fresh_start'], m['reference_stories'], m['recursive_stories'], m['ce_weight'],
+                              m['strength'], m['anchor_stories'], m['initialization']),
+                             (seen, fresh, n - fresh, 0.0, 1, n, 'random'))
+            summary = read(out / 'summary.json')                                      # generation 0 is the start model
+            self.assertAlmostEqual(next(iter(summary['methods'].values()))['test_nll'][0],
+                                   read(first / 'plain_s3100/g02/metrics.json')['test_nll'])
 
     def test_shrink_perturb(self):
         """shrink_perturb starts each warm generation from s * previous + e * fresh init; the teacher is unchanged."""

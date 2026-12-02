@@ -504,6 +504,58 @@ In each summary, generation 0 is the teacher (the learner's model) and generatio
 learner's generation KK+1 is the rise of N/m_eff from generation 0 to 1, in units of the generation-0 risk; the
 paper's recursion uses it, interpolated between the measured generations.
 
+**Result (seed 3100).** Copy loss of the learner's generation n, in units of the generation-0 risk:
+
+| Generation n | 1 | 2 | 4 | 6 | 9 | 12 | 16 | 20 |
+|---|---|---|---|---|---|---|---|---|
+| Model copied, m_eff/N | 1.00 | 1.29 | 1.47 | 1.52 | 1.47 | 1.39 | 1.26 | 1.09 |
+| Its copy, m_eff/N | 1.06 | 1.20 | 1.26 | 1.24 | 1.14 | 1.04 | 0.91 | 0.78 |
+| Copy loss, matched | -0.06 | 0.06 | 0.11 | 0.15 | 0.19 | 0.24 | 0.30 | 0.36 |
+| Copy loss, `control20` lineage | -0.05 | 0.08 | 0.11 | 0.12 | 0.18 | 0.19 | 0.29 | n/a |
+| Copy loss implied by the learner | -0.04 | 0.09 | 0.10 | 0.14 | 0.11 | 0.08 | 0.09 | 0.10 |
+
+The matched copy loss is as large as the control lineage's and keeps growing, so the control's growth is not an
+artifact of its lineage degrading. The recursion with the matched copy loss is within 0.07N of the learner through
+generation 6 and falls to 0.44N at generation 20 (learner: 1.06N). In later generations a copy-only step loses two to
+four times what the learner's own trajectory implies: with a batch of stories to fit, the learner inherits more than
+the anchor alone conveys. `figures/final_lm_causes.py` draws the steps and the prediction.
+
+## Copy step on the learner's contexts (`copymix`)
+
+`copystep` matches the learner in its teacher, its training and the number of stories the anchor sees (3N), but not
+in which stories those are. The copy step is anchored on samples of its teacher only (N in the batch + 2N extra). The
+learner's anchor also covers the fN fresh real stories of its batch, and both are scored on real stories. This matters
+because the samples of the from-scratch learner drift away from real stories from about generation 6 on
+(`reports/tinystory_diversity.json`: the share of samples that look like real stories falls from 0.82 to 0.71 by
+generation 12, and stories get 20% longer), which is where the prediction from `copystep` starts to fall below the
+learner. A copy of generation 0 gains 0.02 nats; a copy of generation 19, a teacher of nearly the same test loss,
+loses 0.15.
+
+`copymixKK` is the learner's own fit of generation KK+1 with the cross-entropy switched off: the batch is that
+generation's fN fresh stories (the same rows the learner received) plus (1-f)N synthetic ones, with +2N anchor
+contexts, and the anchor is the only loss. It differs from the learner in one thing, the cross-entropy term, and
+from `copystepKK` in one thing, the fN real stories in place of synthetic ones.
+
+| Launch name | Teacher | Fresh stories in the batch (`fresh_start`) | Output on Engaging |
+|---|---|---|---|
+| `copymix00` | generation 0 | those of generation 1 (10,000) | `ts2-copymix-g00` |
+| `copymix01`, `03`, `05`, `08`, `11`, `15`, `19` | generation KK of `klgrowctx2ep2_s3100` | those of generation KK+1 (10,000 + 5,000 KK) | `ts2-copymix-gKK` |
+
+```bash
+bash language_model/tinystory_v2/engaging/from_mac.sh launch copymix   # the eight runs, one fit each
+bash language_model/tinystory_v2/engaging/from_mac.sh status copymix
+bash language_model/tinystory_v2/engaging/from_mac.sh fetch copymix    # reports/tinystory_copymixKK_summary.json
+```
+
+Read each summary as for `copystep`: generation 0 is the teacher, generation 1 the copy, and the copy loss of the
+learner's generation KK+1 is the rise of N/m_eff between them. If it stays near what the learner's trajectory
+implies (about 0.1), the gap in `copystep` came from the contexts; if it stays as large as in `copystep`, it comes
+from the cross-entropy term, which the recursion treats as independent of the copy error.
+
+`fresh_start` on a mixed variant (new with these runs) moves the batch's fN fresh stories to
+`order[fresh_start + (n-1) fN : fresh_start + n fN]`, so a run started from generation K of a mixed learner
+(`engaging/start_from.py`) gets the stories of that learner's generation K+1 with `fresh_start = N + K fN`.
+
 ## Other fresh fractions (`f20`, `f80`, `fractions`)
 
 Every language-model run so far uses f = 0.5. These two runs repeat the matched-mask growing anchor (`wm_grow`, seed

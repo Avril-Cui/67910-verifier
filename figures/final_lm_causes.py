@@ -4,20 +4,23 @@
 
 Writes writeup/final/fig_lm_causes.pdf (and .png), three panels of m_eff / N by generation (TinyStories, N = 10,000
 stories, f = 0.5, growing anchor lambda_n = (1 + n f^2)/f - 1):
-  (a) copy-only controls (the anchor alone, no fresh data; an exact copy stays at 1): trained from scratch, warm start
-      with the standard dropout-free teacher, and warm start with matched dropout masks (1 seed each);
+  (a) copy-only controls (the anchor alone, no fresh data; an exact copy stays at 1): lineages trained from scratch,
+      with a warm start and the standard dropout-free teacher, and with a warm start and matched dropout masks (1 seed
+      each); and the matched control: one copy-only step from scratch (open circle) from each of eight models of the
+      from-scratch anchored learner (dots), whose drop is the copy loss of the learner's own next generation;
   (b) the anchored learners over 20 generations: from scratch (2 seeds), warm start with the standard teacher (2 seeds)
       and with matched masks (3 seeds, band: lowest to highest seed), and no anchor from scratch (2 seeds, 12
-      generations); dotted in the colour of the from-scratch learner: Lemma 5.1 of the paper driven by the copy loss of
-      its control at every generation, with nothing fitted; dashed: the ceiling of Proposition 5.4 for the control's mean
-      copy loss over generations 2-4; dotted in the colour of the learner with no anchor: Proposition 5.2 with a = 1;
+      generations); dotted in the colour of the from-scratch learner: Lemma 5.1 of the paper driven by the matched
+      copy loss of panel (a), interpolated between the measured generations, with nothing fitted; dashed: the ceiling
+      of Proposition 5.4 for its mean over generations 2-4; dotted in the colour of the learner with no anchor: Proposition 5.2 with a = 1;
   (c) the matched-mask learner over 40 generations (seed 3100; band: the three seeds through generation 20) between
       the exact-copy theory 1 + n f^2 and the averaging-only learner [(1 - alpha) + alpha / (1 + n f^2)]^(-1/alpha)
       with the learning-curve exponent alpha = 0.40, with the square-root form sqrt(1 + 2 n f^2).
 Past 4N (generation 29 on) the test loss is converted with the 6N and 8N fits of reports/tinystory_sweepx_curve.json,
-as in figures/final_lm_40.py. The copy loss of a control is the per-generation rise of N / m_eff.
+as in figures/final_lm_40.py. The copy loss of a copy-only step is the rise of N / m_eff from the teacher to the copy.
 Data, nothing is refitted: reports/tinystory_{scratch12,growing20,control20,evalmode20,warmmatch,warmmatch2,warmmatch3,
-warm40}_summary.json and reports/tinystory_sweepx_curve.json.
+warm40}_summary.json, reports/tinystory_copystep{00,01,03,05,08,11,15,19}_summary.json (the matched control) and
+reports/tinystory_sweepx_curve.json.
 """
 import json
 from pathlib import Path
@@ -55,16 +58,31 @@ def strength(n):
     return (1 + n * f * f) / f - 1
 
 
-def with_copy_loss(control):
-    """Lemma 5.1 with the copy loss of a copy-only control at every generation (units of the generation-0 risk)."""
-    loss = np.diff(1 / control)
-    loss = loss[:np.argmax(np.isnan(loss))] if np.isnan(loss).any() else loss
+STEPS = (0, 1, 3, 5, 8, 11, 15, 19)          # generations of the from-scratch learner that a copy-only step starts from
+
+
+def matched_copy_loss(generations=20):
+    """Copy loss of the learner's own generations, from one copy-only step each; interpolated in between.
+
+    Returns the loss at generations 1..generations (units of the generation-0 risk) and, per step, the generation of
+    the teacher, its m_eff / N and the copy's."""
+    steps = []
+    for k in STEPS:
+        teacher, copy = method(f'copystep{k:02d}', 'distillctx2ep2')['measured_meff_over_N']
+        steps.append((k, teacher, copy))
+    at = np.array([k + 1 for k, _, _ in steps])
+    loss = np.array([1 / copy - 1 / teacher for _, teacher, copy in steps])
+    return np.interp(np.arange(1, generations + 1), at, loss), steps
+
+
+def with_copy_loss(loss):
+    """Lemma 5.1 with a copy loss at every generation (units of the generation-0 risk)."""
     V, out = 1.0, [1.0]
     for n, tau2 in enumerate(loss, 1):
         a = 1 / (1 + strength(n))
         V = (1 - f * a) ** 2 * (V + tau2) + a * a
         out.append(1 / V)
-    return np.array(out), loss
+    return np.array(out)
 
 
 def ceiling(tau2):
@@ -76,7 +94,8 @@ controls = {'scratch': sizes(method('control20', 'distillctx2ep2')), 'standard':
 scratch, standard = sizes(method('growing20', 'klgrowctx2ep2')), sizes(method('evalmode20', 'wf_grow'))
 matched = np.array([sizes(method(r, 'wm_grow')) for r in ('warmmatch', 'warmmatch2', 'warmmatch3')])
 unanchored = sizes(method('scratch12', 'Mixed unregularized'))
-predicted, loss = with_copy_loss(controls['scratch'])
+loss, steps = matched_copy_loss()
+predicted = with_copy_loss(loss)
 early = float(loss[1:4].mean())                                    # generations 2-4
 
 long = method('warm40', 'wm_grow')                                  # 40 generations; past 4N use the longer curve
@@ -106,8 +125,13 @@ for key in ('matched', 'standard', 'scratch'):
     ax.plot(np.arange(len(v)), v, '-', color=COLORS[key], lw=1.7, alpha=.9, label=LABELS[key])
     last = int(np.max(np.nonzero(~np.isnan(v))))
     end(ax, 20, v[last], lift=.03 if key == 'standard' else (-.03 if key == 'scratch' else 0))
-ax.set(title='(a) Copy-only controls', xlim=(0, 20), ylim=(0, 1.6), ylabel=r'$m_{\mathrm{eff}}/N$')
-ax.set_yticks([0, .5, 1, 1.5])
+for k, teacher, copy in steps:                                      # the matched control: one copy-only step each
+    ax.plot([k, k + 1], [teacher, copy], '-', color=SATURATION, lw=.8, alpha=.9, zorder=6)
+ax.plot([k for k, _, _ in steps], [teacher for _, teacher, _ in steps], 'o', color=SATURATION, ms=2.2, zorder=7)
+ax.plot([k + 1 for k, _, _ in steps], [copy for _, _, copy in steps], 'o', color='white', ms=3.2, mec=SATURATION,
+        mew=.9, zorder=7, clip_on=False, label="One step from the learner's model")
+ax.set(title='(a) Copy-only controls', xlim=(0, 20), ylim=(0, 2.4), ylabel=r'$m_{\mathrm{eff}}/N$')
+ax.set_yticks([0, .5, 1, 1.5, 2])
 ax.legend(loc='upper left', frameon=False, handlelength=1.4, borderaxespad=.1, labelspacing=.25)
 
 ax = axes[1]                                                        # (b) the anchored learners, 20 generations
@@ -165,10 +189,16 @@ for suffix, options in (('pdf', {}), ('png', dict(dpi=250, facecolor='white'))):
 
 show = [1, 4, 6, 12, 17, 20]
 print('controls   ', {k: np.round(v[[1, 4, 12, 17, 20]], 2) for k, v in controls.items()})
-print('copy loss of the from-scratch control by generation:', np.round(loss, 3), f' mean over 2-4: {early:.3f}')
+print('matched copy loss at generations', [k + 1 for k, _, _ in steps], ':',
+      np.round([1 / copy - 1 / teacher for _, teacher, copy in steps], 3), f' mean over 2-4 (interpolated): {early:.3f}')
+lineage = np.diff(1 / controls['scratch'])
+print('copy loss of the control lineage at the same generations:', np.round(lineage[[k for k, _, _ in steps if k < 17]], 3))
+one = [1 / ((1 - f / (1 + strength(k + 1))) ** 2 * (1 / teacher + 1 / copy - 1 / teacher) + (1 / (1 + strength(k + 1))) ** 2)
+       for k, teacher, copy in steps]
+print('one step ahead from the learner\'s own model:', np.round(one, 2), 'measured', np.round(scratch[[k + 1 for k, _, _ in steps]], 2))
 print(f'ceiling for that copy loss: {ceiling(early):.2f} N')
 print('from scratch', np.round(scratch[show], 2), f'peak {np.nanmax(scratch):.2f} at {int(np.nanargmax(scratch))}')
-print('predicted   ', np.round(predicted[[1, 4, 6, 12, 17]], 2), f'peak {predicted.max():.2f} at {int(predicted.argmax())};',
+print('predicted   ', np.round(predicted[[1, 4, 6, 12, 17, 20]], 2), f'peak {predicted.max():.2f} at {int(predicted.argmax())};',
       'largest gap through 6:', np.abs(predicted - scratch[:len(predicted)])[:7].max().round(3),
       'through 12:', np.abs(predicted - scratch[:len(predicted)])[:13].max().round(3))
 print('standard    ', np.round(standard[show], 2), f'peak {standard.max():.2f} at {int(standard.argmax())}')

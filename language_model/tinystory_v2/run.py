@@ -100,6 +100,8 @@ def run_recursion(c, data, root, folder, task, device, stop, evaluation):
             indices = order[:c['stories'] + generation * fresh_count(c)]
         if kind == 'fresh' and 'fresh_count' in v:   # a batch of its own size, from its own place in the data
             indices = fresh_rows(order, c, v, generation)
+        if kind == 'mixed' and v is not None and generation and 'fresh_start' in v:
+            indices = fresh_rows(order, c, v, generation)   # the usual fN fresh stories, from a later place in the data
         if v is not None and generation and not v['fresh']:
             indices = indices[:0]  # distillation-only control: no fresh data
         batch, sizes = np.array(rows[indices]), np.array(lengths[indices])

@@ -15,6 +15,7 @@ case "${2:-}" in
   warm40all) GROUP="warm40 warm40s2 warm40s3" ;;                    # the matched-mask learner to 40 generations, three seeds
   fractions) GROUP="f20 f80" ;;                                    # the matched-mask learner at fresh fractions 0.2 and 0.8
   copystep) GROUP="copystep00 copystep01 copystep03 copystep05 copystep08 copystep11 copystep15 copystep19" ;;   # matched copy-only control
+  copymix) GROUP="copymix00 copymix01 copymix03 copymix05 copymix08 copymix11 copymix15 copymix19" ;;   # the same, on the learner's own contexts
 esac
 if [ -n "$GROUP" ]; then
   failed=""
@@ -200,6 +201,15 @@ case "${2:-predict}" in
   # `copystep` handles the eight runs (KK = 00 01 03 05 08 11 15 19).
   copystep[0-9][0-9]) K="${2#copystep}"; CONFIG=language_model/tinystory_v2/config_copystep.json
               RUN="ts2-copystep-g$K"; PARALLEL=1
+              if [ "$K" = 00 ]; then START_FROM='ts2-growing-ctx2ep2-g20 initial_s{seed}/g00'
+              else START_FROM="ts2-growing-ctx2ep2-g20 klgrowctx2ep2_s{seed}/g$K"; fi ;;
+  # The copy step on the learner's own contexts (README: copy step on the learner's contexts). copystepKK is anchored on
+  # samples of its teacher only; the learner's anchor also covers the fN fresh real stories of its batch. copymixKK
+  # is the learner's fit of generation KK+1 with the cross-entropy switched off: the batch is that generation's own
+  # fN fresh stories (fresh_start = N + KK fN in config_copymix_gKK.json) plus (1-f)N synthetic ones, with +2N anchor
+  # contexts; the anchor is the only loss. `copymix` handles the eight runs (KK = 00 01 03 05 08 11 15 19).
+  copymix[0-9][0-9]) K="${2#copymix}"; CONFIG="language_model/tinystory_v2/config_copymix_g$K.json"
+              RUN="ts2-copymix-g$K"; PARALLEL=1
               if [ "$K" = 00 ]; then START_FROM='ts2-growing-ctx2ep2-g20 initial_s{seed}/g00'
               else START_FROM="ts2-growing-ctx2ep2-g20 klgrowctx2ep2_s{seed}/g$K"; fi ;;
   # Optimizer pilot for the matched-mask growing anchor (README: optimizer pilot): peak learning rate 2e-4 or 3e-4, and

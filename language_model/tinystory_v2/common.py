@@ -100,6 +100,9 @@ OPTIMIZER_KEYS = ('learning_rate', 'weight_decay', 'warmup_steps', 'lr_decay', '
 #   size adds to a fixed model: with the anchor at lambda = m/b for a model worth m stories, the exact-copy theory
 #   gives m + b. fresh_start is the number of real stories the starting model has already seen (engaging/start_from.py
 #   makes a later generation of an earlier run the starting model).
+# fresh_start alone (with the usual 'mixed' batch): the batch keeps its fN fresh stories, taken from
+#   order[fresh_start + (n-1) fN : fresh_start + n fN]. With fresh_start = N + K fN, generation 1 of a run started
+#   from generation K of a mixed learner gets exactly the fresh stories of that learner's generation K+1.
 BATCHES = ('mixed', 'fresh', 'cumulative')
 # shrink_perturb [s, e] (warm start only): before each generation's fit the warm-started weights become
 #   s * previous + e * (a fresh random initialization), as in Ash & Adams (2020); the anchor's teacher is unchanged.
@@ -171,10 +174,12 @@ def check_recursion(c):
             raise ValueError(f'variant {v["name"]}: anchor_previous_real needs a KL anchor and fresh data.')
         if 'fresh_count' in v or 'fresh_start' in v:
             count, start = v.get('fresh_count'), v.get('fresh_start', c['stories'])
-            if kind != 'fresh' or not all(isinstance(x, int) and not isinstance(x, bool) for x in (count, start)) \
-                    or count < 1 or start < c['stories']:
-                raise ValueError(f'variant {v["name"]}: fresh_count (a positive integer) and fresh_start (an integer '
-                                 f'>= stories) need batch "fresh".')
+            whole = lambda x: isinstance(x, int) and not isinstance(x, bool)
+            sized = kind == 'fresh' and whole(count) and count >= 1      # a batch of its own size
+            moved = kind == 'mixed' and count is None and v['fresh']     # the usual mixed batch, later in the data
+            if not (sized or moved) or not whole(start) or start < c['stories']:
+                raise ValueError(f'variant {v["name"]}: fresh_count (a positive integer) needs batch "fresh"; '
+                                 f'fresh_start (an integer >= stories) needs it too, or a mixed batch with fresh data.')
         if v.get('anchor_space', 'kl') not in ANCHOR_SPACES:
             raise ValueError(f'variant {v["name"]}: anchor_space must be one of {ANCHOR_SPACES}.')
         if v.get('anchor_space', 'kl') != 'kl' and (v.get('init', 'scratch') != 'warm' or no_anchor
@@ -265,15 +270,17 @@ def reset_offset(c):
 def rows_needed(c, stage):
     if stage == 'sweep':
         return c['sweep_sizes'][-1]
-    custom = [v.get('fresh_start', c['stories']) + c['generations'] * v['fresh_count']
-              for v in c['variants'] if 'fresh_count' in v]
+    custom = [v.get('fresh_start', c['stories']) + c['generations'] * v.get('fresh_count', fresh_count(c))
+              for v in c['variants'] if 'fresh_count' in v or 'fresh_start' in v]
     return max([reset_offset(c) + c['generations'] * c['stories']] + custom)
 
 
 def fresh_rows(order, c, v, generation):
-    """Fresh stories of a batch-'fresh' variant with its own batch size (fresh_count), see DIAGNOSTIC_KEYS."""
-    start = v.get('fresh_start', c['stories']) + (generation - 1) * v['fresh_count']
-    return order[start:start + v['fresh_count']]
+    """Fresh stories of a variant with its own batch size (fresh_count) or place in the data (fresh_start), see
+    DIAGNOSTIC_KEYS. Without fresh_count the batch has the usual fN fresh stories."""
+    count = v.get('fresh_count', fresh_count(c))
+    start = v.get('fresh_start', c['stories']) + (generation - 1) * count
+    return order[start:start + count]
 
 
 def tasks(c, stage):
