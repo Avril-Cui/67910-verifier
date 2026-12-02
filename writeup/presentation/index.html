@@ -49,9 +49,21 @@ body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased
 .lv{font-weight:600} .lv.deg,.deg-t{color:var(--deg)} .lv.sat,.sat-t{color:var(--sat)} .lv.van,.van-t{color:var(--van)} .lv.ok,.ok-t{color:var(--ok)}
 .facts{display:flex;gap:16px;justify-content:center;flex-wrap:nowrap}
 .fact{border-radius:999px;background:#fff;padding:12px 26px;font:500 23px/1.3 var(--text);color:var(--ink);white-space:nowrap}
-.pill{border-radius:999px;padding:10px 24px;font:600 22px/1.2 var(--display);white-space:nowrap}
-.pill.deg{background:var(--deg-bg);color:var(--deg)} .pill.sat{background:var(--sat-bg);color:var(--sat)}
-.pill.van{background:var(--van-bg);color:var(--van)} .pill.ok{background:var(--ok-bg);color:var(--ok)}
+/* ---------- title slide: the levels as a staircase ---------- */
+.stairs{display:flex;align-items:flex-end;gap:12px;margin-top:auto}
+.step{flex:1;border-radius:22px 22px 0 0;padding:20px 26px 0;border-top:7px solid;display:flex;flex-direction:column;gap:5px}
+.step b{font:600 30px/1.15 var(--display);letter-spacing:-.01em}
+.step span{font-size:21px;line-height:1.3;color:var(--ink2)}
+.step.deg{background:var(--deg-bg);border-color:var(--deg)} .step.deg b{color:var(--deg)}
+.step.sat{background:var(--sat-bg);border-color:var(--sat)} .step.sat b{color:var(--sat)}
+.step.van{background:var(--van-bg);border-color:var(--van)} .step.van b{color:var(--van)}
+.step.ok{background:var(--ok-bg);border-color:var(--ok)} .step.ok b{color:var(--ok)}
+.stairs-key{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px;font:500 20px/1.2 var(--text);text-align:center}
+.stairs-key>div{border:2px solid;border-top:0;border-radius:0 0 10px 10px;height:12px}
+.stairs-key>div span{display:block;padding-top:22px;white-space:nowrap}
+.stairs-key .brace{grid-column:span 3;color:var(--ink2);border-color:var(--ink3)}
+.stairs-key .goal{color:var(--ok);border-color:var(--ok);font-weight:600}
+.slide.title{padding-bottom:104px}
 .note{font-size:20px;color:var(--ink2);line-height:1.4}
 .ref{font-size:19px;color:var(--ink2);line-height:1.35}
 
@@ -71,7 +83,6 @@ body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased
 .eq{font-size:36px}
 .row{display:grid;gap:26px}
 .authors{font:500 26px/1.3 var(--text);color:var(--ink)}
-.authors span{color:var(--ink3);margin:0 12px}
 
 /* ---------- flow diagram ---------- */
 .flow{display:flex;align-items:center;gap:22px}
@@ -84,6 +95,16 @@ body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased
 .arrow{font:400 44px/1 var(--text);color:var(--ink3)}
 .stack{display:flex;flex-direction:column;gap:16px}
 .sym{font:600 54px/1 var(--display);width:54px;text-align:center}
+
+/* ---------- slide 2: what the setting rules out, and why that is realistic ---------- */
+.rules{display:grid;grid-template-columns:200px repeat(3,1fr);column-gap:14px}
+.rules .rl{align-self:center;text-align:right;padding-right:10px;font:600 20px/1.2 var(--display);color:var(--ink2)}
+.rules .rc.top{background:#fff;border-radius:24px 24px 0 0;padding:22px 26px 20px;display:flex;align-items:center;gap:24px;font:600 33px/1.15 var(--display);letter-spacing:-.01em}
+.rules .rc.bot{background:var(--fill);border-radius:0 0 24px 24px;padding:14px 26px;font-size:21px;line-height:1.3;color:var(--ink2);white-space:nowrap}
+.rules .ic{position:relative;flex:none;width:66px;height:66px;border-radius:18px;background:var(--band);display:grid;place-items:center;color:var(--ink)}
+.rules .ic>svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rules .ic .x{position:absolute;right:-9px;top:-9px;width:28px;height:28px;border-radius:50%;background:var(--deg);box-shadow:0 0 0 3px #fff;display:grid;place-items:center}
+.rules .ic .x svg{width:13px;height:13px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round}
 
 /* ---------- legend list ---------- */
 .legend{display:flex;flex-direction:column;gap:18px}
@@ -144,52 +165,67 @@ svg.chart text{font-family:var(--text)}
 <div id="stage">
 
 <!-- 1 ─────────────────────────────── TITLE -->
-<section class="slide" data-time="0:10">
-  <div class="grow" style="display:flex;flex-direction:column;justify-content:center">
-    <p class="eyebrow">6.7910 · Final project</p>
-    <h1 class="hero">Beyond the Plateau.</h1>
-    <p class="lede" style="font-size:34px">Three levels of collapse in recursive training on synthetic data.</p>
-    <p class="authors" style="margin-top:48px">Avril Cui<span>·</span>Joy Zhuo</p>
-    <div style="display:flex;gap:14px;align-items:center;margin-top:64px">
-      <span class="pill deg">Degradation</span><span class="pill sat">Saturation</span><span class="pill van">Vanishing efficiency</span><span class="pill ok">No collapse</span>
-    </div>
+<section class="slide title" data-time="0:10">
+  <p class="eyebrow">6.7910: Group 3 Final Project Presentation</p>
+  <h1 class="hero" style="font-size:104px">Beyond the Plateau.</h1>
+  <p class="lede" style="font-size:33px">Three levels of collapse in recursive training on synthetic data.</p>
+  <p class="authors" style="margin-top:26px">Avril Cui and Joy Zhuo</p>
+  <div class="stairs" role="img" aria-label="Four steps rising from left to right. The first three are the levels of collapse: degradation, saturation and vanishing efficiency. The top step is no collapse, the target.">
+    <div class="step deg" style="height:126px"><b>Degradation</b><span>ends worse than it began</span></div>
+    <div class="step sat" style="height:194px"><b>Saturation</b><span>improves, then stops</span></div>
+    <div class="step van" style="height:262px"><b>Vanishing efficiency</b><span>improves ever more slowly</span></div>
+    <div class="step ok" style="height:330px"><b>No collapse</b><span>keeps pace with its real data</span></div>
+  </div>
+  <div class="stairs-key">
+    <div class="brace"><span>three levels of collapse, from the worst to the mildest</span></div>
+    <div class="goal"><span>the target</span></div>
   </div>
   <aside class="notes">Hi, we're Avril and Joy. Language models are increasingly trained on text written by earlier models. We ask how such a chain of models fails, and what causes each kind of failure.</aside>
 </section>
 
 <!-- 2 ─────────────────────────────── MOTIVATION AND SETTING -->
 <section class="slide band" data-time="0:50">
-  <p class="eyebrow">Motivation · the setting</p>
+  <p class="eyebrow">Motivation and setting</p>
   <h2 class="hx">Only the model carries data forward.</h2>
-  <p class="lede">Language models increasingly train on text written by earlier models. Each generation gets <b>$N$ examples</b>: a fraction <b>$f$ fresh</b>, the rest written by its predecessor.</p>
-  <div class="grow center" style="flex-direction:column;gap:40px">
-    <div class="flow">
-      <div class="node ink">model $n-1$</div>
+  <p class="lede">Language models increasingly train on text written by earlier models.</p>
+  <div class="grow" style="display:flex;flex-direction:column;justify-content:center;gap:44px">
+    <div class="flow" style="justify-content:center">
+      <div class="node ink">model $p_{\theta_{n-1}}$<span class="sub">generation $n-1$</span></div>
       <div class="arrow">→</div>
-      <div class="stack">
-        <div class="node">$(1-f)\,N$ synthetic<span class="sub">written by model $n-1$</span></div>
-        <div class="node fresh">$f\,N$ fresh<span class="sub">real data</span></div>
+      <div class="stack" style="gap:12px">
+        <div class="node" style="padding:16px 28px">$(1-f)\,N$ synthetic<span class="sub" style="margin-top:4px">written by generation $n-1$</span></div>
+        <div class="node fresh" style="padding:16px 28px">$f\,N$ fresh<span class="sub" style="margin-top:4px">real data</span></div>
       </div>
       <div class="arrow">→</div>
       <div class="node">train on the mix<span class="sub">then discard the batch</span></div>
       <div class="arrow">→</div>
-      <div class="node ink">model $n$</div>
+      <div class="node ink">model $p_{\theta_n}$<span class="sub">generation $n$</span></div>
     </div>
-    <div class="facts"><div class="fact">fixed budget of $N$ examples</div><div class="fact">no archive of past data</div><div class="fact">no labels on synthetic text</div><div class="fact">no outside verifier</div></div>
+    <!-- icons: Lucide (lucide.dev), ISC License -->
+    <div class="rules">
+      <div class="rl">Our condition</div>
+      <div class="rc top"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg><i class="x"><svg viewBox="0 0 12 12"><path d="M2.6 2.6l6.8 6.8M9.4 2.6l-6.8 6.8"/></svg></i></span>No archive</div>
+      <div class="rc top"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></svg><i class="x"><svg viewBox="0 0 12 12"><path d="M2.6 2.6l6.8 6.8M9.4 2.6l-6.8 6.8"/></svg></i></span>No labels</div>
+      <div class="rc top"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><i class="x"><svg viewBox="0 0 12 12"><path d="M2.6 2.6l6.8 6.8M9.4 2.6l-6.8 6.8"/></svg></i></span>No verifier</div>
+      <div class="rl">Why it is realistic</div>
+      <div class="rc bot">too costly, or not allowed, to keep</div>
+      <div class="rc bot">hard to spot at web scale</div>
+      <div class="rc bot">it brings in outside information</div>
+    </div>
   </div>
   <aside class="notes">Here is the setting. Generation zero trains on N real examples. Every later generation gets the same budget of N: a fraction f is fresh real data, and the rest is written by the previous model. The learner cannot tell which is which, and after training the batch is thrown away. We also rule out the three things known to help: keeping an archive, labelling synthetic text, and checking it with an outside verifier. They are not always available: old data can be too costly to keep, and synthetic text is hard to spot at web scale. So here the model is the only thing that carries data forward, and we can ask what a model alone can retain.</aside>
 </section>
 
 <!-- 3 ─────────────────────────────── RELATED WORK AND THE OPEN QUESTION -->
 <section class="slide" data-time="0:45">
-  <p class="eyebrow">Related work · the open question</p>
+  <p class="eyebrow">Related work and the open question</p>
   <h2 class="hx">Known remedies need something outside the model.</h2>
   <div class="grow" style="display:grid;grid-template-columns:1fr 470px;gap:30px;margin-top:30px;min-height:0">
     <div style="display:flex;flex-direction:column;gap:22px;min-height:0">
       <div class="card" style="padding:24px 32px">
         <div class="label">Model collapse</div>
         <div style="font-size:26px;line-height:1.3;white-space:nowrap">A model retrained on its own samples <span class="lv deg">gets worse</span> every generation.</div>
-        <div class="ref" style="margin-top:8px">Shumailov et al. 2024 · Alemohammad et al. 2024</div>
+        <div class="ref" style="margin-top:8px">Shumailov et al. 2024, Alemohammad et al. 2024</div>
       </div>
       <div class="ph grow" style="padding:6px 32px;display:flex;align-items:center">
         <table class="roomy" style="font-size:27px">
@@ -211,7 +247,7 @@ svg.chart text{font-family:var(--text)}
 
 <!-- 4 ─────────────────────────────── ESS AND THE FOUR LEVELS -->
 <section class="slide band" data-time="0:55">
-  <p class="eyebrow">Measuring a lineage · shown in a 5-D Gaussian</p>
+  <p class="eyebrow">Measuring a lineage, shown in a 5-D Gaussian</p>
   <h2 class="hx">Collapse comes in levels.</h2>
   <div class="grow" style="display:grid;grid-template-columns:1fr 500px;gap:36px;margin-top:26px;min-height:0">
     <div class="ph" style="padding:16px 20px 8px"><svg id="ch-levels" class="chart" role="img" aria-label="5-D Gaussian over 300 generations. Effective sample size in units of N: one lineage degrades to 0.40, one saturates near 7.8, a theory curve keeps growing but ever more slowly to 6.5, and one grows in proportion to its data to 13.1. A grey line shows all real data received."></svg></div>
@@ -243,7 +279,7 @@ svg.chart text{font-family:var(--text)}
       <span class="label" style="margin:0;text-align:right">so its risk is</span><span style="font-size:36px">$\mathcal R_n=B+V_n,\qquad V_n=(1-f a_n)^2\bigl(V_{n-1}+\tau_n^2\bigr)+a_n^2\,V_0$</span>
     </div>
     <div style="display:flex;justify-content:center;gap:44px;margin-top:14px;font-size:21px;color:var(--ink2)">
-      <span>$1-a_n$ · trust in the previous model</span><span>$\tau_n^2$ · copy loss</span><span>$B$ · systematic error</span><span>$V_n$ · noise</span>
+      <span>$1-a_n$: trust in the previous model</span><span>$\tau_n^2$: copy loss</span><span>$B$: systematic error</span><span>$V_n$: noise</span>
     </div>
   </div>
   <div class="grow" style="display:flex;flex-direction:column;justify-content:center;gap:16px">
@@ -261,11 +297,11 @@ svg.chart text{font-family:var(--text)}
 
 <!-- 6 ─────────────────────────────── TRACTABLE MODELS -->
 <section class="slide band" data-time="0:50">
-  <p class="eyebrow">Test 1 · tractable models, ground truth known</p>
+  <p class="eyebrow">Test 1: tractable models, ground truth known</p>
   <h2 class="hx">Switched on alone, each cause produces its level.</h2>
   <div class="grow" style="display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:24px;min-height:0">
     <div class="ph" style="padding:18px 20px 16px;display:flex;flex-direction:column">
-      <div class="label" style="color:var(--ink);font-size:23px;margin-bottom:4px">Trust <span style="color:var(--ink2);font-weight:500">· Gaussian</span></div>
+      <div class="label" style="color:var(--ink);font-size:23px;margin-bottom:4px">Trust <span style="color:var(--ink2);font-weight:500">in a Gaussian</span></div>
       <div class="grow"><svg id="ch-trust" class="chart" role="img" aria-label="Gaussian, 300 generations: a growing anchor reaches 13.1N, a constant anchor saturates at 7.8N, no anchor degrades to 0.40N; each follows its prediction."></svg></div>
       <div class="key">
         <div class="it"><span class="sw" style="background:var(--ok)"></span><span>trust grows</span><span class="lvl ok-t">no collapse</span></div>
@@ -274,7 +310,7 @@ svg.chart text{font-family:var(--text)}
       </div>
     </div>
     <div class="ph" style="padding:18px 20px 16px;display:flex;flex-direction:column">
-      <div class="label" style="color:var(--ink);font-size:23px;margin-bottom:4px">Copy loss <span style="color:var(--ink2);font-weight:500">· Gaussian, injected</span></div>
+      <div class="label" style="color:var(--ink);font-size:23px;margin-bottom:4px">Copy loss <span style="color:var(--ink2);font-weight:500">injected in a Gaussian</span></div>
       <div class="grow"><svg id="ch-copy" class="chart" role="img" aria-label="Gaussian with injected copy loss, 300 generations: a fading copy loss reaches 10.8N; a constant copy loss of 1 percent saturates at its 2.0N ceiling under the best schedule and degrades to 0.81N under the growing anchor."></svg></div>
       <div class="key">
         <div class="it"><span class="sw" style="background:var(--ok)"></span><span>fades as $1/n^2$</span><span class="lvl ok-t">no collapse</span></div>
@@ -283,7 +319,7 @@ svg.chart text{font-family:var(--text)}
       </div>
     </div>
     <div class="ph" style="padding:18px 20px 16px;display:flex;flex-direction:column">
-      <div class="label" style="color:var(--ink);font-size:23px;margin-bottom:4px">Absorption loss <span style="color:var(--ink2);font-weight:500">· histogram</span></div>
+      <div class="label" style="color:var(--ink);font-size:23px;margin-bottom:4px">Absorption loss <span style="color:var(--ink2);font-weight:500">in a histogram</span></div>
       <div class="grow"><svg id="ch-absorb" class="chart" role="img" aria-label="Histogram, 300 generations: a resolution that grows with the evidence reaches 187N, one that grows with its square root reaches 69N with falling efficiency, and a fixed resolution saturates at 10N."></svg></div>
       <div class="key">
         <div class="it"><span class="sw" style="background:var(--ok)"></span><span>bins grow with the data</span><span class="lvl ok-t">no collapse</span></div>
@@ -298,7 +334,7 @@ svg.chart text{font-family:var(--text)}
 
 <!-- 7 ─────────────────────────────── LANGUAGE MODEL, FROM SCRATCH: COPY LOSS -->
 <section class="slide" data-time="0:50">
-  <p class="eyebrow">Test 2 · language model · TinyStories, 8.6M-parameter GPT, half fresh, retrained from scratch</p>
+  <p class="eyebrow">Test 2: a language model (TinyStories, 8.6M-parameter GPT, half fresh), retrained from scratch</p>
   <h2 class="hx">In a language model, copy loss caps the lineage.</h2>
   <div class="grow" style="display:grid;grid-template-columns:1fr 430px;gap:34px;margin-top:26px;min-height:0">
     <div class="ph" style="padding:16px 20px 8px"><svg id="ch-scratch" class="chart" role="img" aria-label="TinyStories from scratch over 20 generations. With no anchor the lineage degrades to 0.66N. With the growing anchor it peaks at 1.52N at generation 4 and falls back to 1.06N, under a ceiling of 1.8N. The prediction from the measured copy loss follows it through generation 6."></svg></div>
@@ -316,7 +352,7 @@ svg.chart text{font-family:var(--text)}
 
 <!-- 8 ─────────────────────────────── EXACT COPY -->
 <section class="slide band" data-time="0:50">
-  <p class="eyebrow">The fix · start from the previous weights, match the dropout masks</p>
+  <p class="eyebrow">The fix: start from the previous weights, match the dropout masks</p>
   <h2 class="hx">An exact copy removes the plateau.</h2>
   <div class="grow" style="display:grid;grid-template-columns:1fr 470px;gap:34px;margin-top:26px;min-height:0">
     <div class="ph" style="padding:16px 20px 8px"><svg id="ch-warm" class="chart" role="img" aria-label="TinyStories, growing anchor, 20 generations. With matched dropout masks the lineage rises through all 20 generations to 3.44N on three seeds. With the standard teacher it saturates near 2N, and from scratch it ends at 1.06N. The theory without absorption loss reaches 6N."></svg></div>
@@ -346,7 +382,7 @@ svg.chart text{font-family:var(--text)}
 
 <!-- 9 ─────────────────────────────── ABSORPTION LOSS -->
 <section class="slide" data-time="0:55">
-  <p class="eyebrow">The cause that remains · absorption loss</p>
+  <p class="eyebrow">The cause that remains: absorption loss</p>
   <h2 class="hx">It keeps improving, but its efficiency still vanishes.</h2>
   <div class="grow" style="display:grid;grid-template-columns:1fr 540px;gap:30px;margin-top:26px;min-height:0">
     <div class="ph" style="padding:16px 20px 8px"><svg id="ch-forty" class="chart" role="img" aria-label="The matched-mask language model over 40 generations reaches 4.67N. It lies between the theory with no absorption loss, which grows linearly, and a learner that only averages, which saturates near 3.6N, and follows the empirical square-root law."></svg></div>
@@ -393,7 +429,7 @@ svg.chart text{font-family:var(--text)}
 
 <!-- ═════════════ BACKUP (not timed, not printed) ═════════════ -->
 <section class="slide" data-time="backup">
-  <p class="eyebrow">Backup · how the ESS is measured</p>
+  <p class="eyebrow">Backup: how the ESS is measured</p>
   <h2 class="hx">Count a model in real samples.</h2>
   <div class="grow" style="display:grid;grid-template-columns:1fr 470px;gap:40px;margin-top:28px;min-height:0">
     <div class="ph" style="padding:16px 20px 8px"><svg id="ch-ess" class="chart" role="img" aria-label="TinyStories learning curve: test loss against the number of real stories, with two lineages at generation 12 read across to their effective sample sizes"></svg></div>
@@ -407,14 +443,14 @@ svg.chart text{font-family:var(--text)}
 </section>
 
 <section class="slide" data-time="backup">
-  <p class="eyebrow">Backup · paper Figure 1</p>
+  <p class="eyebrow">Backup: paper Figure 1</p>
   <h2 class="hx">Each cause alone, in tractable models.</h2>
   <div class="ph grow center" style="margin-top:28px;background:#fff;box-shadow:inset 0 0 0 1px var(--hair)"><img style="max-width:100%;max-height:100%" src="../final/fig_causes.png" alt="Paper Figure 1: effective sample size over 300 generations for trust and copy loss in a Gaussian and absorption loss in a histogram."></div>
   <aside class="notes">Gaussian: 13.1N at generation 300 against 13.0N predicted; the constant anchor saturates at 7.8N against 8.2N; no anchor ends at 0.40N against 0.36N. Injected copy loss of 1% of the generation-0 risk: ceiling 2.02N, reached by the best schedule; the growing anchor peaks at 1.78N and falls to 0.81N; a copy loss fading as 1/n² reaches 10.8N. The copy-only control recovers the injected copy loss: 0.0101 ± 0.0008 against 0.01. Histogram (f = 0.8): resolution growing with the evidence follows 1 + nf² within 7%; with its square root, efficiency falls from 0.40 to 0.29 between generations 100 and 300; fixed, it saturates at its predicted ceiling. Note that the paper's panel (c) colours the arms from best to worst, not by level.</aside>
 </section>
 
 <section class="slide" data-time="backup">
-  <p class="eyebrow">Backup · paper Figure 2</p>
+  <p class="eyebrow">Backup: paper Figure 2</p>
   <h2 class="hx">The language model, with copy-only controls.</h2>
   <div class="ph grow center" style="margin-top:28px;background:#fff;box-shadow:inset 0 0 0 1px var(--hair)"><img style="max-width:100%;max-height:100%" src="../final/fig_lm_causes.png" alt="Paper Figure 2: copy-only controls, the anchored learners over 20 generations, and the matched-mask learner over 40 generations."></div>
   <aside class="notes">Panel (a): copy-only controls. With matched masks the control is flat at 1.00, so the copy is exact; with the standard teacher and from scratch it loses ESS every generation. The short lines are one copy-only step from eight of the from-scratch learner's own models; the drop is its copy loss, 0.06 at generation 2 rising to 0.36 at generation 20. Panel (b): the prediction from that copy loss follows the learner through generation 6 and is too pessimistic afterwards (0.44N against 1.06N at generation 20): the control copies its teacher on the teacher's samples only, while the learner's anchor also covers real stories. Panel (c): the learner passes the averaging-only ceiling of 3.59N at generation 22. Ruled out as causes of the shortfall: learning rate, training length and anchor strength.</aside>
@@ -583,7 +619,7 @@ function show(n){
   const s=slides[i], isB=s.dataset.time==='backup';
   document.getElementById('count').textContent=isB?`backup ${i-timed+1}`:`${i+1} / ${timed}`;
   document.getElementById('bar').style.width=(Math.min(i+1,timed)/timed*100)+'%';
-  document.getElementById('ntime').textContent=isB?'backup':`slide ${i+1} · target ${s.dataset.time}`;
+  document.getElementById('ntime').textContent=isB?'backup':`slide ${i+1}, target ${s.dataset.time}`;
   document.getElementById('ntext').textContent=(s.querySelector('.notes')||{}).textContent||'';
   history.replaceState(null,'','#'+(i+1));
 }
