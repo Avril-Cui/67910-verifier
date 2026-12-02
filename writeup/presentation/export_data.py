@@ -3,10 +3,10 @@
   python3 writeup/presentation/export_data.py      # run from the repository root
 
 Reads (nothing is refitted):
-  figures/final_eta.py inputs     Gaussian m_eff/N over 300 generations (slide 7)
-  figures/final_report.py inputs  TinyStories from-scratch m_eff/N and Eq. (5) prediction, 12 generations (slide 8)
-  figures/final_lm_warm.py inputs TinyStories warm-start m_eff/N, 20 generations (slide 10)
-  figures/two_pager.py            TinyStories learning curve (slide 3, effective sample size)
+  figures/final_eta.py inputs        5-D Gaussian m_eff/N over 300 generations (slide 4, the four levels)
+  figures/final_causes.py inputs     the three causes in tractable models, as in the paper's Figure 1 (slide 6)
+  figures/final_lm_causes.py inputs  the language model, as in the paper's Figure 2 (slides 7-9)
+  figures/two_pager.py, final_report.py, final_lm_warm.py   the learning-curve read-across (backup slide)
 """
 import io
 import json
@@ -28,71 +28,76 @@ import matplotlib.figure            # noqa: E402
 matplotlib.figure.Figure.savefig = lambda *a, **k: None
 with redirect_stdout(io.StringIO()):
     import final_eta as fe          # noqa: E402
+    import final_causes as fc       # noqa: E402
+    import final_lm_causes as fl    # noqa: E402
     sys.argv = [sys.argv[0], '--lm-only']
     import final_report as fr       # noqa: E402
     import final_lm_warm as fw      # noqa: E402
 import two_pager as tp              # noqa: E402
 
-r = lambda a, k=6: [None if (x is None or not np.isfinite(x)) else round(float(x), k) for x in a]
+r = lambda a, k=4: [None if (x is None or not np.isfinite(x)) else round(float(x), k) for x in a]
+STEP = 2                            # tractable models: every 2nd of 300 generations
 
-# --- slides 4 and 7: tractable models, m_eff / N (every 2nd generation) -------------------------------------------
-def tractable(index, name):
-    model, strength, risks, sizes, curve = fe.MODELS[index]
-    assert model == name
-    out = {'n': list(range(0, fe.G + 1, STEP)), 'lambda_const': strength}
-    for key, label, color, th in fe.arms(strength):
-        v = fe.meff(risks[key].mean(0), sizes, curve) / fe.N
-        out[key] = r(v[::STEP], 3)
-        out[key + '_theory'] = r(th[::STEP], 3)
+# --- slide 4: the four levels in the 5-D Gaussian -----------------------------------------------------------------
+model, strength, risks, sizes, curve = fe.MODELS[0]
+assert model == 'Gaussian'
+levels = {'n': list(range(0, fe.G + 1, STEP)), 'f': fe.f, 'lambda_const': strength}
+for key, label, color, th in fe.arms(strength):
+    levels[key] = r((fe.meff(risks[key].mean(0), sizes, curve) / fe.N)[::STEP], 3)
+# No Gaussian learner shows vanishing efficiency, so that level is a theory curve on this slide: the exact-copy
+# recursion for the too-fast linear schedule lambda_n = 3 f n (slope above 2f), whose m_eff grows while eta_n -> 0.
+levels['too_fast_theory'] = r(fe.theory([3 * fe.f * k for k in range(1, fe.G + 1)])[::STEP], 3)
+
+# --- slide 6: one cause at a time (paper Figure 1) ----------------------------------------------------------------
+def panel(arms, keys, theory, **more):
+    out = {'n': list(range(0, len(theory), STEP)), 'theory': r(theory[::STEP], 3), **more}
+    for key, (label, color, mean, low, high, prediction) in zip(keys, arms):
+        out[key] = r(mean[::STEP], 3)
+        if prediction is not None:
+            out[key + '_pred'] = r(prediction[::STEP], 3)
     return out
 
 
-STEP = 2
-gauss, logistic = tractable(0, 'Gaussian'), tractable(1, 'Logistic')
-# Vanishing efficiency is never run in the paper; it is shown as theory only. Exact-copy recursion (Props. 5.1-5.2)
-# for the too-fast linear schedule lambda_n = 3 f n, whose slope exceeds 2f: m_eff keeps growing but eta_n -> 0.
-gauss['too_fast_theory'] = r(fe.theory([3 * fe.f * k for k in range(1, fe.G + 1)])[::STEP], 3)
-
-# --- slide 9: TinyStories from scratch, both copying fixes ------------------------------------------------------
-scratch = {
-    'n': list(range(fr.G + 1)),
-    'growing': r(fr.GROWN['measured_meff_over_N']),
-    'constant': r(fr.M('kl5ctx2ep2')),
-    'unreg': r(fr.M('Mixed unregularized')),
-    'growing_pred': r(fr.lossy(fr.GROW_LAMS, fr.TAU)),
-    'constant_pred': r(fr.lossy([5] * fr.G, fr.TAU)),
-    'copy_loss': r(fr.TAU),
-    'ceiling': round(float(fr.CEILING), 3),
-    'early_tau2': round(float(fr.EARLY), 3),
+arms_a, theory_a = fc.trust()
+arms_b, theory_b, ceiling_b, kappa = fc.copy()
+arms_c, theory_c, ceiling_c = fc.absorption()
+causes = {
+    'trust': panel(arms_a, ('growing', 'constant', 'none'), theory_a),
+    'copy': panel(arms_b, ('fading', 'best', 'growing'), theory_b, ceiling=round(float(ceiling_b), 3), kappa=kappa),
+    'absorption': panel(arms_c, ('evidence', 'root', 'fixed'), theory_c, ceiling=round(float(ceiling_c), 3),
+                        f=float(fc.FRESH_C)),
 }
 
-# --- slide 11: warm start, 20 generations ---------------------------------------------------------------------
-warm = {
-    'n': list(range(fw.G + 1)),
-    'matched': r(fw.matched.mean(0)),
-    'matched_lo': r(fw.matched.min(0)),
-    'matched_hi': r(fw.matched.max(0)),
-    'evalmode': r(fw.e[:fw.G + 1]),
-    'noanchor': r(fw.noanchor[:fw.G + 1]),
-    'scratch': r(fw.s[:fw.G + 1]),
-    'theory': r(1 + fw.f ** 2 * np.arange(fw.G + 1)),
+# --- slides 7-9: the language model (paper Figure 2) --------------------------------------------------------------
+refit = [1.0]                       # no anchor: Proposition 5.2 with a = 1
+for _ in range(len(fl.unanchored) - 1):
+    refit.append(1 / ((1 - fl.f) ** 2 / refit[-1] + 1))
+lm = {
+    'f': fl.f, 'alpha': fl.ALPHA,
+    'scratch': r(fl.scratch, 6), 'standard': r(fl.standard, 6), 'unanchored': r(fl.unanchored, 6), 'refit': r(refit, 6),
+    'matched': r(fl.matched.mean(0), 6), 'matched_lo': r(fl.matched.min(0), 6), 'matched_hi': r(fl.matched.max(0), 6),
+    'predicted': r(fl.predicted, 6), 'ceiling': round(float(fl.ceiling(fl.early)), 3), 'early_copy_loss': round(fl.early, 3),
+    'controls': {k: r(v, 6) for k, v in fl.controls.items()},
+    'steps': [[k, round(float(t), 6), round(float(c), 6)] for k, t, c in fl.steps],
+    'forty': r(fl.forty, 6),
 }
 
-# --- slide 3: real-data learning curve, and two learners' measured test loss at the same generation -------------
+# --- backup: real-data learning curve, and two learners' measured test loss at the same generation ---------------
 GEN = 12
 matched_ce = [fw.method(run, 'wm_grow')['test_nll'][GEN] for run in ('warmmatch', 'warmmatch2', 'warmmatch3')]
 curve_lm = {'m_over_N': r(tp.SIZES / 1e4, 3), 'test_ce': r(tp.SWEEP, 4), 'gen': GEN, 'f': 0.5,
             'unreg_ce': round(float(fr.S12['Mixed unregularized']['test_nll'][GEN]), 4),
             'matched_ce': round(float(np.mean(matched_ce)), 4)}
 
-data = {'gauss': gauss, 'logistic': logistic, 'scratch': scratch, 'warm': warm, 'curve': curve_lm}
+data = {'levels': levels, 'causes': causes, 'lm': lm, 'curve': curve_lm}
 OUT.write_text('// generated by export_data.py; do not edit by hand\nwindow.DECK_DATA = ' + json.dumps(data) + ';\n')
 print(OUT)
-for k in ('matched', 'evalmode', 'noanchor', 'scratch'):
-    print(f'warm {k:9s} n=20: {warm[k][-1]}')
-print('scratch peaks', max(scratch['growing']), max(scratch['constant']), 'ceiling', scratch['ceiling'])
-print('gauss growing n=300', gauss['method2_growing'][-1], 'theory', gauss['method2_growing_theory'][-1],
-      'too fast', gauss['too_fast_theory'][-1])
-print('logistic n=300', {k: logistic[k][-1] for k in ('method2_growing', 'method2_growing_theory', 'method2', 'method2_theory', 'mixed_unregularized')})
-print('slide 3 gen', GEN, 'unreg ce', curve_lm['unreg_ce'], 'matched ce', curve_lm['matched_ce'],
-      'matched meff', fw.matched.mean(0)[GEN], 'unreg meff', fr.M('Mixed unregularized')[GEN])
+last = lambda d, keys: {k: d[k][-1] for k in keys}
+print('levels    ', last(levels, ('method2_growing', 'method2', 'mixed_unregularized', 'too_fast_theory')))
+print('trust     ', last(causes['trust'], ('growing', 'constant', 'none', 'theory')))
+print('copy      ', last(causes['copy'], ('fading', 'best', 'growing')), 'ceiling', causes['copy']['ceiling'])
+print('absorption', last(causes['absorption'], ('evidence', 'root', 'fixed', 'theory')), 'ceiling', causes['absorption']['ceiling'])
+n = np.arange(len(fl.forty))
+print('lm n=20   ', last(lm, ('matched', 'standard', 'scratch', 'predicted')), 'no anchor', lm['unanchored'][-1],
+      'ceiling', lm['ceiling'], 'peaks', round(float(np.nanmax(fl.scratch)), 2), round(float(np.nanmax(fl.standard)), 2))
+print('lm n=40   ', lm['forty'][-1], 'efficiency', np.round((fl.forty / (1 + fl.f * n))[[10, 20, 30, 40]], 2))
