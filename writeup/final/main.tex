@@ -99,7 +99,7 @@ We measure a model by its \emph{effective sample size} (ESS), the number of real
 
 We analyze the cause of each level. The first two levels are governed by \emph{trust}, how much a model relies on its predecessor rather than on its new batch, which we set with an \emph{anchor}: a penalty on disagreement with the previous model's predictions \citep{hinton2015distilling}. Our analysis of the resulting recursion shows that a lineage degrades when trust is too low, because sampling noise compounds, and saturates when trust stays constant, because every generation admits a fixed amount of new noise. Only trust that grows with the evidence behind the inherited model avoids both, which Gaussian and logistic models confirm. Saturation has a second cause, \emph{copy loss}: the error a model makes in reproducing its predecessor. In a small GPT trained on TinyStories, the measured copy loss predicts where the lineage plateaus, and an exact copy removes the plateau. With trust growing and the copy exact, the language model keeps improving, but its ESS grows more slowly than its real data, so its efficiency still vanishes. We call the cause \emph{absorption loss}: an anchored update averages the previous model with the new batch, which cancels noise but leaves systematic error, the part of the target that neither has learned. We regard insufficient trust, copy loss, and absorption loss, as the central causes of model collapse in our setting.
 
-After related work (\cref{sec:related}), \cref{sec:setup} defines the setting and \cref{sec:levels} the ESS and the four levels of collapse. \Cref{sec:analysis} analyzes the cause of each level, and \cref{sec:method} introduces the KL anchor, with which we set trust in experiments. We then test each cause in turn: trust in Gaussian and logistic models (\cref{sec:tractable}), and copy loss and absorption loss in a language model (\cref{sec:lm}). \Cref{sec:discussion} discusses implications and limitations.
+After related work (\cref{sec:related}), \cref{sec:setup} defines the setting and \cref{sec:levels} the ESS and the four levels of collapse. \Cref{sec:analysis} analyzes the cause of each level, and \cref{sec:method} introduces the KL anchor, with which we set trust in experiments. We then test each cause, first in tractable models, where each can be switched on and off (\cref{sec:tractable}), and then in a language model, where copy loss and absorption loss arise on their own (\cref{sec:lm}). \Cref{sec:discussion} discusses implications and limitations.
 
 
 \section{Related Work}
@@ -174,14 +174,14 @@ We make one assumption (\cref{as:local} in \cref{app:proofs}): the learner is a 
 \label{lem:spine}
 The risk of generation $n$ is $\mathcal R_n=B+V_n$, where $B$ is the risk of the best model in the family, $p_{\theta^\star}$, and $V_n$ is the expected risk of $\theta_n$ in excess of $B$, which satisfies
 \begin{equation}
-V_n=(1-fa_n)^2\,V_{n-1}+(1-a_n)^2\,\tau_n^2+a_n^2\,V_0.
+V_n=(1-fa_n)^2\bigl(V_{n-1}+\tau_n^2\bigr)+a_n^2\,V_0.
 \label{eq:spine}
 \end{equation}
 Here, $V_0$ is the excess risk of a fit to one batch and $\tau_n^2$ is the size of the copy error at generation $n$.
 \end{lemma}
 The risk $\mathcal R_n$ has two parts. The \emph{noise} term $V_n$ is the random error of generation $n$, which comes from fitting finite samples and differs from one run to the next. The \emph{systematic error} $B$ is what remains when the noise is averaged away: the part of the target that the model family does not resolve.
 
-The three terms of \eqref{eq:spine} carry the causes that act through the noise (\cref{tab:causes}), and trust sets the weight of each. The first term is the earlier noise carried forward; it shrinks by $fa_n$, not $a_n$, because only the fresh examples carry information about $P_\star$. The second is the copy loss, which enters with the weight $1-a_n$ of the copy. The third is the noise that the new batch admits. Absorption loss is the one cause outside the recursion. With $\tau_n=0$ (i.e., an exact copy), this is the recursion of stochastic approximation with step size $a_n$ \citep{robbins1951stochastic,moulines2011nonasymptotic}: a constant step leaves a noise floor, and a decaying step removes it.
+The terms of \eqref{eq:spine} carry the causes that act through the noise (\cref{tab:causes}), and trust sets their weights. The first term is what the model inherits: the earlier noise, plus the copy loss $\tau_n^2$ of inheriting it imperfectly. It shrinks by $fa_n$, not $a_n$, because only the fresh examples carry information about $P_\star$. The second term is the noise that the new batch admits. Absorption loss is the one cause outside the recursion. With $\tau_n=0$ (i.e., an exact copy), this is the recursion of stochastic approximation with step size $a_n$ \citep{robbins1951stochastic,moulines2011nonasymptotic}: a constant step leaves a noise floor, and a decaying step removes it.
 
 In the rest of this section, we add the sources of error one at a time to analyze the cause of each level: sampling noise alone (\cref{sec:theory-trust}), then copy loss (\cref{sec:theory-copy}), then systematic error (\cref{sec:theory-absorption}).
 
@@ -203,7 +203,7 @@ Trust has to grow in step with the evidence behind the inherited model: the weig
 
 \subsection{Copy loss}
 \label{sec:theory-copy}
-Previously, we assumed that the new model faithfully inherits what its predecessor knew. In practice, it often cannot. Successive generations of a model usually differ in architecture or size, so weights cannot be carried over, and what the predecessor knew passes only through its outputs, by training the new model to reproduce them \citep{hinton2015distilling}. Such training is imperfect: a neural network trained from scratch can fail to reproduce its predecessor even when given no new data. We call this failure \emph{copy loss}. In \eqref{eq:spine}, it is the term $\tau_n^2$. The copy error enters only through the copy, which has weight $1-a_n$ in the update; the batch fit is free of it, because the synthetic examples are sampled from the previous model itself. As trust grows, $a_n\to0$, and the copy error is carried forward almost in full. We keep $B=0$.
+Previously, we assumed that the new model faithfully inherits what its predecessor knew. In practice, it often cannot. Successive generations of a model usually differ in architecture or size, so weights cannot be carried over, and what the predecessor knew passes only through its outputs, by training the new model to reproduce them \citep{hinton2015distilling}. Such training is imperfect: a neural network trained from scratch can fail to reproduce its predecessor even when given no new data. We call this failure \emph{copy loss}. In \eqref{eq:spine}, it is the term $\tau_n^2$, added to the inherited noise before the update. It applies to everything the new model inherits, whether that arrives through the anchor or through the synthetic examples, because the model has to learn both. As trust grows, $a_n\to0$, and the copy error is carried forward almost in full. We keep $B=0$.
 
 \begin{proposition}[Ceiling under copy loss]
 \label{prop:inexact}
@@ -228,6 +228,14 @@ How much of a model's error is systematic can be read from its learning curve. I
 Let $\mathcal R_{\mathrm{real}}(m)=\mathcal R_0\,(m/N)^{-\alpha}$ with $0<\alpha\le1$, and let $\mathcal R_n=B_n+V_n$ with $B_n,V_n\ge0$. (i)~If $B_n\ge B>0$ for all $n$, the lineage \satu{saturates}. (ii)~If $B_n\,n^{\alpha}\to\infty$, the lineage shows \vani{vanishing efficiency}, whatever its noise, and nothing worse if also $\mathcal R_n\to0$. (iii)~There is \noco{no collapse} if and only if $\mathcal R_n=O(n^{-\alpha})$.
 \end{corollary}
 Absorption loss thus places a lineage between two limits. With no systematic error, it shows no collapse (\cref{prop:schedule}). If the family never grows, the lineage saturates, at $\meff\to N(1-\alpha)^{-1/\alpha}$ under growing trust. A learner that resolves new structure from each batch, but more slowly than a fit on all its data would, avoids saturation but still loses efficiency.
+
+% The figure of Section 7; placed here so that it lands at the top of the page where that section starts.
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_causes.pdf}
+  \caption{Each cause in isolation. Effective sample size by generation: mean over runs, with the 95\% interval of the mean. Dotted lines are predictions of \cref{lem:spine} with nothing fitted (black: the exact-copy theory $1+nf^2$), dashed lines are predicted ceilings, and the colours are those of the level a lineage ends in. (a)~Trust, in a Gaussian ($N=200$, $f=0.2$): no anchor \degr{degrades}, a constant anchor \satu{saturates}, and the growing anchor shows \noco{no collapse}. (b)~Copy loss, injected into the same Gaussian: a constant copy loss of 1\% of the generation-0 risk \satu{saturates} under its best schedule and \degr{degrades} under the growing anchor, while a copy loss that fades as $1/n^2$ leaves \noco{no collapse}. (c)~Absorption loss, in a histogram ($N=4000$, $f=0.5$): a resolution fixed for one batch \satu{saturates}, and a resolution that grows with the evidence shows \noco{no collapse}.}
+  \label{fig:causes}
+\end{figure*}
 
 \section{Setting Trust in Practice: The KL Anchor}
 \label{sec:method}
@@ -256,35 +264,59 @@ a_n=\frac1{1+\lambda_n}
 \end{equation}
 which increases by $f$ every generation and, with no copy loss and no absorption loss, shows \noco{no collapse}.
 
-\paragraph{What the anchor controls.} Of the causes in \cref{tab:causes}, the anchor addresses trust. Whether the copy is exact depends on how \eqref{eq:method} is minimized. The tractable models of \cref{sec:tractable} minimize it exactly, so they isolate trust. A neural network minimizes it only approximately, which is where copy loss enters (\cref{sec:lm-scratch}). And however well it is minimized, the anchored update remains an average of the previous model and the batch fit, so it is subject to absorption loss (\cref{sec:lm-warm}).
+\paragraph{What the anchor controls.} Of the causes in \cref{tab:causes}, the anchor addresses trust. Whether the copy is exact depends on how \eqref{eq:method} is minimized. The tractable models of \cref{sec:tractable} minimize it exactly, so their copy is exact unless we perturb it. A neural network minimizes it only approximately, which is where copy loss enters (\cref{sec:lm-scratch}). And however well it is minimized, the anchored update remains an average of the previous model and the batch fit, so it is subject to absorption loss (\cref{sec:lm-warm}).
 
 \section{Tractable Models}
 \label{sec:tractable}
-% Parked text; to be woven in when this section is written.
-The Gaussian mean with known covariance satisfies \cref{as:local} exactly, with $H=\Sigma^{-1}$, $V_0=d/(2N)$, $B=0$ and $\tau_n=0$; logistic regression satisfies it to first order. In the Gaussian the mean follows \eqref{eq:average} and the covariance is the matching moment of the same mixture.
-% Moved here from the anchored-learner section; to be woven in when this section is written.
-For the Gaussian and for logistic regression we minimize \eqref{eq:method} exactly. For logistic regression a context is an input, $\nu$ is uniform over 256 fixed unlabelled inputs, and the objective is strictly convex.
+
+In tractable models, each cause can be switched on and off and its effect compared with the analysis. These models minimize the anchored objective \eqref{eq:method} exactly, so the copy is exact unless we perturb it, and their learning curves are computed, so nothing is fitted. \Cref{fig:causes} shows one experiment per cause; details are in \cref{app:tractable}.
+
+\paragraph{Trust.} We fit a five-dimensional Gaussian, mean and full covariance, and a logistic regression, with $N=200$ and $f=0.2$ over 300 generations. Both families contain the target, so $B=0$ and only trust is at play. The three learners of \cref{sec:method} end in the three levels that \cref{prop:constant,prop:schedule} predict (\cref{fig:causes}a). With no anchor, the ESS falls to $0.40N$ for the Gaussian and $0.45N$ for logistic regression, against $Nf(2-f)=0.36N$ predicted. A constant anchor levels off at $7.8N$ ($\lambda=20$) and $4.1N$ ($\lambda=10$), against $8.2N$ and $4.4N$ predicted. The growing anchor grows linearly, to $13.1N$ and $12.7N$ at generation 300 against $13.0N$ predicted, and its efficiency is $0.215$ and $0.208$, against $0.213$ predicted and a limit of $f=0.2$. Linear anchors with half or one and a half times the right slope also grow linearly, at the lower efficiency that the analysis predicts (\cref{app:tractable}).
+
+\paragraph{Copy loss.} These models copy their predecessor exactly, so we inject a copy error: the new model inherits a copy of its predecessor whose mean is displaced by a random vector of known size $\tau_n^2$ (\cref{fig:causes}b). A copy loss of only 1\% of the generation-0 risk, repeated every generation, caps the Gaussian near $2N$, where it would otherwise reach $13N$. Under the schedule that is best for this copy loss, the ESS levels off at the ceiling of \cref{prop:inexact}, $2.02N$. Under the growing anchor, which is best only when the copy is exact, it peaks at $1.8N$ and then falls to $0.81N$ at generation 300, below where it began. A copy loss that starts as large as the whole generation-0 risk but fades as $1/n^2$ does no lasting harm: the lineage grows linearly, to $10.8N$.
+
+% The figure of Section 8; placed here so that it lands at the top of the page where that section starts.
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_lm_causes.pdf}
+  \caption{Copy loss and absorption loss in a language model (TinyStories, $N=10{,}000$, $f=0.5$, growing anchor). (a)~Copy-only controls, which train with the anchor and no fresh data; an exact copy stays at $1$. (b)~The anchored learners over 20 generations. Dotted amber: \cref{lem:spine} driven by the copy loss of the from-scratch control, with nothing fitted; dashed: the ceiling of \cref{prop:inexact} for that copy loss; dotted black: $1+nf^2$. From scratch and with the standard teacher the lineage \satu{saturates}; with matched dropout masks (mean of 3 seeds, band from the lowest to the highest) it does not. (c)~The matched-mask learner over 40 generations (one seed past 20) lies between the all-noise theory $1+nf^2$ (\cref{prop:schedule}) and a learner that only averages (\cref{prop:systematic}), and follows $\sqrt{1+2nf^2}$: its ESS keeps growing, but its efficiency \vani{vanishes}.}
+  \label{fig:lm-causes}
+\end{figure*}
+
+\paragraph{Absorption loss.} The models above have no systematic error. To obtain one, we need a learner whose capacity is set by its data, and we use a histogram estimate of a smooth density: its number of bins has to be chosen, and the best number grows with the sample ($N=4000$, $f=0.5$, 200 generations). The update averages densities with growing trust and an exact copy, so the learners differ only in how the resolution is chosen (\cref{fig:causes}c). With the resolution that is best for one batch, the lineage follows $\mathcal R_n=B+V_0/(1+nf^2)$ of \cref{prop:systematic} within 2\% at every generation and \satu{saturates} below its predicted ceiling of $10.3N$: it removes noise and nothing else. With a resolution that grows with the evidence the lineage holds, the systematic error shrinks as fast as that of a fit on all the data, and the lineage follows $1+nf^2$ within 4\%, to $51.7N$ at generation 200 with an efficiency of $0.51$. A fixed resolution eight times finer only raises the ceiling: this lineage starts at $0.05N$ and overtakes the first after about 110 generations. Absorption loss is therefore not forced by the setting. A finer fit of one batch is noisier, but it keeps the weak evidence about fine structure that a fit tuned to the batch discards, and averaging over generations then removes the noise.
+
+In these models, each cause alone produces its level, and each is removed by its remedy. The anchor set the trust, and the copy and the resolution were ours to set. A neural network sets neither explicitly, and both causes arise in it without being injected (\cref{sec:lm}).
 
 \section{Language Model}
 \label{sec:lm}
 
+\paragraph{Setup.} We use TinyStories \citep{eldan2023tinystories} as $P_\star$, and the model is a GPT-2-style transformer with 8.6M parameters, trained with AdamW and dropout $0.1$. Each generation has $N=10{,}000$ stories, half of them fresh ($f=0.5$) and half sampled from the previous model at temperature~1, shuffled and unlabelled. A context is a token prefix, the anchor compares full next-token distributions, and every anchored learner uses the growing anchor \eqref{eq:growing}, here $\lambda_n=1+n/2$. The learning curve is measured by training the same model from scratch on $2{,}500$ to $40{,}000$ real stories; it converts a test loss into an ESS. Details are in \cref{app:lm}.
+
 \subsection{Copy loss: training from scratch}
 \label{sec:lm-scratch}
-% Moved here from the analysis; to be woven in when this section is written.
-We measure copy loss with a \emph{copy-only control}, which trains with the anchor alone and no fresh data, so that any change from the predecessor is copy loss. With no data term, $a_n=0$ and \eqref{eq:spine} reduces to $V_n=V_{n-1}+\tau_n^2$, so the control measures $\tau_n^2$ directly.
+We first train every generation from random initialization. This is the case of \cref{sec:theory-copy}: the new model has to learn everything it inherits.
 
-% Moved here from the anchored-learner section; to be woven in when this section is written.
-For a language model a context is a token prefix, the KL compares full next-token distributions, and $\nu$ consists of the prefixes of the batch, optionally extended with sequences sampled from the previous model that enter only the anchor. This objective is non-convex and minimized only approximately, which is where copy loss enters.
+\paragraph{The levels appear.} Without an anchor the lineage \degr{degrades}: its ESS falls to $0.76N$ after one generation and settles at $0.66N$, where \cref{prop:constant} with $a=1$ predicts $0.80N$ and $0.75N$ (\cref{fig:lm-causes}b). With the growing anchor it improves, to $1.52N$ at generation 4, and then falls back, to $1.06N$ at generation 20. \Cref{prop:schedule} predicts linear growth to $6N$; the lineage \satu{saturates} instead.
+
+\paragraph{The cause is copy loss.} A \emph{copy-only control} trains with the anchor alone and no fresh data. With an exact copy it would stay at generation~0, and by \eqref{eq:spine} with $a_n=0$ its risk rises by $\tau_n^2$ per generation, so it measures the copy loss directly. It loses ground in every generation after the first (\cref{fig:lm-causes}a): $\tau_n^2\approx0.09$ over generations 2 to 4, in units of the generation-0 risk, and more later. Put into \eqref{eq:spine} with nothing fitted, this measured copy loss reproduces the anchored learner within $0.05N$ through generation 6, including its peak at generation 4. For a copy loss of $0.09$, \cref{prop:inexact} caps every schedule at $1.79N$, above the learner's peak. In later generations the prediction falls faster than the learner, because the control sees no fresh data and compounds its own errors. These runs already train twice as long as a plain fit and use extra anchor contexts, which halves the copy loss but does not remove it (\cref{app:lm}).
 
 \subsection{Absorption loss: an exact copy}
 \label{sec:lm-warm}
-% Moved here from the anchored-learner section; to be woven in when this section is written.
+
 \paragraph{An exact copy.} Copy loss can be removed. If generation $n$ starts from the weights $\theta_{n-1}$, an exact copy exists at initialization, and whether training keeps it depends on how the anchor treats dropout. Write $p_{\theta,m}$ for the network under dropout mask $m$ and $p_\theta$ for the network without dropout.
 \begin{lemma}[Matched masks keep the copy]
 \label{lem:matched}
-Let $J(\theta)=\E_{m}\E_{c\sim\nu}\KL\bigl(p_{\theta_{n-1},m}(\cdot\mid c)\,\|\,p_{\theta,m}(\cdot\mid c)\bigr)$, with the same mask $m$ in the previous model and the new one. Then $J$ attains its minimum $0$ at $\theta_{n-1}$, and its stochastic gradient at $\theta_{n-1}$ is zero for every mask and every minibatch of contexts, so a gradient method started at $\theta_{n-1}$ stays there. If the previous model is instead evaluated without dropout, $J'(\theta)=\E_m\E_c\KL(p_{\theta_{n-1}}\|p_{\theta,m})$ is positive at $\theta_{n-1}$ unless dropout leaves every prediction unchanged, and $\theta_{n-1}$ is in general not a stationary point of $J'$.
+Let $J(\theta)=\E_m\E_{c\sim\nu}\KL\bigl(p_{\theta_{n-1},m}(\cdot\mid c)\,\|\,p_{\theta,m}(\cdot\mid c)\bigr)$, with the same mask $m$ in the previous model and the new one. Then $J$ attains its minimum $0$ at $\theta_{n-1}$, and its stochastic gradient at $\theta_{n-1}$ is zero for every mask and every minibatch of contexts, so a gradient method started at $\theta_{n-1}$ stays there. If the previous model is instead evaluated without dropout, $J'(\theta)=\E_m\E_c\KL(p_{\theta_{n-1}}\|p_{\theta,m})$ is positive at $\theta_{n-1}$ unless dropout leaves every prediction unchanged, and $\theta_{n-1}$ is in general not a stationary point of $J'$.
 \end{lemma}
-The standard choice, a previous model evaluated without dropout, thus asks a dropout-perturbed network to match a network it is not, and even a model that starts as an exact copy drifts every generation. Giving both networks the same masks removes the drift at no extra cost, and keeps dropout for the fit on fresh data. The proof is in \cref{app:matched}.
+The standard choice, a previous model evaluated without dropout, thus asks a dropout-perturbed network to match a network it is not, and even a model that starts as an exact copy drifts every generation (proof in \cref{app:matched}). The controls confirm this (\cref{fig:lm-causes}a). With the standard teacher the control loses ESS in every generation, and the anchored lineage \satu{saturates}, peaking at $2.06N$, as \cref{prop:inexact}(i) predicts for a persistent copy loss. With matched masks the control is flat: its test loss moves from $2.2111$ to $2.2105$ over 20 generations, a copy loss below $0.001$ per generation.
+
+\paragraph{Beyond the plateau.} With the copy exact, the lineage improves through all 20 generations on all three seeds, to $3.44\pm0.02N$ (\cref{fig:lm-causes}b), where the from-scratch and standard-teacher learners end at $1.06N$ and $1.96N$. Continued to 40 generations on one seed, it reaches $4.67N$ (\cref{fig:lm-causes}c). It does not saturate.
+
+\paragraph{Efficiency still vanishes.} Nor does it reach the $1+nf^2$ of \cref{prop:schedule}. Its gain per generation keeps shrinking, from $0.13N$ over generations 5 to 10 to $0.06N$ over generations 30 to 40, and its ESS stays within 5\% of $\sqrt{1+2nf^2}$ at all 40 generations. Its efficiency therefore falls as $1/\sqrt n$: $\eta_n=0.43$, $0.31$, $0.26$ and $0.22$ at generations 10, 20, 30 and 40, against the limit $f=0.5$ of \cref{prop:schedule}. In the terms of \cref{cor:levels}, its risk falls as $n^{-\alpha/2}$, half the exponent of a fit on all the data, which is case~(ii): \vani{vanishing efficiency}. Forty generations cannot establish a limit, and generations 21 to 40 are one seed, but nothing suggests that the gain levels off. The shortfall is not copy loss, since the control is flat. Nor is it the optimizer or the anchor strength: larger learning rates, longer training, and an anchor that stops growing all leave the gain per generation unchanged (\cref{app:lm}).
+
+\paragraph{The cause is systematic error.} What remains is the assumption $B=0$. Three measurements show that it fails, and that the updates behave as \cref{prop:systematic} describes. First, most of the error is systematic. The learning curve is a power law with exponent $\alpha=0.40$, so by \cref{lem:share} about 40\% of the risk of a model trained on real stories is noise; measured directly, as the gain from averaging the predictions of independently trained models, the noise is 32\% of the generation-0 risk. Second, each update removes noise and little else. By \cref{prop:systematic}(ii), generation $n$ should gain $fa_nV_{n-1}$, and from the fourth generation on the measured gain is $1.05$ to $1.07$ times this. Third, the gain depends on how a model was built and not only on its risk. One update on $0.25N$ fresh stories adds $0.96$ effective stories per fresh story to a model trained on $2N$ real stories, and only $0.50$ to the generation-6 learner, whose risk is nearly the same: the lineage has already averaged away much of its noise, so less remains for an update to remove.
+
+\paragraph{Between two limits.} A learner that only averaged would follow \cref{prop:systematic}(i) with this $\alpha$ and saturate at $(1-\alpha)^{-1/\alpha}N=3.59N$. The language model tracks that curve within 3\% through generation 6, then rises above it, and passes $3.59N$ at generation 22 (\cref{fig:lm-causes}c). It therefore does more than average: its risk in excess of the measured noise falls by 28\% over 20 generations. But this is far slower than a fit on all the data would manage, and the lineage ends between the two limits of \cref{sec:theory-absorption}. It absorbs part of what each batch carries about the unlearned structure, and loses the rest when the batch is discarded.
 
 \section{Discussion}
 \label{sec:discussion}
@@ -310,7 +342,7 @@ There are a positive definite matrix $H$, with $\|v\|_H^2=v^\top Hv$, and a cons
 \begin{enumerate}
 \item[(a)] \emph{Quadratic risk.} The excess test loss of $p_\theta$ is $\mathcal L(p_\theta)-\mathcal L(P_\star)=B+\tfrac12\|\theta-\theta^\star\|_H^2$, where $B$ is the excess test loss of $p_{\theta^\star}$.
 \item[(b)] \emph{Batch fit.} The fit to a batch of $N$ examples, $fN$ drawn from $P_\star$ and $(1-f)N$ from a model $p_{\theta'}$, is $\hat\theta=f\theta^\star+(1-f)\theta'+\xi$. The noise $\xi$ has mean zero given $\theta'$, is independent across generations, and has $\tfrac12\E\|\xi\|_H^2=V_0$. A fit to $m$ real examples alone has noise $V_0N/m$.
-\item[(c)] \emph{Copy.} The copy is $\tilde\theta_{n-1}=\theta_{n-1}+\zeta_n$, where the copy error $\zeta_n$ has mean zero, is independent of everything else, and has $\tfrac12\E\|\zeta_n\|_H^2=\tau_n^2$. The synthetic examples of generation $n$ are drawn from the previous model itself, $p_{\theta_{n-1}}$.
+\item[(c)] \emph{Copy.} The copy is $\tilde\theta_{n-1}=\theta_{n-1}+\zeta_n$, where the copy error $\zeta_n$ has mean zero, is independent of everything else, and has $\tfrac12\E\|\zeta_n\|_H^2=\tau_n^2$. The new model inherits its predecessor only through this copy: in (b), the synthetic part of the batch of generation $n$ pulls its fit toward $\tilde\theta_{n-1}$.
 \end{enumerate}
 \end{assumption}
 The assumption describes a regular model trained by maximum likelihood, near its optimum. Part (a) is the second-order expansion of the risk around $\theta^\star$, with $H$ the Hessian of the test loss. Part (b) is derived below. Part (c) is a model of imperfect training; an exact copy is $\tau_n=0$. \Cref{sec:tractable} tests the analysis where the assumption holds, and \cref{sec:lm} where it is at best approximate.
@@ -321,11 +353,11 @@ The assumption describes a regular model trained by maximum likelihood, near its
 \]
 which is (b), with $V_0=\tfrac12\E\|\xi\|_H^2=d/(2N)$ for a family with $d$ parameters. Only the synthetic share $1-f$ of the batch pulls the fit toward the previous model; the real share pulls it toward $\theta^\star$. In the same way, a fit to $m$ real examples has noise $d/(2m)=V_0N/m$. The two curvatures agree when the family contains $P_\star$, so that $B=0$, and also when it is a linear subfamily of a larger family that contains $P_\star$, which allows $B>0$. The derivation takes the synthetic examples to be unbiased samples from the model, as in all our experiments.
 
-\paragraph{Proof of \cref{lem:spine}.} Write $e_n=\theta_n-\theta^\star$ and $V_n=\tfrac12\E\|e_n\|_H^2$. By (a), the excess test loss of $p_{\theta_n}$ is $B+\tfrac12\|e_n\|_H^2$, so $\mathcal R_n=B+V_n$. By (b) with $\theta'=\theta_{n-1}$, the batch fit is $\hat\theta_n=f\theta^\star+(1-f)\theta_{n-1}+\xi_n$, and by (c) the copy is $\theta_{n-1}+\zeta_n$. Substituting both into \eqref{eq:average} and subtracting $\theta^\star$,
+\paragraph{Proof of \cref{lem:spine}.} Write $e_n=\theta_n-\theta^\star$ and $V_n=\tfrac12\E\|e_n\|_H^2$. By (a), the excess test loss of $p_{\theta_n}$ is $B+\tfrac12\|e_n\|_H^2$, so $\mathcal R_n=B+V_n$. By (c) the copy is $\tilde\theta_{n-1}=\theta_{n-1}+\zeta_n$, and by (b) with $\theta'=\tilde\theta_{n-1}$ the batch fit is $\hat\theta_n=f\theta^\star+(1-f)(\theta_{n-1}+\zeta_n)+\xi_n$. Substituting both into \eqref{eq:average} and subtracting $\theta^\star$,
 \begin{equation}
 \begin{aligned}
-e_n&=a_n\bigl[(1-f)\,e_{n-1}+\xi_n\bigr]+(1-a_n)\bigl[e_{n-1}+\zeta_n\bigr]\\
-&=(1-fa_n)\,e_{n-1}+(1-a_n)\,\zeta_n+a_n\xi_n,
+e_n&=a_n\bigl[(1-f)(e_{n-1}+\zeta_n)+\xi_n\bigr]+(1-a_n)\bigl[e_{n-1}+\zeta_n\bigr]\\
+&=(1-fa_n)\,(e_{n-1}+\zeta_n)+a_n\xi_n,
 \end{aligned}
 \label{eq:error}
 \end{equation}
@@ -353,22 +385,22 @@ Because $h$ is increasing, every schedule satisfies $\mathcal R_n\ge h(\mathcal 
 
 \paragraph{Proof of \cref{prop:inexact}.} With $B=0$, \eqref{eq:spine} reads
 \begin{equation}
-\mathcal R_n=(1-fa_n)^2\,\mathcal R_{n-1}+(1-a_n)^2\,\tau_n^2+a_n^2V_0.
+\mathcal R_n=(1-fa_n)^2\bigl(\mathcal R_{n-1}+\tau_n^2\bigr)+a_n^2V_0.
 \label{eq:inexact}
 \end{equation}
 (i)~We show that every schedule has
 \[
-\liminf_n\mathcal R_n\ge\mathcal R^\star=\frac{-(2-f)\tau^2+\sqrt{(2-f)^2\tau^4+4V_0\tau^2}}{2f},\qquad\text{so}\qquad\limsup_n\frac{\meff(n)}{N}\le\frac{V_0}{\mathcal R^\star}.
+\liminf_n\mathcal R_n\ge\mathcal R^\star=\tfrac12\Bigl(-\tau^2+\sqrt{\tau^4+4V_0\tau^2/f^2}\Bigr),\qquad\text{so}\qquad\limsup_n\frac{\meff(n)}{N}\le\frac{V_0}{\mathcal R^\star}.
 \]
-If $\tau_n^2\ge\tau^2>0$, then $\mathcal R_n\ge q(a_n;\mathcal R_{n-1})$ with $q(a;R)=(1-fa)^2R+(1-a)^2\tau^2+a^2V_0$. Minimizing this quadratic over all real $a$ gives $\mathcal R_n\ge g(\mathcal R_{n-1})$ with
+If $\tau_n^2\ge\tau^2>0$, completing the square as in the proof of \cref{prop:schedule} gives $\mathcal R_n\ge g(\mathcal R_{n-1})$ with
 \[
-g(R)=R+\tau^2-\frac{(fR+\tau^2)^2}{f^2R+\tau^2+V_0}.
+g(R)=\frac{V_0(R+\tau^2)}{V_0+f^2(R+\tau^2)},
 \]
-The function $g$ is nondecreasing, as a minimum of functions that increase in $R$. Moreover $g(R)>R$ exactly when $f^2R^2+f(2-f)\tau^2R-V_0\tau^2<0$, that is for $R$ below the positive root $\mathcal R^\star$ of this quadratic, and $g(R)<R$ above it. The sequence $x_0=V_0$, $x_n=g(x_{n-1})$ therefore converges monotonically to $\mathcal R^\star$, and induction gives $\mathcal R_n\ge x_n$. With $x=(2-f)\tau/(2\sqrt{V_0})$, $\mathcal R^\star=(\sqrt{V_0}\,\tau/f)(\sqrt{1+x^2}-x)$, so $V_0/\mathcal R^\star=(f\sqrt{V_0}/\tau)(\sqrt{1+x^2}+x)\le f\sqrt{V_0}/\tau+f(2-f)$. The ESS is therefore at most $N(f\sqrt{V_0}/\tau+1)$ for every $\tau$, which is $O(Nf\sqrt{V_0}/\tau)$ for small $\tau$.
+which holds even if the unconstrained minimizing weight lies outside $[0,1]$. The function $g$ is increasing, and its unique positive fixed point solves $f^2R(R+\tau^2)=V_0\tau^2$, which gives $\mathcal R^\star$. Since $g(R)-R$ is positive below $\mathcal R^\star$ and negative above it, the sequence $x_0=V_0$, $x_n=g(x_{n-1})$ converges monotonically to $\mathcal R^\star$, and induction gives $\mathcal R_n\ge x_n$. With $u=2\sqrt{V_0}/(f\tau)$, $V_0/\mathcal R^\star=\tfrac12f^2(\sqrt{1+u^2}+1)\le f\sqrt{V_0}/\tau+f^2$. The ESS is therefore at most $N(f\sqrt{V_0}/\tau+1)$ for every $\tau$, which is $O(Nf\sqrt{V_0}/\tau)$ for small $\tau$.
 
-(ii)~Use the schedule of \cref{prop:schedule} and set $b_n=1+nf^2$, so $1-fa_n=b_{n-1}/b_n$, $a_n=f/b_n$ and $b_n(1-a_n)=b_n-f$. Multiplying \eqref{eq:inexact} by $b_n^2$ gives $b_n^2\mathcal R_n=b_{n-1}^2\mathcal R_{n-1}+(b_n-f)^2\tau_n^2+V_0f^2$. Summing from $\mathcal R_0=V_0$,
+(ii)~Use the schedule of \cref{prop:schedule} and set $b_n=1+nf^2$, so $1-fa_n=b_{n-1}/b_n$ and $a_n=f/b_n$. Multiplying \eqref{eq:inexact} by $b_n^2$ gives $b_n^2\mathcal R_n=b_{n-1}^2\mathcal R_{n-1}+b_{n-1}^2\tau_n^2+V_0f^2$. Summing from $\mathcal R_0=V_0$,
 \[
-\mathcal R_n=\frac{V_0}{b_n}+\frac{\sum_{k=1}^n (b_k-f)^2\tau_k^2}{b_n^2}.
+\mathcal R_n=\frac{V_0}{b_n}+\frac{\sum_{k=1}^n b_{k-1}^2\tau_k^2}{b_n^2}.
 \]
 If $\tau_k^2\le C/k^2$, each summand is at most $C(1+f^2)^2$, so the sum is $O(n)$ and $\mathcal R_n=O(1/n)$; hence $\eta_n=\meff(n)/M_n$ stays bounded away from zero. \hfill$\square$
 
@@ -402,8 +434,221 @@ Write $g(x)=[(1-\alpha)+\alpha/(1+x)]^{-1/\alpha}$ with $x=nf^2$. Then $g(0)=1$ 
 
 \paragraph{The anchor and \eqref{eq:trust}.} Suppose the average negative log-likelihood of a batch is $\tfrac12\|\theta-\hat\theta_n\|_H^2$ up to a constant, where $\hat\theta_n$ is its fit, and $\KL(p_{\theta'}\|p_\theta)=\tfrac12\|\theta-\theta'\|_H^2$. Then the objective \eqref{eq:method} is $\tfrac12\|\theta-\hat\theta_n\|_H^2+\tfrac{\lambda_n}2\|\theta-\theta_{n-1}\|_H^2$, and its minimizer is $(\hat\theta_n+\lambda_n\theta_{n-1})/(1+\lambda_n)$, which is \eqref{eq:average} with $a_n=1/(1+\lambda_n)$ and an exact copy. Both conditions hold exactly for the mean of a Gaussian with known covariance, with $H=\Sigma^{-1}$ and $V_0=d/(2N)$, and to first order for any regular model near its optimum, with $H$ the Fisher information. In terms of $\lambda$, the condition $a>2f/(1+f^2)$ of \cref{prop:constant} is $\lambda<(1+f^2)/(2f)-1=(1-f)^2/(2f)$, its limit is $Nf[2(1+\lambda)-f]$, and the schedule of \cref{prop:schedule} is \eqref{eq:growing}.
 
+\section{Details of the Tractable Experiments}
+\label{app:tractable}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.93\textwidth]{fig_eta.pdf}
+  \caption{Effective sample size and efficiency $\eta_n=\meff/M_n$ over 300 generations for the Gaussian (a,~b) and logistic regression (c,~d), with $N=200$, $f=0.2$ and 200 trajectories (band: 95\% interval of the mean). The constant anchor is the validated one, $\lambda=20$ for the Gaussian and $\lambda=10$ for logistic regression. The fresh-only learner fits $N$ new real examples every generation and keeps nothing; it is a reference, not a lineage. Dotted: the exact-copy recursion \eqref{eq:spine} with $\tau_n=0$. In both models, the growing anchor grows linearly and its efficiency approaches $f$; the constant anchor saturates.}
+  \label{fig:eta}
+\end{figure*}
+
+\paragraph{Gaussian and logistic regression.} Both use $N=200$ examples per generation, 40 of them fresh ($f=0.2$), 300 generations and 200 trajectories, and all learners of one trajectory share their random draws. The Gaussian is five-dimensional, with mean $(-1,-0.5,0,0.5,1)$ and a rotated covariance with eigenvalues $(0.5,0.875,1.25,1.625,2)$; mean and full covariance are fit, and the risk is invariant to affine changes of coordinates. The logistic regression has $X\sim\mathcal N(0,I_5)$ and $Y\mid X\sim\mathrm{Bernoulli}(\mathrm{sigmoid}(1.5X_1))$; synthetic examples pair fresh inputs with labels drawn from the previous model, a context is an input, and $\nu$ is uniform over 256 fixed unlabelled inputs. Both minimize \eqref{eq:method} exactly; in the Gaussian, the mean follows \eqref{eq:average} and the covariance is the matching moment of the same mixture. The Gaussian mean with known covariance satisfies \cref{as:local} exactly, with $H=\Sigma^{-1}$, $V_0=d/(2N)$, $B=0$ and $\tau_n=0$; the two models here satisfy it to first order. The constant anchor strength is chosen from $\{1,5,10,20,30\}$ on 30 separate validation trajectories of 100 generations, and the growing anchor uses \eqref{eq:growing} with the true $f$. The learning curve of each model is the Monte Carlo risk of plain fits to $m$ real examples, for $m$ from 60 to 24{,}400. \Cref{fig:eta} shows both models. The anchored Gaussian learners stay within 8\% of the recursion at every generation.
+
+\paragraph{Linear anchors.} In the same Gaussian, the linear anchors $\lambda_n=cn$ with $c=f/2$, $f$ and $3f/2$ reach $9.5N$, $12.4N$ and $11.6N$ at generation 300, against $9.3N$, $12.4N$ and $11.4N$ from the recursion. Their efficiencies are $0.156$, $0.203$ and $0.191$, on the way to the limits $c(2f-c)/f=0.15$, $0.2$ and $0.15$.
+
+\paragraph{Injected copy loss.} In the same Gaussian, the copy that generation $n$ inherits is the previous model with its mean displaced by $\zeta_n\sim\mathcal N(0,(2\tau_n^2/d)\Sigma_\star)$, so that $\tfrac12\E\|\zeta_n\|^2_{\Sigma_\star^{-1}}=\tau_n^2$. The anchor copies this model and the synthetic examples are sampled from it, as in \cref{as:local}(c). We set $\tau_n^2=\kappa_nV_0$, where $V_0=0.053$ is the generation-0 risk, with $\kappa_n=0.01$ (constant) or $\kappa_n=1/n^2$ (fading). In units of $V_0$, \eqref{eq:spine} reads $V_n=(1-fa_n)^2(V_{n-1}+\kappa_n)+a_n^2$. The best schedule for a constant $\kappa$ takes the minimizing weight at every generation, $a_n=f(V_{n-1}+\kappa)/(1+f^2(V_{n-1}+\kappa))$; its anchor strength rises from $4.2$ to $9.1$ and stays there, whereas the growing anchor reaches $64$. Under the best schedule the measured ESS averages $2.04N$ over generations 200 to 300, against the ceiling of $2.02N$. Under the growing anchor the lineage peaks at generation 45 and is below generation~0 from generation 232. All arms stay within 10\% of the recursion at every generation; the ceiling is exact only for a Gaussian mean with known covariance.
+
+\paragraph{Histogram.} The target is the density proportional to $1+0.5\sin(2\pi x)+0.3\cos(6\pi x)$ on $[0,1]$, discretized to 4096 cells. The learner is a histogram with $k$ equal bins, $k$ a power of two, and the update is $p_n=a_n\hat p_n+(1-a_n)p_{n-1}$, where $\hat p_n$ is the $k$-bin histogram of the batch and $a_n=f/(1+nf^2)$. The risk is $\tfrac12\sum_x(p(x)-P_\star(x))^2/P_\star(x)$, the quadratic form of the KL divergence; the expected KL divergence of a histogram is infinite, because a bin can be empty. With this risk, the risk is exactly quadratic and the batch fit is exactly unbiased for its mixture, as \cref{as:local} requires. The learning curve is that of the best histogram on $m$ real examples, $\min_k\{B(k)+V(k)/m\}$, with $B(k)$ and $V(k)$ in closed form, and it is inverted exactly. For $N=4000$ the best resolution is 32 bins. The growing resolution is the best one for $N(1+nf^2)$ real examples (64 bins from generation 17 and 128 from generation 164, for $f=0.5$); bins are only refined, so the previous model is represented exactly at the new resolution. This schedule is computed from the known target and uses $f$. Results are means of 300 runs. Because $k$ is a power of two, the learning curve is only roughly a power law (exponent about $0.70$ near $N$, with a noise share of $0.79$), so the ceiling of the fixed resolution is taken from the exact learning curve. At generation 200, for $f=0.2$ and $f=0.8$, the theory $1+nf^2$ gives $9N$ and $129N$; the fixed resolution reaches $6.7N$ and $9.9N$, the growing one $9.0N$ and $128.5N$, and the finer fixed one $1.5N$ and $80.7N$.
+
 \section{Proof of \cref{lem:matched}}
 \label{app:matched}
 For any mask $m$ and context $c$, $\KL(p_{\theta_{n-1},m}(\cdot\mid c)\|p_{\theta,m}(\cdot\mid c))\ge0$, with equality at $\theta=\theta_{n-1}$, since the two networks then compute the same function under the same mask. So $J\ge0=J(\theta_{n-1})$. The per-sample loss $\ell_{m,c}(\theta)=\KL(p_{\theta_{n-1},m}\|p_{\theta,m})$ is differentiable and attains its minimum $0$ at $\theta_{n-1}$, so $\nabla\ell_{m,c}(\theta_{n-1})=0$; the stochastic gradient over any minibatch of contexts and any mask is an average of such terms and is zero. Gradient methods, including adaptive ones such as AdamW without weight decay, then leave $\theta_{n-1}$ unchanged, up to floating-point rounding. Without dropout in the previous model, the per-sample loss at $\theta_{n-1}$ is $\KL(p_{\theta_{n-1}}\|p_{\theta_{n-1},m})$, which is positive whenever mask $m$ changes the prediction at $c$; its gradient need not vanish, so a gradient step from $\theta_{n-1}$ generally moves the model. \hfill$\square$
+
+\section{Details of the Language-Model Experiments}
+\label{app:lm}
+
+\paragraph{Data and training.} TinyStories stories are themselves written by GPT-3.5 and GPT-4, so we call the real examples \emph{fresh} stories. The official validation split is deduplicated and divided into validation and test sets of 4{,}096 stories each; training stories are deduplicated against both. A byte-level BPE tokenizer with 8{,}192 tokens is fitted once on 4{,}096 separate stories and frozen. The model is a pre-norm transformer with 8 layers, width 256, 4 heads and context 512 (8.55M parameters), trained with AdamW (learning rate $3\times10^{-4}$, weight decay $0.1$, dropout $0.1$, 32 stories per step, 100 warmup steps). The learning-curve sweep trains from scratch on $m\in[2{,}500,40{,}000]$ real stories with early stopping (patience 4, at most 60 epochs). Its best epoch count at $m=N$, $E^\star=21$, sets the length of every other fit, which trains for $E^\star$ or $2E^\star$ epochs. The curve is steep at $N$ (test loss $2.211$ at $N$, $1.952$ at $2N$, $1.833$ at $3N$ and $1.755$ at $4N$), so the model is limited by data at this budget. A power law $c+A\,m^{-\alpha}$ fitted to its nine points has $c=1.137$, $A=1.075$ and $\alpha=0.40$ (root-mean-square error $0.003$ nats). All learners in a comparison share generation~0, fresh arrivals and initialization seeds. Synthetic stories are sampled at temperature~1 without truncation. The KL term is computed over the full vocabulary on every token of the batch and, where stated, of $2N$ further stories sampled from the previous model, which enter only the anchor (\emph{extra contexts}); the loss is the cross-entropy of the batch plus $\lambda_n$ times the KL, each normalized by its token count.
+
+\paragraph{Copy-only controls.} A control uses cross-entropy weight 0 and $\lambda=1$, so it trains on the anchor alone. Its copy loss at generation $n$ is the rise of $N/\meff$ from generation $n-1$, which by \eqref{eq:spine} with $a_n=0$ is $\tau_n^2$ in units of the generation-0 risk.
+
+\paragraph{Training from scratch.} Four training forms differ in how hard the learner works at the copy: the original ($E^\star$ epochs, no extra contexts), $2E^\star$ epochs, extra contexts, and both. $E^\star$ was chosen for a plain fit on $N$ real stories, and an anchored learner has the harder task of fitting the fresh stories while reproducing its predecessor. Each change alone removes about a third of what the control has lost by generation 4, and both together more than half; with both, the anchored learner stays above generation~0 for 12 generations, and the growing anchor of \cref{fig:lm-causes} uses both. \Cref{tab:lm} lists every learner with a constant anchor at generations 4 and 12, with two predictions: \cref{prop:constant}, which assumes an exact copy and over-predicts every learner, and \eqref{eq:spine} with the copy loss of the matching control, which is within $0.10N$ for $\lambda=5$ through generation 6 in all four forms. After generation 6 the second prediction falls faster than the learners. It takes its copy loss from the control, and the control stops being a good stand-in: with no fresh data its errors compound, and its copy loss doubles to about $0.2$. The copy loss implied by the anchored learners' own trajectories, obtained by inverting \eqref{eq:spine}, stays between $0.06$ and $0.13$. A from-scratch control also gains $0.02$ nats in its first generation before it starts to lose (\cref{tab:loss}), which we return to below.
+
+\begin{table}[h]
+  \caption{TinyStories from scratch with a constant anchor (seeds 3100 and 3101; copy-only controls, seed 3100). At generation 4: test loss (nats per token, $\pm1$ SE over seeds), measured $\meff/N$, and two predictions: \cref{prop:constant} with an exact copy, and \eqref{eq:spine} with the copy loss of the matching control at every generation. At generation 12: measured $\meff/N$ and \eqref{eq:spine}. Generation~0 scores $2.209$.}
+  \label{tab:lm}
+  \centering
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{lcccccc}
+    \toprule
+    & \multicolumn{4}{c}{$n=4$} & \multicolumn{2}{c}{$n=12$}\\
+    \cmidrule(lr){2-5}\cmidrule(lr){6-7}
+    & test loss & measured & Prop.~\ref{prop:constant} & Eq.~\eqref{eq:spine} & measured & Eq.~\eqref{eq:spine}\\
+    \midrule
+    No anchor                & $2.388\pm.001$ & 0.69 & 0.75 & -- & 0.66 & --\\
+    Copy-only, original      & 2.454 & 0.60 & -- & -- & 0.28 & --\\
+    Copy-only, extra contexts & 2.359 & 0.73 & -- & -- & 0.33 & --\\
+    Copy-only, $2E^\star$ epochs & 2.357 & 0.73 & -- & -- & 0.36 & --\\
+    Copy-only, both          & 2.303 & 0.82 & -- & -- & 0.40 & --\\
+    \midrule
+    $\lambda=5$, original    & $2.238\pm.004$ & 0.94 & 1.71 & 0.96 & 0.77 & 0.72\\
+    $\lambda=5$, extra contexts & $2.158\pm.002$ & 1.15 & 1.71 & 1.16 & 1.01 & 0.82\\
+    $\lambda=5$, $2E^\star$ epochs & $2.139\pm.004$ & 1.21 & 1.71 & 1.17 & 1.07 & 0.95\\
+    $\lambda=5$, both        & $2.075\pm.005$ & 1.42 & 1.71 & 1.32 & 1.34 & 1.02\\
+    \midrule
+    $\lambda=2$, original    & $2.194\pm.004$ & 1.04 & 1.95 & 1.21 & 0.96 & 1.05\\
+    $\lambda=2$, $2E^\star$ epochs & $2.110\pm.003$ & 1.30 & 1.95 & 1.42 & 1.22 & 1.28\\
+    $\lambda=2$, both        & $2.073\pm.010$ & 1.43 & 1.95 & 1.56 & 1.29 & 1.31\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Warm-start runs.} From generation 1 on, each learner starts from the previous generation's weights, carries its AdamW state, and fine-tunes with learning rate $10^{-4}$ (50 warmup steps, cosine decay to 0) and no weight decay, for $2E^\star$ epochs with extra contexts. Generation~0 and the learning curve are unchanged. Matched masks are implemented by running the previous model in training mode inside a forked copy of the random-number generator state, so that the new model's forward pass draws the same dropout masks; at the first step of every generation the run checks that the anchor's KL per token is below $10^{-4}$. The matched-mask learner uses seeds 3100, 3101 and 3102; at generation 20 they have test loss $1.795$, $1.793$ and $1.799$ and $\meff/N$ of $3.45$, $3.47$ and $3.40$. The standard-teacher learner uses two seeds, and the controls one. Driven by the copy loss of its own control, \eqref{eq:spine} predicts the standard-teacher learner within $0.08N$ through generation 7 and its later decline, though too steeply, as from scratch. \Cref{tab:warm,tab:loss} give the ESS and the test loss by generation.
+
+The seed-3100 matched-mask learner was continued from generation 20 to 40 with nothing else changed; its test loss is $1.749$ at generation 30 and $1.719$ at generation 40. The learning curve ends at $4N$, which this learner passes at generation 29. From there we convert its test loss by the same log-linear interpolation, extended with fits of the same model on $6N$ and $8N$ real stories (one seed; $1.661$ and $1.610$). \Cref{fig:lm-40} shows the efficiency. A line fitted to $(\meff/N)^2$ on generations 0 to 20 alone, $1.03+0.55\,n$, predicts generation 40 within 3\% ($4.79N$ against $4.67N$); the form $\sqrt{1+2nf^2}$ has no fitted parameter and is within 4.6\% at every generation.
+
+\begin{table}[h]
+  \caption{Growing anchor on TinyStories: effective sample size $\meff/N$ by generation. Matched masks: mean of 3 seeds. Standard teacher and from scratch: 2 seeds. No anchor: a warm start with $\lambda=0$, $E^\star$ epochs and no extra contexts, 1 seed. All noise: \cref{prop:schedule}. Averaging only: \eqref{eq:meff-systematic} with $\alpha=0.40$.}
+  \label{tab:warm}
+  \centering
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{lccccc}
+    \toprule
+    $n$ & 1 & 3 & 6 & 12 & 20\\
+    \midrule
+    Warm start, matched masks  & 1.26 & 1.63 & 2.05 & 2.75 & 3.44\\
+    Warm start, standard teacher & 1.30 & 1.62 & 1.87 & 2.05 & 1.96\\
+    Warm start, no anchor & 1.26 & 1.44 & 1.65 & 1.90 & 2.20\\
+    From scratch         & 1.29 & 1.47 & 1.46 & 1.39 & 1.06\\
+    All noise, $1+nf^2$     & 1.25 & 1.75 & 2.50 & 4.00 & 6.00\\
+    Averaging only & 1.23 & 1.60 & 1.99 & 2.44 & 2.76\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[h]
+  \caption{Test loss (nats per token) by generation for the learners and copy-only controls of \cref{fig:lm-causes}. Seeds as in \cref{tab:warm}; controls, 1 seed.}
+  \label{tab:loss}
+  \centering
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{lcccccc}
+    \toprule
+    $n$ & 0 & 1 & 3 & 6 & 12 & 20\\
+    \midrule
+    Warm start, matched masks     & 2.212 & 2.121 & 2.026 & 1.946 & 1.858 & 1.796\\
+    Warm start, standard teacher & 2.209 & 2.109 & 2.027 & 1.977 & 1.945 & 1.959\\
+    Warm start, no anchor & 2.212 & 2.121 & 2.070 & 2.021 & 1.971 & 1.924\\
+    From scratch            & 2.209 & 2.111 & 2.062 & 2.064 & 2.084 & 2.187\\
+    \midrule
+    Control, matched masks  & 2.211 & 2.211 & 2.211 & 2.211 & 2.211 & 2.210\\
+    Control, standard teacher & 2.212 & 2.191 & 2.215 & 2.289 & 2.474 & 2.746\\
+    Control, from scratch   & 2.212 & 2.192 & 2.261 & 2.387 & 2.683 & 3.122\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.8\textwidth]{fig_lm_40.pdf}
+  \caption{The warm-started growing anchor with matched masks over 40 generations (seed 3100; band: range of the three seeds, which exist through generation 20). (a)~Effective sample size and (b)~efficiency $\eta_n=\meff/M_n$. Dotted: \cref{prop:schedule}. Dashed: $(\meff/N)^2=1.03+0.55\,n$, fitted on generations 0 to 20 only; the shaded generations are not used in the fit. Open markers: the learner is past $4N$, and its test loss is converted with the fits on $6N$ and $8N$ real stories.}
+  \label{fig:lm-40}
+\end{figure}
+
+\paragraph{What the shortfall is not.} Three checks rule out other explanations of the gap to $1+nf^2$ (seed 3100). \emph{Optimizer}: a peak learning rate of $2\times10^{-4}$ or $3\times10^{-4}$ instead of $10^{-4}$, or $4E^\star$ epochs instead of $2E^\star$, leaves the gain per generation unchanged and the learner slightly lower (\cref{tab:tune}); more optimization fits the fresh stories more closely and generalizes slightly worse. \emph{Anchor strength}: a run whose anchor stops growing at $\lambda=4$ (generation 6) matches the growing anchor within $0.001$ in test loss at every generation through 20. \emph{The warm start alone}: a warm-started learner with no anchor also improves, because a short fine-tune from $\theta_{n-1}$ acts as an implicit anchor, but it reaches only $2.20N$ at generation 20 (\cref{tab:warm}), and its samples lose diversity (distinct 4-grams fall from $0.74$ to $0.67$), whereas those of the matched-mask learner stay at $0.73$ to $0.75$. Turning dropout off instead of matching the masks also keeps the copy exact, since the control then stays at $1.00N$, but the fit to the fresh stories overfits and the anchored learner falls to $0.74N$.
+
+\begin{table}[h]
+  \caption{Optimizer check for the warm-started growing anchor with matched masks (seed 3100): $\meff/N$ by generation. First row: the setting used in the paper. The runs with $4E^\star$ epochs had completed 6 and 5 generations.}
+  \label{tab:tune}
+  \centering
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{lcccccccc}
+    \toprule
+    $n$ & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8\\
+    \midrule
+    Peak rate $10^{-4}$, $2E^\star$ epochs & 1.27 & 1.47 & 1.64 & 1.79 & 1.92 & 2.06 & 2.20 & 2.32\\
+    \midrule
+    Peak rate $2\times10^{-4}$, $2E^\star$ & 1.25 & 1.44 & 1.60 & 1.76 & 1.89 & 2.02 & 2.16 & 2.29\\
+    Peak rate $3\times10^{-4}$, $2E^\star$ & 1.24 & 1.42 & 1.57 & 1.73 & 1.86 & 1.99 & 2.13 & 2.26\\
+    Peak rate $10^{-4}$, $4E^\star$ & 1.24 & 1.42 & 1.57 & 1.72 & 1.85 & 1.98 & -- & --\\
+    Peak rate $2\times10^{-4}$, $4E^\star$ & 1.20 & 1.35 & 1.49 & 1.65 & 1.78 & -- & -- & --\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Noise and systematic error.} To measure the noise of \cref{prop:systematic}, we average the next-token distributions of the three matched-mask seeds, which have their own data and initializations, and evaluate the average on the test stories (\cref{tab:noise}). For independent models the average of $k$ has risk $B+V/k$, so $V_n$ is $\tfrac32$ times the gap between the single-model and three-model test loss; the two-model average gives the same value within $0.001$ at every generation. The risk is the test loss minus the floor $c=1.137$ of the fitted power law. The measured noise falls more slowly than the $V_0/(1+nf^2)$ of \cref{prop:systematic}(i), and the rest of the risk, which the proposition holds constant, falls by 28\% over 20 generations: the language model also resolves some new structure in every generation, which lowers its systematic error and brings noise of its own. The second part of the table compares the gain in test loss at generation $n$ with $fa_nV_{n-1}$.
+
+\begin{table}[h]
+  \caption{Noise of the warm-started growing anchor with matched masks. Top: test loss of one model (mean of 3 seeds) and of the average of the three seeds' predictions, the noise $V_n$ against $V_0/(1+nf^2)$, the rest of the risk, and the noise share, measured and for a learner that only averages ($\alpha=0.40$). Bottom: gain in test loss at generation $n$ against the prediction $fa_nV_{n-1}$ of \cref{prop:systematic}(ii).}
+  \label{tab:noise}
+  \centering
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{lcccccc}
+    \toprule
+    $n$ & 0 & 1 & 3 & 6 & 12 & 20\\
+    \midrule
+    Test loss, one model     & 2.212 & 2.121 & 2.026 & 1.946 & 1.858 & 1.796\\
+    Test loss, three averaged & 1.979 & 1.927 & 1.867 & 1.813 & 1.751 & 1.707\\
+    Noise $V_n$                        & 0.349 & 0.291 & 0.238 & 0.199 & 0.160 & 0.134\\
+    $V_0/(1+nf^2)$             & 0.349 & 0.279 & 0.199 & 0.140 & 0.087 & 0.058\\
+    Risk minus noise                   & 0.726 & 0.693 & 0.651 & 0.610 & 0.561 & 0.525\\
+    Noise share, measured              & 0.32 & 0.30 & 0.27 & 0.25 & 0.22 & 0.20\\
+    Noise share, averaging only & 0.40 & 0.35 & 0.28 & 0.21 & 0.14 & 0.10\\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{6pt}
+  \begin{tabular}{lccccc}
+    \toprule
+    $n$ & 1 & 2 & 4 & 7 & 13\\
+    \midrule
+    Predicted gain, $fa_nV_{n-1}$ & 0.070 & 0.049 & 0.030 & 0.018 & 0.009\\
+    Measured gain                 & 0.091 & 0.055 & 0.032 & 0.019 & 0.010\\
+    Measured / predicted          & 1.30 & 1.14 & 1.07 & 1.05 & 1.07\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{One update, by history.} \Cref{tab:level} tests whether the gain of an update depends on how a model was built. Each entry is one warm-started update on $b$ fresh stories and no synthetic ones, with $\lambda=m/b$ for a start model of effective size $m$ (seed 3100). The start models are generation~0, the learning-curve model trained on $2N$ real stories, and the matched-mask learner at generation 6, whose ESS is $2.06N$. The predictions follow \cref{prop:systematic}. A model fit on $m$ real stories has noise $\alpha\mathcal R_{\mathrm{real}}(m)$ by \cref{lem:share}; one update on $b\le m$ fresh stories with weight $b/(m+b)$ on the batch leaves the family unchanged and reduces the noise by the factor $m/(m+b)$, so the ESS becomes $m\,[(1-\alpha)+\alpha/(1+b/m)]^{-1/\alpha}$. For the learner at generation $n$, the same update with weight $w$ gives noise $(1-w)^2V_n+w^2V_0N/b$ on top of the unchanged $B$. The prediction is close for the models trained on real stories and too low for the learner, which gains half as much as they do where an averaging-only learner would gain a third.
+
+\begin{table}[h]
+  \caption{Gain in effective stories per fresh story from one anchored update on $b$ fresh stories, by start model (seed 3100). Predictions: \cref{prop:systematic} with $\alpha=0.40$. A dash marks a batch that was not run or, for predictions, a batch larger than the data behind the start model's family.}
+  \label{tab:level}
+  \centering
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{llccccc}
+    \toprule
+    Start model & & $b=0.125N$ & $0.25N$ & $0.5N$ & $N$ & $2N$\\
+    \midrule
+    Generation 0 ($N$ real stories) & measured  & 0.95 & 0.88 & 0.80 & 0.74 & 0.72\\
+                                    & predicted & 0.96 & 0.93 & 0.86 & 0.75 & --\\
+    \midrule
+    Trained on $2N$ real stories    & measured  & -- & 0.96 & 0.89 & 0.82 & --\\
+                                    & predicted & -- & 0.96 & 0.93 & 0.86 & --\\
+    \midrule
+    Learner at generation 6 ($2.06N$) & measured  & 0.51 & 0.50 & 0.50 & 0.51 & 0.52\\
+                                    & predicted & 0.38 & 0.37 & 0.35 & 0.32 & --\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Other fresh fractions.} Every run above has $f=0.5$. \Cref{tab:fractions} repeats the matched-mask growing anchor with $f=0.2$ and $f=0.8$ for six generations (seed 3100, the same generation~0, each with the schedule \eqref{eq:growing} for its own $f$). At $f=0.8$ the lineage behaves as at $f=0.5$: it falls below $1+nf^2$ from the first generation and stays within 3\% of $\sqrt{1+2nf^2}$. At $f=0.2$ it lies \emph{above} $1+nf^2$, by $0.02$ nats of test loss from generation 3 on. This excess is a head start and not a faster rate: it stops growing after generation 3, and from generation 4 the lineage gains $0.040N$ and $0.038N$ per generation, where $1+nf^2$ gives $0.040N$. We attribute it to self-distillation \citep{furlanello2018born}, which the analysis does not model. A network trained with dropout improves slightly when it is trained on the dropout-free predictions of its predecessor: the two copy-only controls with a dropout-free teacher gain $0.020$ and $0.021$ nats in their first generation with no fresh data at all (\cref{tab:loss}), the size of the excess, and at $f=0.2$ four fifths of every batch are samples from the dropout-free predecessor. The same gain can account for the first two updates at $f=0.5$, which exceed $fa_nV_{n-1}$ by $0.021$ and $0.006$ nats (\cref{tab:noise}). Removing $0.02$ nats from all three runs leaves them within 2.5\%, 7\% and 5\% of $\sqrt{1+2nf^2}$ for $f=0.2$, $0.5$ and $0.8$, slightly below it where the uncorrected values are slightly above. At $f=0.2$, six generations are too few to separate this form from $1+nf^2$, which differ by 2\% there, so the dependence of the square-root form on $f$ rests on $f=0.5$ and $f=0.8$.
+
+\begin{table}[h]
+  \caption{The matched-mask growing anchor at other fresh fractions (seed 3100): $\meff/N$ by generation, against $1+nf^2$ and $\sqrt{1+2nf^2}$.}
+  \label{tab:fractions}
+  \centering
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{llcccccc}
+    \toprule
+    & $n$ & 1 & 2 & 3 & 4 & 5 & 6\\
+    \midrule
+    $f=0.2$ & measured & 1.07 & 1.13 & 1.18 & 1.23 & 1.27 & 1.30\\
+            & $1+nf^2$ & 1.04 & 1.08 & 1.12 & 1.16 & 1.20 & 1.24\\
+            & $\sqrt{1+2nf^2}$ & 1.04 & 1.08 & 1.11 & 1.15 & 1.18 & 1.22\\
+    \midrule
+    $f=0.8$ & measured & 1.54 & 1.91 & 2.24 & 2.55 & 2.80 & 3.04\\
+            & $1+nf^2$ & 1.64 & 2.28 & 2.92 & 3.56 & 4.20 & 4.84\\
+            & $\sqrt{1+2nf^2}$ & 1.51 & 1.89 & 2.20 & 2.47 & 2.72 & 2.95\\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
 \end{document}

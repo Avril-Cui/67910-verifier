@@ -57,6 +57,27 @@ metrics to `results_growing/`. The effective-sample-size figure (`figures/final_
 trajectories together with the Monte Carlo calibration curve written by `gaussian/eta_simulate.py`
 (that script's own trajectories use a constant $\lambda=10$ and are no longer plotted).
 
+## Copy loss
+
+`python3 -m gaussian.copy_loss` (a few seconds) is the control for the paper's second cause of saturation. The
+tractable models copy their predecessor exactly, so a copy error of known size is injected: the new model inherits a
+copy of the previous model whose mean is displaced by a random vector with risk `kappa` times the generation-0 risk.
+The anchor copies this copy and the synthetic rows are drawn from it, so the error applies to everything the new
+model inherits. Same setting as the 300-generation study (N = 200, f = 0.2, 200 trajectories). Results in
+`results_copy/summary.json`, m_eff / N:
+
+| Arm | n = 50 | n = 100 | n = 300 | Recursion at 300 |
+|---|---|---|---|---|
+| no copy loss, growing anchor | 3.07 | 4.98 | 13.11 | 13.00 |
+| copy loss 0.01 every generation, growing anchor | 1.74 | 1.56 | 0.81 | 0.87 |
+| copy loss 0.01 every generation, best schedule | 1.86 | 2.08 | 2.02 | 2.02 (the ceiling) |
+| copy loss 1/n² , growing anchor | 1.86 | 3.50 | 10.75 | 10.92 |
+
+A copy loss of 1% of the generation-0 risk per generation caps the lineage near 2.0 N under every schedule. With the
+growing anchor the lineage peaks at 1.8 N (generation 45) and is below generation 0 from generation 232. A copy loss
+that fades as 1/n² leaves linear growth. Every arm stays within 10% of the recursion with copy loss
+(`writeup/final`, Lemma 5.1 and Proposition 5.4); the ceiling is exact only for a Gaussian mean with known covariance.
+
 `core.py` implements both MLE baselines and the exact Method 2 update;
 `results/` contains the saved case directly, including raw means/covariances,
 shards, configuration and audits. [Result report](../reports/gaussian.md).

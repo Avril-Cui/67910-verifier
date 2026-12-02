@@ -77,4 +77,41 @@ class DoseResponseTests(unittest.TestCase):
         self.assertAlmostEqual(aware_strength(f, 1, 7), (1 + 7 * f * f) / f - 1)
 
 
+class CopyLossTests(unittest.TestCase):
+
+    def test_recursion_schedules_and_ceiling(self):
+        from _shared.multiplicity import aware_strength, recursion as exact_copy
+        from .copy_loss import F, KAPPA, ceiling, copy_loss, recursion, schedule
+        rounds = 400
+        growing = [aware_strength(F, 1, n) for n in range(1, rounds + 1)]
+        self.assertEqual(schedule('exact', rounds), growing)
+        np.testing.assert_allclose(recursion('exact', growing), exact_copy(F, 1, growing), rtol=1e-12)
+        np.testing.assert_allclose(recursion('exact', growing), 1 + np.arange(rounds + 1) * F * F, rtol=1e-12)
+        # a constant copy loss: the best schedule climbs to the ceiling, and no other schedule passes it
+        best = recursion('best', schedule('best', rounds))
+        self.assertTrue(np.all(np.diff(best) > 0))
+        self.assertAlmostEqual(best[-1] / ceiling(KAPPA), 1, delta=1e-3)
+        self.assertLess(recursion('growing', growing).max(), ceiling(KAPPA))
+        for strength in (0, 1, 5, 20, 100):
+            self.assertLess(recursion('growing', [strength] * rounds).max(), ceiling(KAPPA) + 1e-9)
+        # the growing anchor piles up a constant copy loss and ends below generation 0
+        self.assertLess(recursion('growing', growing)[-1], 1)
+        # a copy loss that fades as 1/n^2 leaves linear growth
+        fading = recursion('fading', growing)
+        self.assertGreater(fading[-1] / fading[rounds // 2], 1.8)
+        self.assertEqual(copy_loss('fading', 2), copy_loss('fading', 1) / 4)
+
+    def test_displacement_has_the_stated_size_and_streams_are_distinct(self):
+        from .copy_loss import D, SEED, displacement
+        truth_mean, truth_cov = gaussian_truth(D)
+        L = np.linalg.cholesky(truth_cov)
+        rng = np.random.default_rng(5)
+        tau2 = 0.003
+        sizes = [.5 * z @ np.linalg.solve(truth_cov, z) for z in (displacement(rng, L, tau2) for _ in range(20000))]
+        self.assertAlmostEqual(np.mean(sizes) / tau2, 1, delta=.03)
+        first = [np.random.default_rng([SEED, 3, k]).normal() for k in range(5)]
+        self.assertEqual(len(set(first)), 5)
+        self.assertEqual(np.random.default_rng([SEED, 3]).normal(), first[0])      # why arm streams start at 1
+
+
 if __name__=='__main__': unittest.main()
