@@ -131,8 +131,13 @@ body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased
 .meas .f{font-size:32px;white-space:nowrap}
 .meas .f2{font-size:27px;white-space:nowrap;margin-top:12px}
 .meas .where{font-size:23px;color:var(--ink2)}
-.reveal{max-height:0;opacity:0;overflow:hidden;padding-top:0!important;padding-bottom:0!important;border-top-color:transparent!important;transition:opacity .22s linear}
-.slide[data-step="1"] .reveal.s1,.slide[data-step="2"] .reveal.s1,.slide[data-step="2"] .reveal.s2{max-height:240px;opacity:1;padding-top:26px!important;padding-bottom:26px!important;border-top-color:var(--hair)!important}
+/* slide 4: the stack of definitions stays centred in the card; at each step it glides up by the height of the
+   block that fades in (offsets measured after KaTeX typesets, in the load handler) */
+.mstack{transform:translateY(var(--dy0,0px));transition:transform .5s var(--ease)}
+.slide[data-step="1"] .mstack{transform:translateY(var(--dy1,0px))}
+.slide[data-step="2"] .mstack{transform:none}
+.reveal{opacity:0;transition:opacity .22s linear .15s}
+.slide[data-step="1"] .reveal.s1,.slide[data-step="2"] .reveal.s1,.slide[data-step="2"] .reveal.s2{opacity:1}
 /* slide 5, three steps, fades only except one glide. 0: the fit and the risk, centred. 1: the right-hand side of
    the risk is replaced by the recursion (R_n = stays). 2: the block glides to the top, each cause takes a colour in
    the formula and its card fades in. Cause colours are not level colours. */
@@ -170,6 +175,19 @@ body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased
 .lrow.imp::before{content:"";position:absolute;left:18px;width:2px;top:calc(50% + 23px);bottom:calc(-50% + 30px);background:var(--ink3)}
 .lrow.imp::after{content:"";position:absolute;left:13px;bottom:calc(-50% + 23px);border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid var(--ink3)}
 
+/* slide 6, seven clicks: an element with data-at="k" fades in at click k+1 and keeps its place (see the deck engine) */
+.cause.s6{grid-template-columns:570px 1fr 1fr;grid-template-rows:minmax(0,1fr)}
+.s6c{display:flex;flex-direction:column;gap:22px;min-height:0}
+.s6b{background:#fff;padding:22px 30px!important;display:flex;flex-direction:column;justify-content:center;gap:10px;flex:1 1 auto}
+.s6b .sl{font-size:20px;line-height:1.35;font-weight:500;color:var(--ink2);margin-bottom:2px}
+.s6b .sl b{color:var(--ink);font-weight:600}
+.s6b .katex{color:var(--ink)}
+.s6b .f{font-size:23px;white-space:nowrap;line-height:1.25}
+.s6b .rr{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:20px;color:var(--ink2);font-weight:500;white-space:nowrap}
+.s6b .rr b{color:var(--ink);font-weight:600}
+.ex{gap:18px}
+[data-at]{transition:opacity .22s linear}
+.hid{opacity:0!important;pointer-events:none}
 /* ---------- slides 6-8: one cause per slide, as analysis | tractable model | language model ---------- */
 .cause{display:grid;grid-template-columns:470px 1fr 1fr;gap:22px;margin-top:22px;min-height:0}
 .cause .col{display:flex;flex-direction:column;gap:14px;min-height:0}
@@ -254,8 +272,8 @@ svg.chart text{font-family:var(--text)}
   .slide{position:relative;inset:auto;width:1600px;height:900px;opacity:1!important;visibility:visible!important;transform:none!important;transition:none;break-after:page;break-inside:avoid}
   .slide[data-time="backup"]{display:none}
   .swap>.sa{position:absolute!important;opacity:0!important} .swap>.sb{position:static!important;opacity:1!important}
-  .st3>*{opacity:0!important} .st3>.v2{opacity:1!important} .s5top{transform:none!important} .c3{opacity:1!important;visibility:visible!important}
-  .reveal{max-height:none!important;opacity:1!important;padding-top:26px!important;padding-bottom:26px!important;border-top-color:var(--hair)!important}
+  .st3>*{opacity:0!important} .st3>.v2{opacity:1!important} .hid{opacity:1!important} .s5top{transform:none!important} .c3{opacity:1!important;visibility:visible!important}
+  .reveal{opacity:1!important} .mstack{transform:none!important}
   .slide,.slide *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #nav,#bar,#notes{display:none!important}
 }
@@ -352,6 +370,7 @@ svg.chart text{font-family:var(--text)}
   <h2 class="hx">Measuring collapse in real examples</h2>
   <div class="grow" style="display:grid;grid-template-columns:600px 1fr;gap:30px;margin-top:26px;min-height:0">
     <div class="card meas">
+      <div class="mstack">
       <div class="mb">
         <div class="label"><b>Risk</b>: distance from the truth</div>
         <div class="f">$\mathcal R_n=\mathcal L(p_{\theta_n})-\mathcal L(P_\star)$</div>
@@ -366,6 +385,7 @@ svg.chart text{font-family:var(--text)}
         <div class="f">$\eta_n=m_{\text{eff}}(n)\,/\,M_n$</div>
         <div class="f2 where">where $M_n=N(1+fn)$</div>
       </div>
+      </div>
     </div>
     <div class="ph" style="padding:16px 20px 8px;position:relative"><svg id="ch-levels" class="chart" role="img" aria-label="Sketch of the effective sample size over generations for the four levels, against the real data received. Degradation falls below its starting value N. Saturation rises and flattens. Vanishing efficiency keeps rising, but bends away from the real data received. No collapse rises in proportion to the real data received."></svg></div>
   </div>
@@ -379,41 +399,46 @@ svg.chart text{font-family:var(--text)}
   <div class="grow s5" style="display:flex;flex-direction:column;margin-top:24px;min-height:0">
     <div class="ph s5top">
       <div class="der">
-        <span class="label">Each generation fits</span><span class="f">$\theta_n=f\,\theta^\star+(1-f)\,\tilde\theta_{n-1}+\xi_n$</span>
+        <span class="label">Each generation fits</span><span class="f">$\hat\theta_n=f\,\theta^\star+(1-f)\,\tilde\theta_{n-1}+\xi_n$</span>
         <span class="swap" style="justify-items:end"><span class="label sa">Near the optimum, its risk is</span><span class="label sb">rewritten</span></span>
-        <span class="f fr"><span>$\mathcal R_n=$</span><span class="st3"><span class="v0">$\mathcal L(p_{\theta_n})-\mathcal L(P_\star)\approx B+\tfrac12\|\theta_n-\theta^\star\|_H^2$</span><span class="v1">$B+V_n,\quad V_n=(1-f)^2\bigl(V_{n-1}+\tau_n^2\bigr)+V_0$</span><span class="v2">$\textcolor{#1098ad}{B}+V_n,\quad V_n=\textcolor{#7048e8}{(1-f)^2}\bigl(V_{n-1}+\textcolor{#d6336c}{\tau_n^2}\bigr)+\textcolor{#7048e8}{V_0}$</span></span></span>
+        <span class="f fr"><span>$\mathcal R_n=$</span><span class="st3"><span class="v0">$\mathcal L(p_{\hat\theta_n})-\mathcal L(P_\star)\approx B+\tfrac12\|\hat\theta_n-\theta^\star\|_H^2$</span><span class="v1">$B+V_n,\quad V_n=(1-f)^2\bigl(V_{n-1}+\tau_n^2\bigr)+V_0$</span><span class="v2">$\textcolor{#6b9fa8}{B}+V_n,\quad V_n=\textcolor{#8a7aa8}{(1-f)^2}\bigl(V_{n-1}+\textcolor{#c08497}{\tau_n^2}\bigr)+\textcolor{#8a7aa8}{V_0}$</span></span></span>
         <span></span><span class="k">$\tilde\theta_{n-1}$: copy of the previous model &nbsp;·&nbsp; $\xi_n$: sampling noise &nbsp;·&nbsp; $B$: risk of the best model in the family</span>
       </div>
     </div>
     <div class="c3">
-      <div class="card" style="--c:#7048e8"><div class="top"><span class="no">Cause 1</span><span class="tm">$V_0,\ (1-f)^2$</span></div>
+      <div class="card" style="--c:#8a7aa8"><div class="top"><span class="no">Cause 1</span><span class="tm">$V_0,\ (1-f)^2$</span></div>
         <b>Sampling error</b><span class="ds">noise from data, compounding over generations</span></div>
-      <div class="card" style="--c:#d6336c"><div class="top"><span class="no">Cause 2</span><span class="tm">$\tau_n^2$</span></div>
+      <div class="card" style="--c:#c08497"><div class="top"><span class="no">Cause 2</span><span class="tm">$\tau_n^2$</span></div>
         <b>Copy error</b><span class="ds">what is lost in reproducing the previous model</span></div>
-      <div class="card" style="--c:#1098ad"><div class="top"><span class="no">Cause 3</span><span class="tm">$B$</span></div>
+      <div class="card" style="--c:#6b9fa8"><div class="top"><span class="no">Cause 3</span><span class="tm">$B$</span></div>
         <b>Absorption error</b><span class="ds">what one batch has too little data to learn</span></div>
     </div>
   </div>
   <aside class="notes">Where do these levels come from? Take one generation of plain retraining. Near the optimum, the fit to its mixed batch lands at a mixture: the fresh share f pulls it toward the truth, the synthetic share pulls it toward its copy of the previous model, and finite samples add noise. And near the optimum, risk is a systematic part B plus a quadratic in the parameter error. [click] Substitute one into the other, and the risk is B plus noise V, which follows this recursion: each generation keeps a share of the error it inherits, plus a copy error, and takes in a full batch of new noise. [click] That gives three causes. Sampling error: noise from data, compounding over generations. Copy error: what is lost in reproducing the previous model. Absorption error: what one batch has too little data to learn. For each cause we show the analysis, a tractable model, then the language model.</aside>
 </section>
 
-<!-- 6 ─────────────────────────────── CAUSE 1: TRUST -->
+<!-- 6 ─────────────────────────────── CAUSE 1: SAMPLING ERROR (no build: everything at once). The two chart panels are those
+     of commit 8e581f8. -->
 <section class="slide band" data-time="0:55">
-  <p class="eyebrow">Cause 1 of 3: sampling error</p>
-  <h2 class="hx">Growing trust averages the sampling noise away.</h2>
-  <div class="grow cause">
-    <div class="col">
-      <div class="label ctitle">Analysis</div>
-      <div class="card thm dark anc"><div class="label">Remedy: anchor to the previous model</div>
-        <div class="f">$\min_\theta\ \widehat{\mathcal L}(\theta;D_n)+\lambda_n\,\mathrm{KL}\bigl(p_{\theta_{n-1}}\|\,p_\theta\bigr)$</div>
-        <p>an average with weight $a_n=\tfrac{1}{1+\lambda_n}$ on the batch; trust is $1-a_n$</p>
-        <div class="f">$V_n=(1-fa_n)^2\,V_{n-1}+a_n^2\,V_0$</div></div>
-      <div class="card thm"><div class="label">Constant trust $a_n=a$ &nbsp;(plain retraining: $a=1$)</div>
-        <div class="f">$\text{ESS}\to N\,f(2-fa)/a$</div>
-        <p><span class="lv sat">Saturates</span>; <span class="lv deg">degrades</span> if trust is low.</p></div>
-      <div class="card thm"><div class="label">Growing trust $a_n=f/(1+nf^2)$</div>
-        <div class="f">$\text{ESS}=N(1+nf^2)$</div>
-        <p><span class="lv ok">No collapse</span>: efficiency $\to f$.</p></div>
+  <p class="eyebrow">Sampling error</p>
+  <h2 class="hx">Controlling sampling error through trust</h2>
+  <div class="grow cause s6">
+    <div class="s6c">
+      <div class="card s6b">
+        <div class="sl"><b>Trust</b> $1-a_n$: weight on the previous model</div>
+        <div class="f">$\hat\theta_n^{\,\text{new}}=a_n\,\hat\theta_n+(1-a_n)\,\tilde\theta_{n-1}$</div>
+        <div class="f">$V_n^{\text{new}}=(1-fa_n)^2\,V_{n-1}^{\text{new}}+a_n^2\,V_0$</div>
+      </div>
+      <div class="card s6b ex">
+        <div class="rr"><span><b>Plain training</b>: $\text{ESS}\to Nf(2-f)&lt;N$</span><span class="lv deg">degradation</span></div>
+        <div class="rr"><span><b>Constant trust</b>: $\text{ESS}\to Nf(2-fa)/a$</span><span class="lv sat">saturation</span></div>
+        <div class="rr"><span><b>Growing trust</b>: $\text{ESS}=N(1+nf^2)$</span><span class="lv ok">no collapse</span></div>
+      </div>
+      <div class="card s6b kl">
+        <div class="sl"><b>Language model case</b>: we use KL as an approximation for trust</div>
+        <div class="f">$\theta_n=\arg\min_\theta\;\widehat{\mathcal L}(\theta;D_n)+\lambda_n\,\mathrm{KL}\bigl(p_{\theta_{n-1}}\,\|\,p_\theta\bigr)$</div>
+        <div class="f">$a_n=\dfrac{1}{1+\lambda_n}$</div>
+      </div>
     </div>
     <div class="ph col">
       <div class="label ctitle">Tractable model <span>Gaussian</span></div>
@@ -430,12 +455,10 @@ svg.chart text{font-family:var(--text)}
       <div class="key">
         <div class="it"><span class="sw" style="background:var(--sat)"></span><span>growing anchor</span><span class="lvl sat-t">rises, then stalls</span></div>
         <div class="it"><span class="sw" style="background:var(--deg)"></span><span>no anchor</span><span class="lvl deg-t">degrades</span></div>
-        <div class="it"><span></span><span style="color:var(--ink2)">Why it stalls: the next cause.</span><span></span></div>
       </div>
     </div>
   </div>
-  <div class="note foot">ESS in units of $N$. &nbsp;Solid: measured. &nbsp;Dotted: theory, nothing fitted. &nbsp;Logistic regression agrees with the Gaussian.</div>
-  <aside class="notes">First, sampling error. Plain retraining takes in a full batch of noise every generation, so the noise compounds. The remedy is trust: we anchor each model to its predecessor with a KL penalty, which acts as an average that puts weight a-n on the new batch. With constant trust the lineage saturates, because each batch's noise never averages out, and with too little trust, including plain retraining, it degrades. If trust grows with the evidence, the effective sample size grows in proportion to the data: no collapse. The Gaussian shows exactly this; dotted lines are the theory with nothing fitted. No anchor degrades, a constant anchor saturates, and the growing anchor reaches thirteen N, as predicted. Now the language model: a small GPT on TinyStories, half fresh stories each generation, retrained from scratch. With no anchor it degrades, as the theory predicts. With the growing anchor it improves, but it peaks at one point five N and falls back. Trust is already growing, so something else is wrong.</aside>
+  <aside class="notes">First, sampling error. With an exact copy, the recursion from the last slide is plain training: every generation takes in a full batch of new noise, and the lineage degrades. In a Gaussian it falls to 0.4 N, as predicted. The remedy is trust. Don't replace the previous model with the batch fit; average the two, like a running average, with weight a-n on the batch. Only the fresh share f pulls toward the truth, so each generation removes f times a-n of the old error, and lets in a-n squared of new noise. With constant trust the noise never averages out: saturation. If trust grows with the evidence, the effective sample size grows in proportion to the data: no collapse, thirteen N, on the theory. A network cannot average its weights, so in the language model we use a KL anchor to the previous model as an approximation for trust: its strength lambda sets a-n. In a small GPT on TinyStories, retrained from scratch, no anchor degrades as predicted. The growing anchor improves, but peaks at one point five N and falls back. Trust is already growing, so something else is wrong.</aside>
 </section>
 
 <!-- 7 ─────────────────────────────── CAUSE 2: COPY LOSS -->
@@ -647,14 +670,14 @@ function chart(id,o){
     const pts=s.x.map((x,i)=>s.y[i]==null?null:[X(x),Y(s.y[i])]).filter(Boolean);
     if(s.band){const up=s.x.map((x,i)=>[X(x),Y(s.band[1][i])]),lo=s.x.map((x,i)=>[X(x),Y(s.band[0][i])]).reverse();
       el('polygon',{points:up.concat(lo).map(p=>p.join(',')).join(' '),fill:s.color,opacity:.18,'clip-path':`url(#${id}-clip)`})}
-    el('polyline',{points:pts.map(p=>p.join(',')).join(' '),fill:'none',stroke:s.color,'stroke-width':s.w||3,'stroke-linejoin':'round','stroke-linecap':s.dash?'butt':'round','stroke-dasharray':s.dash||'',opacity:s.op??1,'clip-path':`url(#${id}-clip)`});
-    if(s.dots)pts.forEach(p=>el('circle',{cx:p[0],cy:p[1],r:s.dots,fill:s.color}));
+    el('polyline',{class:s.cls||'','data-at':s.at??'',points:pts.map(p=>p.join(',')).join(' '),fill:'none',stroke:s.color,'stroke-width':s.w||3,'stroke-linejoin':'round','stroke-linecap':s.dash?'butt':'round','stroke-dasharray':s.dash||'',opacity:s.op??1,'clip-path':`url(#${id}-clip)`});
+    if(s.dots)pts.forEach(p=>el('circle',{cx:p[0],cy:p[1],r:s.dots,fill:s.color,'data-at':s.at??''}));
     if(s.label){const last=pts[pts.length-1];labels.push({s,y:Math.max(T+10,Math.min(H-B,last[1]))})}
   });
   labels.sort((a,b)=>a.y-b.y);
   const gap=o.gap||46;
   for(let i=1;i<labels.length;i++)if(labels[i].y-labels[i-1].y<gap)labels[i].y=labels[i-1].y+gap;
-  labels.forEach(l=>{el('text',{x:W-R+12,y:l.y+FS*.3,'font-size':FS+1,'font-weight':600,fill:l.s.labelColor||l.s.color},l.s.label);
+  labels.forEach(l=>{el('text',{class:l.s.cls||'','data-at':l.s.at??'',x:W-R+12,y:l.y+FS*.3,'font-size':FS+1,'font-weight':600,fill:l.s.labelColor||l.s.color},l.s.label);
     if(l.s.sub)el('text',{x:W-R+12,y:l.y+FS*.3+22,'font-size':17,fill:C.ink2},l.s.sub)});
   return {X,Y,el,W,H,L,R,T,B,FS,labels};
 }
@@ -775,10 +798,12 @@ const timed=slides.filter(s=>!['backup','end'].includes(s.dataset.time)).length;
 slides.forEach((s,k)=>{if(k>0&&k<timed){const p=document.createElement('div');p.className='pageno';p.textContent=`${k+1} / ${timed}`;s.appendChild(p)}});
 let i=0, st=0, t0=null;
 const nsteps=s=>+(s.dataset.steps||1);
+/* an element with data-at="k" is shown from step k (0-based) of its slide */
+const at=s=>s.querySelectorAll('[data-at]').forEach(e=>e.classList.toggle('hid',st<+(e.getAttribute('data-at')||0)));
 function fit(){const s=Math.min(innerWidth/1600,innerHeight/900);stage.style.transform=`translate(-50%,-50%) scale(${s})`;}
 function show(n,back){
   i=Math.max(0,Math.min(slides.length-1,n));
-  st=back?nsteps(slides[i])-1:0; slides[i].dataset.step=st;
+  st=back?nsteps(slides[i])-1:0; slides[i].dataset.step=st; at(slides[i]);
   slides.forEach((s,k)=>s.classList.toggle('on',k===i));
   const s=slides[i], isB=s.dataset.time==='backup', isE=s.dataset.time==='end';
   document.getElementById('count').textContent=isE?'Q&A':isB?`backup ${i-timed}`:`${i+1} / ${timed}`;
@@ -787,8 +812,8 @@ function show(n,back){
   document.getElementById('ntext').textContent=(s.querySelector('.notes')||{}).textContent||'';
   history.replaceState(null,'','#'+(i+1));
 }
-function next(){if(st<nsteps(slides[i])-1){slides[i].dataset.step=++st}else show(i+1)}
-function prev(){if(st>0){slides[i].dataset.step=--st}else show(i-1,true)}
+function next(){if(st<nsteps(slides[i])-1){slides[i].dataset.step=++st;at(slides[i])}else show(i+1)}
+function prev(){if(st>0){slides[i].dataset.step=--st;at(slides[i])}else show(i-1,true)}
 addEventListener('keydown',e=>{
   if(['ArrowRight','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();if(!t0)t0=Date.now();next()}
   else if(['ArrowLeft','PageUp','Backspace'].includes(e.key)){e.preventDefault();prev()}
@@ -802,10 +827,12 @@ document.getElementById('next').onclick=()=>{if(!t0)t0=Date.now();next()};
 setInterval(()=>{if(!t0)return;const s=Math.floor((Date.now()-t0)/1000);document.getElementById('clock').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},500);
 addEventListener('resize',fit); fit();
 {const h=location.hash.slice(1).split('.'), k=parseInt(h[1]);  /* #4.3 opens slide 4 at step 3 */
-  show((parseInt(h[0])||1)-1); if(k>1){st=Math.min(k,nsteps(slides[i]))-1;slides[i].dataset.step=st}}
+  show((parseInt(h[0])||1)-1); if(k>1){st=Math.min(k,nsteps(slides[i]))-1;slides[i].dataset.step=st;at(slides[i])}}
 const KX={delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false,ignoredClasses:['notes']};
 window.addEventListener('load',()=>{ if(window.renderMathInElement) document.querySelectorAll('.slide').forEach(s=>renderMathInElement(s,KX));
   /* slide 5: the formula block starts centred in the content area and glides to the top at step 3 */
+  document.querySelectorAll('.mstack').forEach(m=>{const b=m.querySelectorAll('.mb'),H=m.offsetHeight;
+    m.style.setProperty('--dy0',(H-b[1].offsetTop)/2+'px');m.style.setProperty('--dy1',(H-b[2].offsetTop)/2+'px')});
   document.querySelectorAll('.s5').forEach(g=>{const t=g.querySelector('.s5top');t.style.setProperty('--dy',Math.max(0,(g.clientHeight-t.offsetHeight)/2)+'px')});
 });
 </script>
