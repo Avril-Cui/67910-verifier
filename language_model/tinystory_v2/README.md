@@ -292,12 +292,52 @@ Compare with the test NLL of the main model at the same sizes (`reports/tinystor
 | Model | N | 2N | 4N | 8N |
 |---|---|---|---|---|
 | main (8.55M parameters) | 2.211 | 1.953 | 1.756 | 1.610 |
+| larger (24.6M parameters) | 2.199 | 1.943 | 1.739 | 1.567 |
+| difference | 0.012 | 0.009 | 0.017 | 0.044 |
 
 Reading. Fits of the main model at N on three seeds differ by about 0.006 nats (2.211, 2.206, 2.218), so a difference
 of 0.01 to 0.02 says little. The larger model no better than that at every size: capacity does not limit the model at
 these budgets, and a larger network would not shrink the systematic error. Better by a margin that widens with m:
 capacity matters more as data accumulates, and a lineage whose model grows is the next experiment (new blocks whose
 output is initialized to zero leave the function unchanged, so the copy stays exact).
+
+**Result (seed 3100).** The larger model is better at every size, by 0.01 to 0.02 nats up to 4N and by 0.044 at 8N.
+On the main model's curve that is worth 3% more stories at N and 2N, 7% at 4N and 29% at 8N. Its best epoch is 12, 12,
+12 and 19, where the main model's rises from 21 at N to 39 at 4N and 59 at 8N. So capacity limits little in the range
+the 40-generation learner covers (m_eff up to 4.7N) and starts to matter beyond it. Two cautions for the 8N column: one
+seed, and the main model's 8N fit has its best epoch one short of the 60-epoch limit, so it may not have finished
+improving and the difference is an upper bound. At generation 40 the learner (test NLL 1.72) is about 0.17 nats above a
+fit of the main model on the N(1 + n f^2) = 11N stories that the theory credits it with; a model three times larger
+closes 0.02 to 0.04 of a gap of that size in a direct fit. Capacity is not the main limit here.
+
+### The lineage with the larger model (`big`, `config_big_lineage.json`)
+
+One fit says little about a lineage, where gains and losses compound. `big` runs the matched-mask growing anchor
+(`wm_grow`) and its copy-only control (`wmcp`) of the main runs with the larger model, for 20 generations (seed 3100),
+and reads m_eff on the larger model's own curve (`ts2-big-sweep`; the fits train for 12 or 24 epochs, its best epoch
+count at N). The model is large from generation 0 and does not grow: the architecture never changes, so the copy stays
+exact, and any capacity a growing model would add later is there from the start. If capacity controls absorption loss,
+this lineage keeps more of its data than the main one.
+
+```bash
+bash language_model/tinystory_v2/engaging/from_mac.sh launch big    # two chains of 20 fits, one GPU each
+bash language_model/tinystory_v2/engaging/from_mac.sh status big    # finished generations so far
+bash language_model/tinystory_v2/engaging/from_mac.sh fetch big     # reports/tinystory_big_*
+```
+
+Compare m_eff/N with the main model (seed 3100) at the same generation:
+
+| Generation | 1 | 2 | 4 | 6 | 8 | 12 | 16 | 20 |
+|---|---|---|---|---|---|---|---|---|
+| exact-copy theory, 1 + n f^2 | 1.25 | 1.50 | 2.00 | 2.50 | 3.00 | 4.00 | 5.00 | 6.00 |
+| main model `wm_grow` | 1.27 | 1.47 | 1.79 | 2.06 | 2.32 | 2.77 | 3.13 | 3.45 |
+
+Reading. Near the main model's row: capacity does not control absorption loss, and a model that grows would not either.
+Clearly above it and closer to the theory's row (by generation 8, 2.6 or more against 2.32): capacity matters over
+generations although it barely matters in one fit, and a lineage whose model grows is worth building. The control
+should stay at its generation-0 test NLL (an exact copy). The larger model's curve has four sizes from N to 8N, so
+m_eff is blank where a model is below N (the control can be, by a hair) and is interpolated between sizes a factor of
+two apart, which can misplace it by about 2%.
 
 ## What a batch adds, by batch size (`batch0`, `batch6`, `batch`)
 

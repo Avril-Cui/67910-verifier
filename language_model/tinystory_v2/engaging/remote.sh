@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs on Engaging (called by from_mac.sh through ssh; also usable directly after logging in):
-#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|f20|f80|fractions|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|bigsweep|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc|diversity|diagnose|ensemble|memory] [noreuse]
+#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|f20|f80|fractions|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|bigsweep|big|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc|diversity|diagnose|ensemble|memory] [noreuse]
 #   cancel RUN: cancel that run's queued and running jobs (finished generations and checkpoints are kept).
 #   resume RUN [after OTHER]: continue RUN from what it has saved, now or once OTHER's jobs have ended.
 #   launch RUN after OTHER: plan and submit RUN once OTHER's jobs have ended (a recursion run after its sweep).
@@ -253,6 +253,9 @@ case "${2:-predict}" in
   # learning curve at N, 2N, 4N and 8N (seed 3100, the same stories as the main sweep): does more capacity lower the
   # test loss at a fixed amount of real data?
   bigsweep)   CONFIG=language_model/tinystory_v2/config_big.json; RUN=ts2-big-sweep; STAGE=sweep ;;
+  # The matched-mask growing anchor and its copy-only control with that larger model for 20 generations (seed 3100),
+  # read on the larger model's own curve: does more capacity keep the lineage's efficiency from falling?
+  big)        CONFIG=language_model/tinystory_v2/config_big_lineage.json; RUN=ts2-big-f50; SWEEP=ts2-big-sweep ;;
   # What does a fresh batch of 0.125N, 0.25N, 0.5N, N or 2N add to a fixed model in one anchored update (README:
   # batch size)? Fresh stories only, anchor at lambda = m/b for a model worth m stories, so the exact-copy theory gives
   # m + b. batch0 starts from the generation 0 of wm_grow (m = N); batch6 from its generation 6 (m = 2.06N, 40,000 real
@@ -313,7 +316,7 @@ case "${2:-predict}" in
              DATA_DIR=wikitext103-data-v1 ;;
   wikiwarm)  CONFIG=language_model/tinystory_v2/config_wikitext_warm.json; RUN=wt2-warmmatch-f50
              DATA_DIR=wikitext103-data-v1; SWEEP=wt2-sweep ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, warm40, warm40s2, warm40s3, f20, f80, evalmode20, growing20, control20, fig4, warmtune, temperature, kltemp, contexts, epochs, oracles, smallsweep, small, bigsweep, batch0, batch6, batch, level_ref2, level_ref3, level_arch, level_six, level, fixes, level2_ref2, level2_six, level_fresh, levelmore, ewc, constlam, level_recipe, ewc_strong, level_ewc, wikisweep, wikiwarm" >&2; exit 2 ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, warm40, warm40s2, warm40s3, f20, f80, evalmode20, growing20, control20, fig4, warmtune, temperature, kltemp, contexts, epochs, oracles, smallsweep, small, bigsweep, big, batch0, batch6, batch, level_ref2, level_ref3, level_arch, level_six, level, fixes, level2_ref2, level2_six, level_fresh, levelmore, ewc, constlam, level_recipe, ewc_strong, level_ewc, wikisweep, wikiwarm" >&2; exit 2 ;;
 esac
 STAGE="${STAGE:-recursion}"
 export TS_DATA="$HOME/orcd/pool/recursive-lm/${DATA_DIR:-tinystory-data-v1}"
@@ -492,7 +495,7 @@ for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
 PY
     ;;
   *)
-    echo "usage: remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|f20|f80|fractions|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|bigsweep|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc] [noreuse | after OTHER]" >&2
+    echo "usage: remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|f20|f80|fractions|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|bigsweep|big|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc] [noreuse | after OTHER]" >&2
     exit 2
     ;;
 esac

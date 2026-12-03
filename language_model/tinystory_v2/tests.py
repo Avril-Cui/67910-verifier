@@ -149,6 +149,17 @@ class TinyStoryV2Tests(unittest.TestCase):
         self.assertEqual(rows_needed(big, 'sweep'), 80000)
         count = lambda c: sum(p.numel() for p in GPT(model_config(c)).parameters())
         self.assertEqual((count(main), count(big)), (8546816, 24636672))
+        # The lineage with that model: the matched-mask learner and control of the main runs, read on the larger
+        # model's own curve (the sweep must share everything but the recursion-only keys).
+        lineage, warm = (config(Path(__file__).with_name(name))
+                         for name in ('config_big_lineage.json', 'config_warm_matched.json'))
+        self.assertEqual({k: x for k, x in lineage.items() if k not in ('variants', 'generations')},
+                         {k: x for k, x in big.items() if k not in ('variants', 'generations')})
+        self.assertEqual((lineage['variants'], lineage['generations'], lineage['epochs']),
+                         (warm['variants'], warm['generations'], None))
+        check_recursion(dict(lineage, epochs=12))
+        self.assertEqual([t['id'] for t in tasks(lineage, 'recursion')],
+                         ['initial_s3100', 'wmcp_s3100', 'wm_grow_s3100'])
 
     def test_kl_gradient_is_soft_label_cross_entropy(self):
         torch.manual_seed(12)
