@@ -14,6 +14,8 @@
 \usepackage{booktabs}
 \usepackage{multirow}
 \usepackage{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
 
 % Attempt to make hyperref and algorithmic work together better:
 \newcommand{\theHalgorithm}{\arabic{algorithm}}
@@ -108,17 +110,34 @@ After related work (\cref{sec:related}), \cref{sec:setup} defines the setting an
 \section{Setting}
 \label{sec:setup}
 
-Let $P_\star$ be a fixed distribution of real data. Generation~0 fits a model $\widehat P_0$ to $N$ real examples. Every later generation $n\ge1$ trains on a batch of the same size $N$, a fraction $f$ of it fresh real examples, unseen by earlier generations, and the rest synthetic examples sampled from the previous model:
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}[
+      font=\small, >=Stealth,
+      box/.style={draw, rounded corners=2pt, minimum height=0.65cm, minimum width=0.9cm, inner sep=3pt, align=center}]
+    \node[box] (pstar) at (0,1.0) {real data\\[-1pt]$P_\star$};
+    \node[box] (prev)  at (0,-1.0) {previous model\\[-1pt]$\widehat P_{n-1}$};
+    \node[box] (batch) at (3.6,0) {batch $D_n$\\[-1pt]{\scriptsize shuffled}\\[-3pt]{\scriptsize unlabelled}\\[-3pt]{\scriptsize discarded after the fit}};
+    \node[box, very thick] (next) at (6.2,0) {$\widehat P_n$};
+    \draw[->] (pstar.east) -- node[pos=0.45, anchor=south west, font=\scriptsize, inner sep=1pt] {$fN$ fresh} (batch.north west);
+    \draw[->] (prev.east) -- node[pos=0.45, anchor=north west, font=\scriptsize, inner sep=1pt] {$(1-f)N$ synthetic} (batch.south west);
+    \draw[->] (batch) -- node[above, font=\scriptsize] {fit} (next);
+  \end{tikzpicture}
+  \caption{One generation of a lineage. The batch $D_n$ mixes $fN$ fresh real examples with $(1-f)N$ samples from the previous model, and is discarded after the fit. Only the model $\widehat P_n$ is passed on, so it is the lineage's only memory of earlier real data.}
+  \label{fig:setup}
+\end{figure}
+
+A \emph{lineage} is a sequence of models $\widehat P_0,\widehat P_1,\dots$, each trained on a batch that mixes fresh real data with samples from its predecessor (\cref{fig:setup}). Let $P_\star$ be the distribution of real data. Generation~0 fits $\widehat P_0$ to $N$ real examples. Every later generation $n\ge1$ receives a batch of the same size $N$, in which a fraction $f$ are fresh real examples, unseen by earlier generations, and the rest are sampled from the previous model:
 \begin{equation}
-D_n^{\mathrm{real}}\sim P_\star^{\otimes fN},\qquad D_n^{\mathrm{syn}}\sim\widehat P_{n-1}^{\otimes(1-f)N}.
+D_n^{\mathrm{real}}\sim P_\star^{\otimes fN},\qquad D_n^{\mathrm{syn}}\sim\widehat P_{n-1}^{\otimes(1-f)N},
 \label{eq:generation}
 \end{equation}
-Generation $n$ fits $\widehat P_n$ to $D_n^{\mathrm{real}}\cup D_n^{\mathrm{syn}}$. Models do not know what $f$ equals, and the batch carries no labels marking which examples are synthetic. After the fit, the batch is discarded, and no outside system checks or filters the synthetic examples. By generation $n$, the lineage has received $M_n=N(1+fn)$ real examples, but its fit sees only $fN$ of them; the others can reach $\widehat P_n$ only through $\widehat P_{n-1}$.
+where $P^{\otimes k}$ denotes $k$ independent draws from $P$. Generation~$n$ fits $\widehat P_n$ to $D_n=D_n^{\mathrm{real}}\cup D_n^{\mathrm{syn}}$, a batch with \emph{no provenance} (it is shuffled and unlabelled, and the learner does not know $f$), \emph{no verification} (nothing outside the lineage inspects or filters the synthetic examples), and \emph{no archive} (it is discarded after the fit). The previous model is therefore the lineage's only memory of earlier real data.
 
 \section{Levels of Collapse}
 \label{sec:levels}
 
-\paragraph{Effective sample size.} We measure each model by how much real data it is worth \citep{dohmatob2024tale}. We score a model $\widehat P$ by its test loss on real data, $\mathcal L(\widehat P)=\E_{x\sim P_\star}[-\log\widehat P(x)]$. No model does better than $P_\star$ itself, so the \emph{risk} at generation $n$ is the excess test loss, $\mathcal R_n=\E[\mathcal L(\widehat P_n)]-\mathcal L(P_\star)=\E[\KL(P_\star\|\widehat P_n)]$, with the expectation over the data the lineage draws. Let the \emph{learning curve} $\mathcal R_{\mathrm{real}}(m)$ be the risk of the same kind of model trained on $m$ real examples alone. The \emph{effective sample size} (ESS) is the number of real examples at which the learning curve reaches the current risk, and the \emph{efficiency} is its share of the real data received:
+\paragraph{Effective sample size.} By generation~$n$, the lineage has received $M_n=N(1+fn)$ real examples, but generation~$n$ sees only $fN$ of them directly; the rest can reach $\widehat P_n$ only through $\widehat P_{n-1}$. To ask how many of these $M_n$ examples survive, we measure each model by how much real data it is worth \citep{dohmatob2024tale}. We score a model $\widehat P$ by its test loss on real data, $\mathcal L(\widehat P)=\E_{x\sim P_\star}[-\log\widehat P(x)]$. No model does better than $P_\star$ itself, so the \emph{risk} at generation $n$ is the excess test loss, $\mathcal R_n=\E[\mathcal L(\widehat P_n)]-\mathcal L(P_\star)=\E[\KL(P_\star\|\widehat P_n)]$, with the expectation over the data the lineage draws. Let the \emph{learning curve} $\mathcal R_{\mathrm{real}}(m)$ be the risk of the same kind of model trained on $m$ real examples alone. The \emph{effective sample size} (ESS) is the number of real examples at which the learning curve reaches the current risk, and the \emph{efficiency} is its share of the real data received:
 \begin{equation}
 \meff(n)=\mathcal R_{\mathrm{real}}^{-1}(\mathcal R_n),\qquad \eta_n=\frac{\meff(n)}{M_n}.
 \label{eq:ess}
