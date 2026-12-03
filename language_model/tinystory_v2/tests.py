@@ -10,7 +10,7 @@ from torch.nn import functional as F
 
 from .analysis import Curve
 from .common import (BOS, DATA_KEYS, EOS, check_recursion, config, effective_step, file_hash, fresh_rows, growing_meff,
-                     lossy_meff, multiplicity_noise,
+                     lossy_meff, model_config, multiplicity_noise,
                      read, reference_rows, rows_needed, tasks, theory_meff, variant,
                      variant_strength, write)
 from .diversity import precision_recall
@@ -132,6 +132,23 @@ class TinyStoryV2Tests(unittest.TestCase):
         self.assertNotIn('distill_s3101', [t['id'] for t in tasks(many, 'recursion')])
         self.assertIn('kl5_s3101', [t['id'] for t in tasks(many, 'recursion')])
         self.assertEqual(len(tasks(c, 'sweep')), len(c['sweep_sizes']))
+
+    def test_larger_model_sweep(self):
+        """config_big.json: the main configuration with a model about three times larger, for a learning curve only,
+        on the stories the main sweep uses (the order of the stories depends on the seed alone)."""
+        main, big = (config(Path(__file__).with_name(name)) for name in ('config.json', 'config_big.json'))
+        changed = ('layers', 'width', 'heads', 'seeds', 'sweep_sizes', 'variants')
+        self.assertEqual({k: x for k, x in big.items() if k not in changed},
+                         {k: x for k, x in main.items() if k not in changed})
+        self.assertEqual((big['layers'], big['width'], big['heads'], big['variants']), (12, 384, 6, []))
+        self.assertEqual(big['width'] // big['heads'], main['width'] // main['heads'])
+        self.assertEqual((big['seeds'], big['sweep_sizes']), ([3100], [10000, 20000, 40000, 80000]))
+        self.assertIn(3100, main['seeds'])
+        self.assertLessEqual(set(big['sweep_sizes'][:3]), set(main['sweep_sizes']))
+        self.assertEqual([t['id'] for t in tasks(big, 'sweep')], [f'sweep_m{m}_s3100' for m in big['sweep_sizes']])
+        self.assertEqual(rows_needed(big, 'sweep'), 80000)
+        count = lambda c: sum(p.numel() for p in GPT(model_config(c)).parameters())
+        self.assertEqual((count(main), count(big)), (8546816, 24636672))
 
     def test_kl_gradient_is_soft_label_cross_entropy(self):
         torch.manual_seed(12)

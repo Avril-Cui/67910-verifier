@@ -50,8 +50,8 @@ arms from best to worst, while slide 8 colours them by level (fixed bins amber, 
 | # | Slide | Covers | Target |
 |---|---|---|---|
 | 1 | Title | | 0:10 |
-| 2 | Only the model carries data forward | motivation, setting | 0:50 |
-| 3 | Known remedies need something outside the model | related work, open question | 0:45 |
+| 2 | Known remedies need something outside the model | related work, open question | 0:45 |
+| 3 | Only the model carries data forward | motivation, setting | 0:50 |
 | 4 | Measuring collapse in real examples | ESS, efficiency, the four levels | 0:55 |
 | 5 | Decomposing the risk of a lineage | the model of the update, the three causes | 0:45 |
 | 6 | Controlling sampling error through trust | the KL anchor as remedy; analysis, Gaussian, language model from scratch | 0:55 |

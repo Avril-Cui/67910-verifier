@@ -273,6 +273,32 @@ bash language_model/tinystory_v2/engaging/from_mac.sh fetch small               
 Read the result with the curve in hand: if CE(N) − CE(4N) of the small model is only a few hundredths of a nat, m_eff
 is poorly determined and the comparison says little.
 
+## A larger model (`bigsweep`, `config_big.json`)
+
+Would a lineage whose model grows with its data escape absorption loss, as the histogram whose resolution grows does?
+Only if capacity limits the systematic error in the first place. A first check that runs no lineage: the learning
+curve of a model about three times larger (12 layers, width 384, 6 heads: 24.6M parameters; everything else as in
+`config.json`), fitted from scratch with early stopping at N, 2N, 4N and 8N, on the stories the main sweep uses
+(seed 3100; the order of the stories depends on the seed alone).
+
+```bash
+bash language_model/tinystory_v2/engaging/from_mac.sh launch bigsweep   # four fits, two at a time
+bash language_model/tinystory_v2/engaging/from_mac.sh status bigsweep   # the curve so far; check "hit max epochs"
+bash language_model/tinystory_v2/engaging/from_mac.sh fetch bigsweep    # reports/tinystory_bigsweep_curve.json
+```
+
+Compare with the test NLL of the main model at the same sizes (`reports/tinystory_sweepx_curve.json`):
+
+| Model | N | 2N | 4N | 8N |
+|---|---|---|---|---|
+| main (8.55M parameters) | 2.211 | 1.953 | 1.756 | 1.610 |
+
+Reading. Fits of the main model at N on three seeds differ by about 0.006 nats (2.211, 2.206, 2.218), so a difference
+of 0.01 to 0.02 says little. The larger model no better than that at every size: capacity does not limit the model at
+these budgets, and a larger network would not shrink the systematic error. Better by a margin that widens with m:
+capacity matters more as data accumulates, and a lineage whose model grows is the next experiment (new blocks whose
+output is initialized to zero leave the function unchanged, so the copy stays exact).
+
 ## What a batch adds, by batch size (`batch0`, `batch6`, `batch`)
 
 In `oracles`, the anchored learner with only fresh stories ties the archive learner at generation 1 and then adds

@@ -99,7 +99,7 @@ body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased
 .stack{display:flex;flex-direction:column;gap:16px}
 .sym{font:600 54px/1 var(--display);width:54px;text-align:center}
 
-/* ---------- slide 2: what the setting rules out, and why that is realistic ---------- */
+/* ---------- slide 3: what the setting rules out, and why that is realistic ---------- */
 .rules{display:grid;grid-template-columns:200px repeat(3,1fr);column-gap:14px}
 .rules .rl{align-self:center;text-align:right;padding-right:10px;font:600 20px/1.2 var(--display);color:var(--ink2)}
 .rules .rc.top{background:#fff;border-radius:24px 24px 0 0;padding:22px 26px 20px;display:flex;align-items:center;gap:24px;font:600 33px/1.15 var(--display);letter-spacing:-.01em}
@@ -305,40 +305,7 @@ svg.chart text{font-family:var(--text)}
   <aside class="notes">Hi, we're Avril and Joy. Language models are increasingly trained on text written by earlier models. We ask how such a chain of models fails, and what causes each kind of failure.</aside>
 </section>
 
-<!-- 2 ─────────────────────────────── MOTIVATION AND SETTING -->
-<section class="slide band" data-time="0:50">
-  <p class="eyebrow">Motivation and setting</p>
-  <h2 class="hx">Only the model carries data forward.</h2>
-  <p class="lede">Language models increasingly train on text written by earlier models.</p>
-  <div class="grow" style="display:flex;flex-direction:column;justify-content:center;gap:44px">
-    <div class="flow" style="justify-content:center">
-      <div class="node ink">model $p_{\theta_{n-1}}$<span class="sub">generation $n-1$</span></div>
-      <div class="arrow">→</div>
-      <div class="stack" style="gap:12px">
-        <div class="node" style="padding:16px 28px">$(1-f)\,N$ synthetic<span class="sub" style="margin-top:4px">written by generation $n-1$</span></div>
-        <div class="node fresh" style="padding:16px 28px">$f\,N$ fresh<span class="sub" style="margin-top:4px">real data</span></div>
-      </div>
-      <div class="arrow">→</div>
-      <div class="node">train on the mix<span class="sub">then discard the batch</span></div>
-      <div class="arrow">→</div>
-      <div class="node ink">model $p_{\theta_n}$<span class="sub">generation $n$</span></div>
-    </div>
-    <!-- icons: Lucide (lucide.dev), ISC License -->
-    <div class="rules">
-      <div class="rl">Our condition</div>
-      <div class="rc top"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg><i class="x"><svg viewBox="0 0 12 12"><path d="M2.6 2.6l6.8 6.8M9.4 2.6l-6.8 6.8"/></svg></i></span>No archive</div>
-      <div class="rc top"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></svg><i class="x"><svg viewBox="0 0 12 12"><path d="M2.6 2.6l6.8 6.8M9.4 2.6l-6.8 6.8"/></svg></i></span>No labels</div>
-      <div class="rc top"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><i class="x"><svg viewBox="0 0 12 12"><path d="M2.6 2.6l6.8 6.8M9.4 2.6l-6.8 6.8"/></svg></i></span>No verifier</div>
-      <div class="rl">Why it is realistic</div>
-      <div class="rc bot">too costly, or not allowed, to keep</div>
-      <div class="rc bot">hard to spot at web scale</div>
-      <div class="rc bot">it brings in outside information</div>
-    </div>
-  </div>
-  <aside class="notes">Here is the setting. Generation zero trains on N real examples. Every later generation gets the same budget of N: a fraction f is fresh real data, and the rest is written by the previous model. The learner cannot tell which is which, and after training the batch is thrown away. We also rule out the three things known to help: keeping an archive, labelling synthetic text, and checking it with an outside verifier. They are not always available: old data can be too costly to keep, and synthetic text is hard to spot at web scale. So here the model is the only thing that carries data forward, and we can ask what a model alone can retain.</aside>
-</section>
-
-<!-- 3 ─────────────────────────────── RELATED WORK AND THE OPEN QUESTION -->
+<!-- 2 ─────────────────────────────── RELATED WORK AND THE OPEN QUESTION -->
 <section class="slide" data-time="0:45">
   <p class="eyebrow">Related work and the open question</p>
   <h2 class="hx">Known remedies need something outside the model.</h2>
@@ -365,6 +332,39 @@ svg.chart text{font-family:var(--text)}
     </div>
   </div>
   <aside class="notes">What is known? A model retrained on its own samples gets worse every generation: that is model collapse. And there are remedies. Keep all past data, and the error stays bounded. Label the synthetic text, and it levels off. Filter it with a verifier, and it can even improve. But each one needs something outside the model. And nearly all of this work asks one question: does the model get worse? In practice a lineage keeps receiving real data, so one that merely holds its level is also failing: it wastes what it is given. So our question is: with none of these remedies, how much of its real data does a lineage retain, and what causes the rest to be lost?</aside>
+</section>
+
+<!-- 3 ─────────────────────────────── MOTIVATION AND SETTING -->
+<section class="slide band" data-time="0:50">
+  <p class="eyebrow">Motivation and setting</p>
+  <h2 class="hx">Only the model carries data forward.</h2>
+  <p class="lede">Language models increasingly train on text written by earlier models.</p>
+  <div class="grow" style="display:flex;flex-direction:column;justify-content:center;gap:44px">
+    <div class="flow" style="justify-content:center">
+      <div class="node ink">model $p_{\theta_{n-1}}$<span class="sub">generation $n-1$</span></div>
+      <div class="arrow">→</div>
+      <div class="stack" style="gap:12px">
+        <div class="node" style="padding:16px 28px">$(1-f)\,N$ synthetic<span class="sub" style="margin-top:4px">written by generation $n-1$</span></div>
+        <div class="node fresh" style="padding:16px 28px">$f\,N$ fresh<span class="sub" style="margin-top:4px">real data</span></div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="node">train on the mix<span class="sub">then discard the batch</span></div>
+      <div class="arrow">→</div>
+      <div class="node ink">model $p_{\theta_n}$<span class="sub">generation $n$</span></div>
+    </div>
+    <!-- icons: Lucide (lucide.dev), ISC License -->
+    <div class="rules">
+      <div class="rl">Our condition</div>
+      <div class="rc top"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg><i class="x"><svg viewBox="0 0 12 12"><path d="M2.6 2.6l6.8 6.8M9.4 2.6l-6.8 6.8"/></svg></i></span>No archive</div>
+      <div class="rc top"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></svg><i class="x"><svg viewBox="0 0 12 12"><path d="M2.6 2.6l6.8 6.8M9.4 2.6l-6.8 6.8"/></svg></i></span>No labels</div>
+      <div class="rc top"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><i class="x"><svg viewBox="0 0 12 12"><path d="M2.6 2.6l6.8 6.8M9.4 2.6l-6.8 6.8"/></svg></i></span>No verifier</div>
+      <div class="rl">Why?</div>
+      <div class="rc bot">too costly, or not allowed, to keep</div>
+      <div class="rc bot">hard to spot at web scale</div>
+      <div class="rc bot">it brings in outside information</div>
+    </div>
+  </div>
+  <aside class="notes">Here is our setting. Generation zero trains on N real examples. Every later generation gets the same budget of N: a fraction f is fresh real data, and the rest is written by the previous model. The learner cannot tell which is which, and after training the batch is thrown away. And we rule out all three remedies: no archive, no labels on synthetic text, no outside verifier. They are not always available: old data can be too costly to keep, and synthetic text is hard to spot at web scale. So here the model is the only thing that carries data forward, and we can ask what a model alone can retain.</aside>
 </section>
 
 <!-- 4 ─────────────────────────────── ESS AND THE FOUR LEVELS (3 steps: risk, ESS, efficiency) -->
