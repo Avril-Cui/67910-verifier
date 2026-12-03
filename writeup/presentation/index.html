@@ -186,6 +186,9 @@ body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased
 .s6b .rr{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:20px;color:var(--ink2);font-weight:500;white-space:nowrap}
 .s6b .rr b{color:var(--ink);font-weight:600}
 .ex{gap:18px}
+.s6b .nt{font:500 17px var(--text);color:var(--ink2);margin-left:18px}
+.s6b .nt .katex{color:var(--ink2)}
+.s6b.g{background:var(--band)}
 [data-at]{transition:opacity .22s linear}
 .hid{opacity:0!important;pointer-events:none}
 /* ---------- slides 6-8: one cause per slide, as analysis | tractable model | language model ---------- */
@@ -426,11 +429,11 @@ svg.chart text{font-family:var(--text)}
     <div class="s6c">
       <div class="card s6b">
         <div class="sl"><b>Trust</b> $1-a_n$: weight on the previous model</div>
-        <div class="f">$\hat\theta_n^{\,\text{new}}=a_n\,\hat\theta_n+(1-a_n)\,\tilde\theta_{n-1}$</div>
-        <div class="f">$V_n^{\text{new}}=(1-fa_n)^2\,V_{n-1}^{\text{new}}+a_n^2\,V_0$</div>
+        <div class="f">$\theta_n=a_n\,\hat\theta_n+(1-a_n)\,\tilde\theta_{n-1}$</div>
+        <div class="f">$V_n=(1-fa_n)^2\,V_{n-1}+a_n^2\,V_0$<span class="nt">exact copy, $\tau_n=0$</span></div>
       </div>
       <div class="card s6b ex">
-        <div class="rr"><span><b>Plain training</b>: $\text{ESS}\to Nf(2-f)&lt;N$</span><span class="lv deg">degradation</span></div>
+        <div class="rr"><span><b>Plain training</b>, $a_n=1$: $\text{ESS}\to Nf(2-f)$</span><span class="lv deg">degradation</span></div>
         <div class="rr"><span><b>Constant trust</b>: $\text{ESS}\to Nf(2-fa)/a$</span><span class="lv sat">saturation</span></div>
         <div class="rr"><span><b>Growing trust</b>: $\text{ESS}=N(1+nf^2)$</span><span class="lv ok">no collapse</span></div>
       </div>
@@ -461,43 +464,50 @@ svg.chart text{font-family:var(--text)}
   <aside class="notes">First, sampling error. With an exact copy, the recursion from the last slide is plain training: every generation takes in a full batch of new noise, and the lineage degrades. In a Gaussian it falls to 0.4 N, as predicted. The remedy is trust. Don't replace the previous model with the batch fit; average the two, like a running average, with weight a-n on the batch. Only the fresh share f pulls toward the truth, so each generation removes f times a-n of the old error, and lets in a-n squared of new noise. With constant trust the noise never averages out: saturation. If trust grows with the evidence, the effective sample size grows in proportion to the data: no collapse, thirteen N, on the theory. A network cannot average its weights, so in the language model we use a KL anchor to the previous model as an approximation for trust: its strength lambda sets a-n. In a small GPT on TinyStories, retrained from scratch, no anchor degrades as predicted. The growing anchor improves, but peaks at one point five N and falls back. Trust is already growing, so something else is wrong.</aside>
 </section>
 
-<!-- 7 ─────────────────────────────── CAUSE 2: COPY LOSS -->
+<!-- 7 ─────────────────────────────── CAUSE 2: COPY ERROR (same structure as slide 6: what it is; switched on in a Gaussian;
+     the language-model case) -->
 <section class="slide" data-time="1:00">
-  <p class="eyebrow">Cause 2 of 3: copy loss</p>
-  <h2 class="hx">The copy of the previous model must be exact.</h2>
-  <div class="grow cause">
-    <div class="col">
-      <div class="label ctitle">Analysis</div>
-      <div class="card thm"><div class="label">A copy loss that persists, $\tau_n^2\ge\tau^2>0$</div>
-        <div class="f">$\text{ESS}\le N\Bigl(\dfrac{f\sqrt{V_0}}{\tau}+1\Bigr)$</div>
-        <p><span class="lv sat">Saturates</span> under every schedule.</p></div>
-      <div class="card thm"><div class="label">A copy loss that fades as $1/n^2$</div>
-        <p style="margin-top:2px"><span class="lv ok">No collapse.</span></p></div>
-      <div class="card dark thm"><div class="label">The fix in the language model</div>
-        <p style="color:#fff;margin-top:2px">Start from the previous weights, and give the teacher the student's dropout mask. The copy is then a fixed point of training.</p></div>
+  <p class="eyebrow">Copy error</p>
+  <h2 class="hx">Controlling copy error with an exact copy</h2>
+  <div class="grow cause s6">
+    <div class="s6c">
+      <div class="card s6b g">
+        <div class="sl"><b>Copy error</b> $\tau_n^2$: what the new model fails to reproduce</div>
+        <div class="f">$\tilde\theta_{n-1}=\theta_{n-1}+\delta_n,\qquad \tfrac12\mathbb E\|\delta_n\|_H^2=\tau_n^2$</div>
+        <div class="sl">$\delta_n$: from the hand-off, not the batch noise $\xi_n$</div>
+        <div class="f">$V_n=(1-fa_n)^2\bigl(V_{n-1}+\tau_n^2\bigr)+a_n^2\,V_0$</div>
+      </div>
+      <div class="card s6b ex g">
+        <div class="rr"><span><b>Constant</b> $\tau_n^2$, constant trust (tuned to $\tau$)</span><span class="lv sat">saturation</span></div>
+        <div class="rr"><span><b>Constant</b> $\tau_n^2$, growing trust</span><span class="lv deg">degradation</span></div>
+        <div class="rr"><span><b>Fading</b> $\tau_n^2=O(1/n^2)$</span><span class="lv ok">no collapse</span></div>
+      </div>
+      <div class="card s6b g">
+        <div class="sl"><b>Language model case</b>: measure it, then remove it</div>
+        <div class="rr"><span><b>Measure</b>: train on the anchor alone ($a_n=0$)</span></div>
+        <div class="rr"><span><b>Remove</b>: warm start, shared dropout mask</span></div>
+      </div>
     </div>
     <div class="ph col" style="background:var(--band)">
-      <div class="label ctitle">Tractable model <span>Gaussian, injected</span></div>
+      <div class="label ctitle">Tractable model <span>Gaussian</span></div>
       <div class="grow"><svg id="ch-copy" class="chart" role="img" aria-label="Gaussian with injected copy loss, 300 generations: a fading copy loss reaches 10.8N; a constant copy loss of 1 percent saturates at its 2.0N ceiling under the best schedule and degrades to 0.81N under the growing anchor."></svg></div>
       <div class="key">
         <div class="it"><span class="sw" style="background:var(--ok)"></span><span>fades as $1/n^2$</span><span class="lvl ok-t">no collapse</span></div>
-        <div class="it"><span class="sw" style="background:var(--sat)"></span><span>constant 1%, best schedule</span><span class="lvl sat-t">saturates</span></div>
-        <div class="it"><span class="sw" style="background:var(--deg)"></span><span>constant 1%, growing anchor</span><span class="lvl deg-t">degrades</span></div>
+        <div class="it"><span class="sw" style="background:var(--sat)"></span><span>constant trust</span><span class="lvl sat-t">saturates</span></div>
+        <div class="it"><span class="sw" style="background:var(--deg)"></span><span>growing trust</span><span class="lvl deg-t">degrades</span></div>
       </div>
     </div>
     <div class="ph col" style="background:var(--band)">
       <div class="label ctitle">Language model <span>growing anchor</span></div>
-      <div class="grow"><svg id="ch-lm-copy" class="chart" role="img" aria-label="TinyStories, growing anchor, 20 generations: with matched dropout masks the lineage rises to 3.44N; with the standard teacher it saturates near 2N; from scratch it ends at 1.06N. Their copy-only controls end at 1.00N, 0.37N and 0.27N."></svg></div>
+      <div class="grow"><svg id="ch-lm-copy" class="chart" role="img" aria-label="TinyStories, growing anchor, 20 generations: with matched dropout masks the lineage rises to 3.44N; with the standard teacher it saturates near 2N; from scratch it ends at 1.06N."></svg></div>
       <div class="key">
-        <div class="it hd"><span></span><span></span><span>copy-only control</span></div>
-        <div class="it"><span class="sw" style="background:var(--van)"></span><span>warm start, matched masks</span><span class="lvl van-t">1.00N, exact</span></div>
-        <div class="it"><span class="sw" style="background:var(--sat)"></span><span>warm start, standard teacher</span><span class="lvl sat-t">0.37N</span></div>
-        <div class="it"><span class="sw" style="background:var(--sat);opacity:.55"></span><span>from scratch</span><span class="lvl sat-t">0.27N</span></div>
+        <div class="it"><span class="sw" style="background:var(--van)"></span><span>matched masks</span><span class="lvl van-t">exact copy</span></div>
+        <div class="it"><span class="sw" style="background:var(--sat)"></span><span>standard teacher</span><span class="lvl sat-t">saturates</span></div>
+        <div class="it"><span class="sw" style="background:var(--sat);opacity:.55"></span><span>from scratch</span><span class="lvl sat-t">saturates</span></div>
       </div>
     </div>
   </div>
-  <div class="note foot">Copy-only control: train with the anchor alone. An exact copy stays at $1.00N$, and whatever it loses is copy loss.</div>
-  <aside class="notes">That is copy loss. The analysis: if reproducing the previous model loses something every generation, the lineage saturates under every schedule; only a loss that fades fast escapes. In the Gaussian, a copy error of one percent of the starting risk caps the lineage at two N under the best schedule. In the language model we measure it with a copy-only control: train with the anchor alone. An exact copy stays at one N; from scratch it falls to point two seven. Our fix has two parts: start from the previous weights, and give the teacher the student's dropout mask. Standard distillation runs the teacher without dropout, so even an identical student disagrees with it, and that lineage, in amber, still saturates near two N. With matched masks the copy is exact, and the lineage improves through all twenty generations, to three point four four N. The plateau is gone.</aside>
+  <aside class="notes">Second, copy error. The new model has to reproduce its predecessor, and a network trained from scratch cannot do this exactly: the copy it inherits is off by a copy error tau. That error is added to the inherited noise every generation, before the update. In a Gaussian we inject a copy error of known size. This is a different error from the batch's sampling noise: it comes from the hand-off. A constant copy error, of just one percent of the starting risk, caps the lineage: the best you can do is a constant trust, tuned to the error. Growing trust, the remedy from the last slide, is now worse: the lineage leans ever more on a copy that adds error every generation, so it degrades. A copy error that fades fast leaves no collapse. In the language model we measure the copy with a copy-only control: train on the anchor alone, so an exact copy would not move. Trained from scratch, the copy is lossy, and that is why the growing anchor stalled. The fix: start from the previous weights, and give the teacher the student's dropout mask, so the copy is exact. The standard teacher, without dropout, still saturates near two N; with matched masks the lineage improves through all twenty generations, to three point four four N. The plateau is gone.</aside>
 </section>
 
 <!-- 8 ─────────────────────────────── CAUSE 3: ABSORPTION LOSS -->
