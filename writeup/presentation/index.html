@@ -56,6 +56,7 @@ body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased
 .step{flex:1;border-radius:22px 22px 0 0;padding:20px 26px 0;border-top:7px solid;display:flex;flex-direction:column;gap:5px}
 .step b{font:600 30px/1.15 var(--display);letter-spacing:-.01em}
 .step span{font-size:21px;line-height:1.3;color:var(--ink2)}
+.step .fix{color:var(--ink);font-weight:500;margin-top:6px} .step .fix i{font-style:normal}
 .step.deg{background:var(--deg-bg);border-color:var(--deg)} .step.deg b{color:var(--deg)}
 .step.sat{background:var(--sat-bg);border-color:var(--sat)} .step.sat b{color:var(--sat)}
 .step.van{background:var(--van-bg);border-color:var(--van)} .step.van b{color:var(--van)}
@@ -124,6 +125,34 @@ body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased
 /* i and ii each point down to the next level: a short stem with an arrowhead between the badges */
 .lrow.imp::before{content:"";position:absolute;left:18px;width:2px;top:calc(50% + 23px);bottom:calc(-50% + 30px);background:var(--ink3)}
 .lrow.imp::after{content:"";position:absolute;left:13px;bottom:calc(-50% + 23px);border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid var(--ink3)}
+
+/* ---------- slides 6-8: one cause per slide, as analysis | tractable model | language model ---------- */
+.cause{display:grid;grid-template-columns:400px 1fr 1fr;gap:22px;margin-top:22px;min-height:0}
+.cause .col{display:flex;flex-direction:column;gap:14px;min-height:0}
+.cause .ph.col{padding:16px 20px 14px;gap:0}
+.ctitle{font:600 23px/1.2 var(--display);color:var(--ink);margin-bottom:4px}
+.ctitle span{color:var(--ink2);font-weight:500}
+.cause .col>.ctitle{margin-bottom:0;padding:16px 0 0 4px}
+.thm{padding:18px 24px!important;flex:1;display:flex;flex-direction:column;justify-content:center}
+.thm .label{font-size:19px;margin-bottom:6px}
+.thm .f{font-size:26px;margin:4px 0 6px}
+.thm p{font-size:21px!important;line-height:1.36!important;margin:4px 0 0!important}
+.note.foot{text-align:center;margin-top:12px}
+.key .it.hd{font:600 15px/1 var(--text);color:var(--ink2);margin-bottom:-3px}
+.lrow.n .no{background:var(--fill);color:var(--ink)} .lrow.n b{color:var(--ink)}
+/* ---------- slide 9: three measurements ---------- */
+.ev3{padding:30px 32px!important;display:flex;flex-direction:column;justify-content:center}
+.ev3 .label{font-size:24px;color:var(--ink);margin-bottom:16px}
+.ev3 .stat{font-size:70px}
+.ev3 .stat small{font-size:34px}
+.ev3 p{font-size:22px!important;margin-top:18px!important}
+.bars{margin-top:22px;display:flex;flex-direction:column;gap:10px}
+.stack2{display:flex;height:28px;border-radius:8px;overflow:hidden;gap:2px}
+.stack2 i{display:block;height:100%}
+.bars .cap{display:flex;justify-content:space-between;font-size:19px;color:var(--ink2)}
+.bar{display:grid;grid-template-columns:168px 1fr;align-items:center;gap:12px;font-size:19px;color:var(--ink2)}
+.bar .track{height:26px;border-radius:8px;background:var(--fill);overflow:hidden}
+.bar .track i{display:block;height:100%;border-radius:8px}
 
 /* ---------- legend list ---------- */
 .legend{display:flex;flex-direction:column;gap:18px}
@@ -294,48 +323,87 @@ svg.chart text{font-family:var(--text)}
   <aside class="notes">To answer it, we count a model in real samples. Its effective sample size is the number of real examples a plain fit would need to be equally accurate. Its efficiency is that number divided by all the real data the lineage has received. Tracking it gives four levels, sketched here against the real data received. Red is degradation: the lineage ends below where it started. Amber is saturation: it improves, then stops, while real data keep arriving. Blue is vanishing efficiency: it keeps growing, but ever more slowly than its data, so the share it retains goes to zero. Green is no collapse: growth in proportion to the data. Each level of collapse implies the next, and these colours mean the same thing on every slide.</aside>
 </section>
 
-<!-- 5 ─────────────────────────────── ANALYSIS -->
-<section class="slide" data-time="0:55">
-  <p class="eyebrow">Analysis</p>
-  <h2 class="hx">Three causes, one model of the update.</h2>
-  <div class="ph" style="margin-top:24px;text-align:center;padding:22px 24px 18px">
+<!-- 5 ─────────────────────────────── THE MODEL AND THE ANCHOR -->
+<section class="slide" data-time="0:45">
+  <p class="eyebrow">Analysis: one model of the update</p>
+  <h2 class="hx">One update, three ways to lose data.</h2>
+  <div class="ph" style="margin-top:24px;text-align:center;padding:22px 24px 20px">
     <div style="display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;gap:10px 30px;text-align:left">
       <span class="label" style="margin:0;text-align:right">Each generation averages</span><span style="font-size:32px">$\theta_n=a_n\,\hat\theta_{\text{batch}}+(1-a_n)\,\tilde\theta_{n-1}$</span>
       <span class="label" style="margin:0;text-align:right">so its risk is</span><span style="font-size:36px">$\mathcal R_n=B+V_n,\qquad V_n=(1-f a_n)^2\bigl(V_{n-1}+\tau_n^2\bigr)+a_n^2\,V_0$</span>
     </div>
-    <div style="display:flex;justify-content:center;gap:44px;margin-top:14px;font-size:21px;color:var(--ink2)">
-      <span>$1-a_n$: trust in the previous model</span><span>$\tau_n^2$: copy loss</span><span>$B$: systematic error</span><span>$V_n$: noise</span>
+  </div>
+  <div class="grow" style="display:grid;grid-template-columns:1fr 640px;gap:26px;margin-top:22px;min-height:0">
+    <div class="card lvls" style="display:flex;flex-direction:column;justify-content:center">
+      <div class="label" style="margin-bottom:6px">Three causes of collapse</div>
+      <div class="lrow n"><span class="no">1</span><div><b>Trust</b><span>how much weight the previous model gets</span></div><span class="m">$1-a_n$</span></div>
+      <div class="lrow n"><span class="no">2</span><div><b>Copy loss</b><span>what is lost in reproducing the previous model</span></div><span class="m">$\tau_n^2$</span></div>
+      <div class="lrow n"><span class="no">3</span><div><b>Absorption loss</b><span>the systematic error that averaging cannot remove</span></div><span class="m">$B$</span></div>
+      <div class="note" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--hair)">Next, for each cause: the analysis, a tractable model, then the language model.</div>
+    </div>
+    <div class="card dark" style="display:flex;flex-direction:column;justify-content:center;padding:28px 34px">
+      <div class="label">In practice: a KL anchor sets the trust</div>
+      <div style="font-size:24px;margin:8px 0 18px;white-space:nowrap">$\theta_n=\arg\min_\theta\;\widehat{\mathcal L}(\theta;D_n)+\lambda_n\,\mathrm{KL}\bigl(p_{\theta_{n-1}}\,\|\,p_\theta\bigr)$</div>
+      <p style="margin:0;color:#fff;font-size:24px">$a_n=\dfrac{1}{1+\lambda_n}$: a stronger anchor is more trust.</p>
     </div>
   </div>
-  <div class="grow" style="display:flex;flex-direction:column;justify-content:center;gap:16px">
-    <table>
-      <tr><th>Cause</th><th>What goes wrong</th><th>Level</th><th>Removed by</th></tr>
-      <tr><td>Too little trust</td><td>each batch's noise compounds</td><td><span class="lv deg">Degradation</span></td><td>anchor to the previous model</td></tr>
-      <tr><td>Constant trust</td><td>new noise never averages out</td><td><span class="lv sat">Saturation</span></td><td>trust that grows: $a_n\approx 1/(fn)$</td></tr>
-      <tr><td>Copy loss</td><td>the copy adds error every generation</td><td><span class="lv sat">Saturation</span></td><td>an exact copy</td></tr>
-      <tr><td>Absorption loss</td><td>averaging cancels noise, not $B$</td><td><span class="lv van">Vanishing efficiency</span></td><td>open</td></tr>
-    </table>
-    <div class="note" style="text-align:center">With all three removed: ESS $=N(1+nf^2)$, <span class="lv ok">no collapse</span>, efficiency $\to f$. &nbsp;We set trust with a KL anchor to the previous model, $a_n=1/(1+\lambda_n)$.</div>
-  </div>
-  <aside class="notes">Each level has a cause. We model one generation as a weighted average of the fit to its new batch and its copy of the previous model. One minus a-n is its trust in that previous model. The risk then splits into a systematic part, B, and noise, V, which follows this recursion. There are three causes. With too little trust, each batch's noise compounds, and the lineage degrades. With constant trust, new noise never averages out: saturation. So trust has to grow with the evidence. Second, copy loss: if the copy of the predecessor is imperfect, error is added every generation, and no schedule escapes saturation. Third, absorption loss: averaging cancels noise but not systematic error, so efficiency vanishes. In practice we set trust with a KL anchor to the previous model.</aside>
+  <aside class="notes">Each level has a cause, and one model of the update shows all three. A generation is a weighted average of the fit to its new batch and its copy of the previous model. Its risk then splits into a systematic part, B, and noise, V, which follows this recursion. Three things in it can go wrong. Trust: how much weight the previous model gets. Copy loss: what is lost in reproducing it. Absorption loss: the systematic error, which averaging never touches. In practice we set the trust with a KL anchor to the previous model: a stronger anchor is more trust. For each cause we show the analysis, a tractable model, then the language model.</aside>
 </section>
 
-<!-- 6 ─────────────────────────────── TRACTABLE MODELS -->
-<section class="slide band" data-time="0:50">
-  <p class="eyebrow">Test 1: tractable models, ground truth known</p>
-  <h2 class="hx">Switched on alone, each cause produces its level.</h2>
-  <div class="grow" style="display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:24px;min-height:0">
-    <div class="ph" style="padding:18px 20px 16px;display:flex;flex-direction:column">
-      <div class="label" style="color:var(--ink);font-size:23px;margin-bottom:4px">Trust <span style="color:var(--ink2);font-weight:500">in a Gaussian</span></div>
+<!-- 6 ─────────────────────────────── CAUSE 1: TRUST -->
+<section class="slide band" data-time="0:55">
+  <p class="eyebrow">Cause 1 of 3: trust</p>
+  <h2 class="hx">Trust must grow with the evidence.</h2>
+  <div class="grow cause">
+    <div class="col">
+      <div class="label ctitle">Analysis</div>
+      <div class="card thm"><div class="label">Constant trust, $a_n=a$</div>
+        <div class="f">$\text{ESS}\to N\,\dfrac{f(2-fa)}{a}$</div>
+        <p><span class="lv sat">Saturates</span> for every $a$, and <span class="lv deg">degrades</span> when trust is too low.</p></div>
+      <div class="card thm"><div class="label">Growing trust, $a_n=\dfrac{f}{1+nf^2}$</div>
+        <div class="f">$\text{ESS}=N(1+nf^2)$</div>
+        <p><span class="lv ok">No collapse</span>: efficiency $\to f$.</p></div>
+    </div>
+    <div class="ph col">
+      <div class="label ctitle">Tractable model <span>Gaussian</span></div>
       <div class="grow"><svg id="ch-trust" class="chart" role="img" aria-label="Gaussian, 300 generations: a growing anchor reaches 13.1N, a constant anchor saturates at 7.8N, no anchor degrades to 0.40N; each follows its prediction."></svg></div>
       <div class="key">
-        <div class="it"><span class="sw" style="background:var(--ok)"></span><span>trust grows</span><span class="lvl ok-t">no collapse</span></div>
-        <div class="it"><span class="sw" style="background:var(--sat)"></span><span>constant trust</span><span class="lvl sat-t">saturates</span></div>
+        <div class="it"><span class="sw" style="background:var(--ok)"></span><span>growing anchor</span><span class="lvl ok-t">no collapse</span></div>
+        <div class="it"><span class="sw" style="background:var(--sat)"></span><span>constant anchor</span><span class="lvl sat-t">saturates</span></div>
         <div class="it"><span class="sw" style="background:var(--deg)"></span><span>no anchor</span><span class="lvl deg-t">degrades</span></div>
       </div>
     </div>
-    <div class="ph" style="padding:18px 20px 16px;display:flex;flex-direction:column">
-      <div class="label" style="color:var(--ink);font-size:23px;margin-bottom:4px">Copy loss <span style="color:var(--ink2);font-weight:500">injected in a Gaussian</span></div>
+    <div class="ph col">
+      <div class="label ctitle">Language model <span>from scratch</span></div>
+      <div class="grow"><svg id="ch-lm-trust" class="chart" role="img" aria-label="TinyStories from scratch over 20 generations: with no anchor the lineage degrades to 0.66N as predicted; with the growing anchor it rises to 1.52N at generation 4 and then falls back to 1.06N."></svg></div>
+      <div class="key">
+        <div class="it"><span class="sw" style="background:var(--sat)"></span><span>growing anchor</span><span class="lvl sat-t">rises, then stalls</span></div>
+        <div class="it"><span class="sw" style="background:var(--deg)"></span><span>no anchor</span><span class="lvl deg-t">degrades</span></div>
+        <div class="it"><span></span><span style="color:var(--ink2)">Why it stalls: the next cause.</span><span></span></div>
+      </div>
+    </div>
+  </div>
+  <div class="note foot">ESS in units of $N$. &nbsp;Solid: measured. &nbsp;Dotted: theory, nothing fitted. &nbsp;Logistic regression agrees with the Gaussian.</div>
+  <aside class="notes">First, trust. The analysis: with constant trust the lineage saturates, because each batch's noise never averages out, and with too little trust it degrades. If trust grows with the evidence, the effective sample size grows in proportion to the data: no collapse. The Gaussian shows exactly this; dotted lines are the theory with nothing fitted. No anchor degrades, a constant anchor saturates, and the growing anchor reaches thirteen N, as predicted. Now the language model: a small GPT on TinyStories, half fresh stories each generation, retrained from scratch. With no anchor it degrades, as the theory predicts. With the growing anchor it improves, but it peaks at one point five N and falls back. Trust is already growing, so something else is wrong.</aside>
+</section>
+
+<!-- 7 ─────────────────────────────── CAUSE 2: COPY LOSS -->
+<section class="slide" data-time="1:00">
+  <p class="eyebrow">Cause 2 of 3: copy loss</p>
+  <h2 class="hx">The copy of the previous model must be exact.</h2>
+  <div class="grow cause">
+    <div class="col">
+      <div class="label ctitle">Analysis</div>
+      <div class="card thm"><div class="label">A copy loss that persists, $\tau_n^2\ge\tau^2>0$</div>
+        <div class="f">$\text{ESS}\le N\Bigl(\dfrac{f\sqrt{V_0}}{\tau}+1\Bigr)$</div>
+        <p><span class="lv sat">Saturates</span> under every schedule.</p></div>
+      <div class="card thm"><div class="label">A copy loss that fades as $1/n^2$</div>
+        <p style="margin-top:2px"><span class="lv ok">No collapse.</span></p></div>
+      <div class="card dark thm"><div class="label">The fix in the language model</div>
+        <p style="color:#fff;margin-top:2px">Start from the previous weights, and give the teacher the student's dropout mask. The copy is then a fixed point of training.</p></div>
+    </div>
+    <div class="ph col" style="background:var(--band)">
+      <div class="label ctitle">Tractable model <span>Gaussian, injected</span></div>
       <div class="grow"><svg id="ch-copy" class="chart" role="img" aria-label="Gaussian with injected copy loss, 300 generations: a fading copy loss reaches 10.8N; a constant copy loss of 1 percent saturates at its 2.0N ceiling under the best schedule and degrades to 0.81N under the growing anchor."></svg></div>
       <div class="key">
         <div class="it"><span class="sw" style="background:var(--ok)"></span><span>fades as $1/n^2$</span><span class="lvl ok-t">no collapse</span></div>
@@ -343,8 +411,36 @@ svg.chart text{font-family:var(--text)}
         <div class="it"><span class="sw" style="background:var(--deg)"></span><span>constant 1%, growing anchor</span><span class="lvl deg-t">degrades</span></div>
       </div>
     </div>
-    <div class="ph" style="padding:18px 20px 16px;display:flex;flex-direction:column">
-      <div class="label" style="color:var(--ink);font-size:23px;margin-bottom:4px">Absorption loss <span style="color:var(--ink2);font-weight:500">in a histogram</span></div>
+    <div class="ph col" style="background:var(--band)">
+      <div class="label ctitle">Language model <span>growing anchor</span></div>
+      <div class="grow"><svg id="ch-lm-copy" class="chart" role="img" aria-label="TinyStories, growing anchor, 20 generations: with matched dropout masks the lineage rises to 3.44N; with the standard teacher it saturates near 2N; from scratch it ends at 1.06N. Their copy-only controls end at 1.00N, 0.37N and 0.27N."></svg></div>
+      <div class="key">
+        <div class="it hd"><span></span><span></span><span>copy-only control</span></div>
+        <div class="it"><span class="sw" style="background:var(--van)"></span><span>warm start, matched masks</span><span class="lvl van-t">1.00N, exact</span></div>
+        <div class="it"><span class="sw" style="background:var(--sat)"></span><span>warm start, standard teacher</span><span class="lvl sat-t">0.37N</span></div>
+        <div class="it"><span class="sw" style="background:var(--sat);opacity:.55"></span><span>from scratch</span><span class="lvl sat-t">0.27N</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="note foot">Copy-only control: train with the anchor alone. An exact copy stays at $1.00N$, and whatever it loses is copy loss.</div>
+  <aside class="notes">That is copy loss. The analysis: if reproducing the previous model loses something every generation, the lineage saturates under every schedule; only a loss that fades fast escapes. In the Gaussian, a copy error of one percent of the starting risk caps the lineage at two N under the best schedule. In the language model we measure it with a copy-only control: train with the anchor alone. An exact copy stays at one N; from scratch it falls to point two seven. Our fix has two parts: start from the previous weights, and give the teacher the student's dropout mask. Standard distillation runs the teacher without dropout, so even an identical student disagrees with it, and that lineage, in amber, still saturates near two N. With matched masks the copy is exact, and the lineage improves through all twenty generations, to three point four four N. The plateau is gone.</aside>
+</section>
+
+<!-- 8 ─────────────────────────────── CAUSE 3: ABSORPTION LOSS -->
+<section class="slide band" data-time="0:55">
+  <p class="eyebrow">Cause 3 of 3: absorption loss</p>
+  <h2 class="hx">Averaging cannot remove systematic error.</h2>
+  <div class="grow cause">
+    <div class="col">
+      <div class="label ctitle">Analysis</div>
+      <div class="card thm"><div class="label">An update removes noise only</div>
+        <div class="f">$\mathcal R_n=B+\dfrac{V_0}{1+nf^2}$</div>
+        <p>The systematic error $B$ passes through every update unchanged.</p></div>
+      <div class="card thm"><div class="label">The level depends on how fast $B_n$ shrinks</div>
+        <p style="margin-top:2px">Never: <span class="lv sat">saturates</span>.<br>Too slowly: <span class="lv van">efficiency vanishes</span>.<br>As fast as a fit on all the data: <span class="lv ok">no collapse</span>.</p></div>
+    </div>
+    <div class="ph col">
+      <div class="label ctitle">Tractable model <span>histogram</span></div>
       <div class="grow"><svg id="ch-absorb" class="chart" role="img" aria-label="Histogram, 300 generations: a resolution that grows with the evidence reaches 187N, one that grows with its square root reaches 69N with falling efficiency, and a fixed resolution saturates at 10N."></svg></div>
       <div class="key">
         <div class="it"><span class="sw" style="background:var(--ok)"></span><span>bins grow with the data</span><span class="lvl ok-t">no collapse</span></div>
@@ -352,82 +448,50 @@ svg.chart text{font-family:var(--text)}
         <div class="it"><span class="sw" style="background:var(--sat)"></span><span>bins fixed</span><span class="lvl sat-t">saturates</span></div>
       </div>
     </div>
+    <div class="ph col">
+      <div class="label ctitle">Language model <span>with an exact copy</span></div>
+      <div class="grow"><svg id="ch-forty" class="chart" role="img" aria-label="The matched-mask language model over 40 generations reaches 4.67N. It lies between the theory with no absorption loss, which grows linearly, and a learner that only averages, which saturates near 3.6N, and follows the empirical square-root law."></svg></div>
+      <div class="key">
+        <div class="it"><span class="sw" style="background:var(--van)"></span><span>language model</span><span class="lvl van-t">$\eta$: 0.43 to 0.22</span></div>
+        <div class="it"><span class="sw" style="background:repeating-linear-gradient(90deg,var(--sat) 0 3px,transparent 3px 7px)"></span><span>averaging only, theory</span><span class="lvl sat-t">saturates</span></div>
+        <div class="it"><span class="sw" style="background:repeating-linear-gradient(90deg,var(--ink) 0 9px,transparent 9px 13px)"></span><span>$\sqrt{1+2nf^2}$</span><span class="lvl" style="color:var(--ink2)">empirical</span></div>
+      </div>
+    </div>
   </div>
-  <div class="note" style="text-align:center;margin-top:14px">ESS in units of $N$ over 300 generations. &nbsp;Solid: measured. &nbsp;Dotted: theory, nothing fitted. &nbsp;Dashed: ceiling from theory.</div>
-  <aside class="notes">First test: tractable models, where we can switch each cause on alone. Solid lines are measured; dotted lines are the theory with nothing fitted. Left, trust in a Gaussian: no anchor degrades, a constant anchor saturates, and the growing anchor shows no collapse, thirteen N as predicted. Middle, copy loss: we inject a copy error of just one percent of the starting risk. That caps the lineage at two N under the best possible schedule, and under the growing anchor it even degrades. If the copy loss fades, there is no collapse. Right, absorption loss in a histogram: with a fixed resolution it saturates; if the resolution grows too slowly, efficiency vanishes; if it grows with the data, no collapse. Each cause produces exactly its level.</aside>
+  <div class="note foot">ESS in units of $N$. &nbsp;Solid: measured. &nbsp;Black dotted: theory with no absorption loss, $1+nf^2$.</div>
+  <aside class="notes">But it still falls short of the dotted line, and that is the third cause. In the analysis an update only averages, and averaging removes noise: the systematic error passes through unchanged. So the level depends on how fast that error shrinks. Never: saturation. Too slowly: vanishing efficiency. As fast as a fit on all the data: no collapse. A histogram shows all three: fixed bins saturate, bins that grow too slowly lose efficiency, and bins that grow with the data keep pace. Now the language model with its exact copy, over forty generations. It keeps improving, to four point seven N, but ever more slowly. It follows a square-root law, and its efficiency falls from point four three to point two two. That is vanishing efficiency.</aside>
 </section>
 
-<!-- 7 ─────────────────────────────── LANGUAGE MODEL, FROM SCRATCH: COPY LOSS -->
+<!-- 9 ─────────────────────────────── THE EVIDENCE IN THE LANGUAGE MODEL -->
 <section class="slide" data-time="0:50">
-  <p class="eyebrow">Test 2: a language model (TinyStories, 8.6M-parameter GPT, half fresh), retrained from scratch</p>
-  <h2 class="hx">In a language model, copy loss caps the lineage.</h2>
-  <div class="grow" style="display:grid;grid-template-columns:1fr 430px;gap:34px;margin-top:26px;min-height:0">
-    <div class="ph" style="padding:16px 20px 8px"><svg id="ch-scratch" class="chart" role="img" aria-label="TinyStories from scratch over 20 generations. With no anchor the lineage degrades to 0.66N. With the growing anchor it peaks at 1.52N at generation 4 and falls back to 1.06N, under a ceiling of 1.8N. The prediction from the measured copy loss follows it through generation 6."></svg></div>
-    <div style="display:flex;flex-direction:column;justify-content:center;gap:22px">
-      <div class="card"><div class="stat sat-t">1.52<small>N</small></div><div class="stat-l">peak at generation 4, then back to $1.06N$: <span class="lv sat">saturation</span></div></div>
-      <div class="card">
-        <div class="label">Copy-only control</div>
-        <p style="margin-top:0"><b>Train on the anchor alone, with no fresh data.</b> An exact copy would not move, so whatever it loses is copy loss.</p>
-        <p>Put into the recursion with <b>nothing fitted</b>, it predicts the peak.</p>
-      </div>
+  <p class="eyebrow">Cause 3 of 3: the evidence in the language model</p>
+  <h2 class="hx">What remains is systematic error.</h2>
+  <div class="grow" style="display:flex;flex-direction:column;gap:22px;margin-top:26px;min-height:0">
+    <div class="row grow" style="grid-template-columns:repeat(3,1fr);gap:22px">
+      <div class="card ev3"><div class="label">1. Most of the risk is systematic</div>
+        <div class="stat van-t">68<small>%</small></div>
+        <div class="bars"><div class="stack2"><i style="width:32%;background:var(--ink3)"></i><i style="width:68%;background:var(--van)"></i></div>
+          <div class="cap"><span>noise 32%</span><span>systematic error 68%</span></div></div>
+        <p>Measured by averaging three independently trained models.</p></div>
+      <div class="card ev3"><div class="label">2. Updates remove noise, little else</div>
+        <div class="stat van-t">+5 to 7<small>%</small></div>
+        <div class="bars">
+          <div class="bar"><span>theory, noise only</span><div class="track"><i style="width:88%;background:var(--ink3)"></i></div></div>
+          <div class="bar"><span>measured gain</span><div class="track"><i style="width:93.5%;background:var(--van)"></i></div></div></div>
+        <p>Each update gains what removing noise predicts, and barely more.</p></div>
+      <div class="card ev3"><div class="label">3. Same risk, half the gain</div>
+        <div class="stat van-t">0.50 <small>vs 0.96</small></div>
+        <div class="bars">
+          <div class="bar"><span>fit to real data</span><div class="track"><i style="width:96%;background:var(--ink3)"></i></div></div>
+          <div class="bar"><span>our lineage</span><div class="track"><i style="width:50%;background:var(--van)"></i></div></div></div>
+        <p>Stories gained per fresh story, by two models of equal risk.</p></div>
+    </div>
+    <div class="card dark" style="padding:24px 34px;display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:34px">
+      <div class="label" style="margin:0;font-size:22px">Between two limits</div>
+      <p style="margin:0;color:#fff;font-size:26px;line-height:1.35">The model does more than average: it passes the averaging-only ceiling of $3.59N$. But its systematic error shrinks far more slowly than a fit on all its data would, so its efficiency vanishes.</p>
     </div>
   </div>
-  <aside class="notes">Second test: a real network, a small GPT on TinyStories, half fresh stories each generation, retrained from scratch. With no anchor it degrades. With the growing anchor it improves, but it peaks at one point five N at generation four and falls back: saturation. Trust is already growing, so the theory points at the copy. We measure it with a copy-only control: train on the anchor alone, with no fresh data. An exact copy would not move, so whatever it loses is copy loss. Put into the recursion with nothing fitted, that measured loss predicts the rise and the peak, and it gives a ceiling of one point eight N for any schedule.</aside>
-</section>
-
-<!-- 8 ─────────────────────────────── EXACT COPY -->
-<section class="slide band" data-time="0:50">
-  <p class="eyebrow">The fix: start from the previous weights, match the dropout masks</p>
-  <h2 class="hx">An exact copy removes the plateau.</h2>
-  <div class="grow" style="display:grid;grid-template-columns:1fr 470px;gap:34px;margin-top:26px;min-height:0">
-    <div class="ph" style="padding:16px 20px 8px"><svg id="ch-warm" class="chart" role="img" aria-label="TinyStories, growing anchor, 20 generations. With matched dropout masks the lineage rises through all 20 generations to 3.44N on three seeds. With the standard teacher it saturates near 2N, and from scratch it ends at 1.06N. The theory without absorption loss reaches 6N."></svg></div>
-    <div style="display:flex;flex-direction:column;justify-content:center;gap:22px">
-      <div class="card" style="padding:24px 26px">
-        <div class="label">Standard distillation</div>
-        <div class="flow" style="justify-content:center;gap:10px;margin:8px 0 12px">
-          <div class="node sm" style="background:var(--band)">teacher<span class="sub">no dropout</span></div>
-          <div class="sym sat-t">≠</div>
-          <div class="node sm" style="background:var(--band)">student<span class="sub">dropout mask $m$</span></div>
-        </div>
-        <p style="margin:0;text-align:center">The anchor pushes even an exact copy away.</p>
-      </div>
-      <div class="card dark" style="padding:24px 26px">
-        <div class="label">Matched masks</div>
-        <div class="flow" style="justify-content:center;gap:10px;margin:8px 0 12px">
-          <div class="node sm" style="color:var(--ink)">teacher<span class="sub">dropout mask $m$</span></div>
-          <div class="sym">=</div>
-          <div class="node sm" style="color:var(--ink)">student<span class="sub">dropout mask $m$</span></div>
-        </div>
-        <p style="margin:0;text-align:center;color:#fff">The copy is a fixed point of training.</p>
-      </div>
-    </div>
-  </div>
-  <aside class="notes">So we remove the copy loss. Start each generation from its predecessor's weights, so an exact copy exists at the start. That alone is not enough. In standard distillation the teacher runs without dropout while the student has it on, so even an identical student disagrees with its teacher, and the anchor pushes the copy away. That lineage, in amber, saturates near two N. Our fix is to give the teacher the student's dropout mask. Identical weights now give identical outputs, and we prove the copy is a fixed point of training. The lineage, in blue, improves through all twenty generations on three seeds, to three point four four N. The plateau is gone.</aside>
-</section>
-
-<!-- 9 ─────────────────────────────── ABSORPTION LOSS -->
-<section class="slide" data-time="0:55">
-  <p class="eyebrow">The cause that remains: absorption loss</p>
-  <h2 class="hx">It keeps improving, but its efficiency still vanishes.</h2>
-  <div class="grow" style="display:grid;grid-template-columns:1fr 540px;gap:30px;margin-top:26px;min-height:0">
-    <div class="ph" style="padding:16px 20px 8px"><svg id="ch-forty" class="chart" role="img" aria-label="The matched-mask language model over 40 generations reaches 4.67N. It lies between the theory with no absorption loss, which grows linearly, and a learner that only averages, which saturates near 3.6N, and follows the empirical square-root law."></svg></div>
-    <div style="display:flex;flex-direction:column;justify-content:center;gap:20px">
-      <div class="card" style="padding:22px 26px">
-        <div class="label">Efficiency $\eta_n$ at generation 10, 20, 30, 40</div>
-        <div style="font:600 35px/1.1 var(--display);letter-spacing:-.01em;white-space:nowrap" class="van-t">0.43 → 0.31 → 0.26 → 0.22</div>
-        <div class="stat-l" style="margin-top:6px">With no absorption loss it would level off at $f=0.5$.</div>
-      </div>
-      <div class="card" style="padding:22px 26px">
-        <div class="label">Why: averaging cancels noise, not systematic error</div>
-        <div class="ev" style="margin-top:10px;row-gap:14px">
-          <div class="num">68%</div><div class="txt"><b>of the risk is systematic error.</b> <span style="white-space:nowrap">Noise is only 32%.</span></div>
-          <div class="num">5–7%</div><div class="txt"><b>Each update removes the predicted noise,</b> and <span style="white-space:nowrap">only 5–7% more.</span></div>
-          <div class="num">½</div><div class="txt"><b>Same risk, half the gain:</b> 0.50 against 0.96 <span style="white-space:nowrap">per fresh story.</span></div>
-        </div>
-      </div>
-    </div>
-  </div>
-  <aside class="notes">But look at the gap to the dotted line, the theory with no absorption loss. Over forty generations the model keeps improving, to four point seven N, but ever more slowly. It follows a square-root law, and its efficiency falls from point four three to point two two. That is vanishing efficiency. Trust is right and the copy is exact, so the cause that remains is absorption loss, and three measurements support it. Two thirds of this model's risk is systematic error, not noise. Each update removes the noise the theory predicts and only five to seven percent more. And at the same risk, the lineage gains half as much from a batch as a model fit to real data, because it has less noise left to remove.</aside>
+  <aside class="notes">Is systematic error really the cause? Three measurements say so. First, two thirds of this model's risk is systematic, not noise. Second, each update removes the noise the theory predicts and only five to seven percent more. Third, at the same risk, our lineage gains half as much from a batch as a model fit to real data, because it has less noise left to remove. So the model sits between two limits. It does more than average: it passes the ceiling that averaging alone would give, three point six N. But its systematic error shrinks far more slowly than a fit on all its data would, so its efficiency vanishes.</aside>
 </section>
 
 <!-- 10 ─────────────────────────────── IMPLICATIONS -->
@@ -449,7 +513,26 @@ svg.chart text{font-family:var(--text)}
       <div class="card"><div class="label">Limits</div><p style="margin-top:0"><b>One small model, one dataset, 40 generations.</b> The theory explains absorption loss but does not predict how fast it shrinks.</p></div>
     </div>
   </div>
-  <aside class="notes">To sum up: three causes, two remedies, one open problem. An anchor that grows fixes trust. An exact copy fixes copy loss, and took the language model past its plateau. Absorption loss is explained, not solved. For theory, collapse is three problems, not one, and what a lineage can keep is set by its learning-curve exponent; the square-root law still needs a derivation. For practice: grow the anchor, make the copy exact, and keep provenance if you can. Without it, a batch's fresh data is worth only f squared N: one percent of the budget when a tenth of the data is fresh. Our limits: one small model, one dataset, forty generations. Thank you.</aside>
+  <aside class="notes">To sum up: three causes, two remedies, one open problem. An anchor that grows fixes trust. An exact copy fixes copy loss, and took the language model past its plateau. Absorption loss is explained, not solved. For theory, collapse is three problems, not one, and what a lineage can keep is set by its learning-curve exponent; the square-root law still needs a derivation. For practice: grow the anchor, make the copy exact, and keep provenance if you can. Without it, a batch's fresh data is worth only f squared N: one percent of the budget when a tenth of the data is fresh. Our limits: one small model, one dataset, forty generations.</aside>
+</section>
+
+<!-- END ─────────────────────────────── THANK YOU, QUESTIONS (not one of the 10 content slides) -->
+<section class="slide title" data-time="end">
+  <p class="eyebrow">6.7910: Group 3 Final Project Presentation</p>
+  <h1 class="hero" style="font-size:104px">Thank you.</h1>
+  <p class="lede" style="font-size:33px">Questions?</p>
+  <p class="authors" style="margin-top:26px">Avril Cui and Joy Zhuo</p>
+  <div class="stairs" role="img" aria-label="The four levels again, each with its cause and remedy. Degradation: trust too low, fixed by a growing anchor. Saturation: constant trust or copy loss, fixed by a growing anchor and an exact copy. Vanishing efficiency: absorption loss, an open problem. No collapse: the target.">
+    <div class="step deg" style="height:160px"><b>Degradation</b><span>trust too low</span><span class="fix"><i class="yes">✓</i> growing anchor</span></div>
+    <div class="step sat" style="height:216px"><b>Saturation</b><span>constant trust, or copy loss</span><span class="fix"><i class="yes">✓</i> growing anchor</span><span class="fix" style="margin-top:0"><i class="yes">✓</i> exact copy</span></div>
+    <div class="step van" style="height:272px"><b>Vanishing efficiency</b><span>absorption loss</span><span class="fix"><i class="open">open problem</i></span></div>
+    <div class="step ok" style="height:330px"><b>No collapse</b><span>keeps pace with its real data</span></div>
+  </div>
+  <div class="stairs-key">
+    <div class="brace"><span>each level, its cause, and its remedy</span></div>
+    <div class="goal"><span>the target</span></div>
+  </div>
+  <aside class="notes">Thank you. We are happy to take questions.</aside>
 </section>
 
 <!-- ═════════════ BACKUP (not timed, not printed) ═════════════ -->
@@ -478,7 +561,7 @@ svg.chart text{font-family:var(--text)}
   <p class="eyebrow">Backup: paper Figure 2</p>
   <h2 class="hx">The language model, with copy-only controls.</h2>
   <div class="ph grow center" style="margin-top:28px;background:#fff;box-shadow:inset 0 0 0 1px var(--hair)"><img style="max-width:100%;max-height:100%" src="../final/fig_lm_causes.png" alt="Paper Figure 2: copy-only controls, the anchored learners over 20 generations, and the matched-mask learner over 40 generations."></div>
-  <aside class="notes">Panel (a): copy-only controls. With matched masks the control is flat at 1.00, so the copy is exact; with the standard teacher and from scratch it loses ESS every generation. The short lines are one copy-only step from eight of the from-scratch learner's own models; the drop is its copy loss, 0.06 at generation 2 rising to 0.36 at generation 20. Panel (b): the prediction from that copy loss follows the learner through generation 6 and is too pessimistic afterwards (0.44N against 1.06N at generation 20): the control copies its teacher on the teacher's samples only, while the learner's anchor also covers real stories. Panel (c): the learner passes the averaging-only ceiling of 3.59N at generation 22. Ruled out as causes of the shortfall: learning rate, training length and anchor strength.</aside>
+  <aside class="notes">Panel (a): copy-only controls. With matched masks the control is flat at 1.00, so the copy is exact; with the standard teacher and from scratch it loses ESS every generation. The short lines are one copy-only step from eight of the from-scratch learner's own models, on the learner's own batch with the cross-entropy off; the drop is its copy loss, 0.04 at generation 2 rising to 0.22 at generation 20. Panel (b): the prediction from that copy loss has the learner's shape, with the peak at generation 4, but it is too high there (1.68N against 1.52N) and too low later (0.64N against 1.06N at generation 20). The control differs from the learner only in the cross-entropy term, which the recursion treats as independent of the copy. Anchored on the teacher's samples alone, the same step loses more (0.36 at generation 20). Panel (c): the learner passes the averaging-only ceiling of 3.59N at generation 22. Ruled out as causes of the shortfall: learning rate, training length and anchor strength.</aside>
 </section>
 
 </div>
@@ -546,11 +629,15 @@ const DOT='2 7', DASH='9 6';
   ch.el('text',{x:ch.L+12,y:ch.T+22,'font-size':17,fill:C.ink3},'sketch, not data');
 })();
 
-/* slide 6: one cause at a time (paper Figure 1), coloured by level */
+/* slides 6-8: one cause per slide. Left chart: the tractable model (paper Figure 1); right chart: the language
+   model (paper Figure 2). Colours are the levels. */
 (function(){
-  const small={fs:17,L:44,R:70,T:14,B:36,gap:26,xticks:[0,100,200,300]};
-  const t=D.causes.trust, c=D.causes.copy, a=D.causes.absorption;
-  chart('ch-trust',{...small,x:[0,300],y:[0,15],yticks:[0,5,10,15],
+  const small={fs:17,L:44,R:72,T:14,B:36,gap:26};
+  const t=D.causes.trust, c=D.causes.copy, a=D.causes.absorption, m=D.lm, f=m.f;
+  const n20=m.matched.map((_,i)=>i), n40=m.forty.map((_,i)=>i);
+
+  /* slide 6: trust */
+  chart('ch-trust',{...small,x:[0,300],y:[0,15],xticks:[0,100,200,300],yticks:[0,5,10,15],
     series:[
       {x:t.n,y:t.theory,color:C.ink,w:2,dash:DOT},
       {x:t.n,y:t.constant_pred,color:C.sat,w:2,dash:DOT},
@@ -559,7 +646,20 @@ const DOT='2 7', DASH='9 6';
       {x:t.n,y:t.constant,color:C.sat,w:3.5,label:fmtN(end(t.constant))},
       {x:t.n,y:t.none,color:C.deg,w:3.5,label:fmtN(end(t.none))},
     ]});
-  chart('ch-copy',{...small,x:[0,300],y:[0,15],yticks:[0,5,10,15],
+  const g=chart('ch-lm-trust',{...small,x:[0,20],y:[0.4,1.8],xticks:[0,5,10,15,20],yticks:[0.5,1.0,1.5],yfmt:v=>v.toFixed(1),
+    hlines:[{y:1,color:C.ink2,dash:'2 5',w:1.5}],
+    series:[
+      {x:m.refit.map((_,i)=>i),y:m.refit,color:C.deg,w:2,dash:DOT},
+      {x:m.unanchored.map((_,i)=>i),y:m.unanchored,color:C.deg,w:3.5,dots:3},
+      {x:n20,y:m.scratch,color:C.sat,w:3.5,dots:3,label:fmtN(end(m.scratch),2)},
+    ]});
+  const last=m.unanchored.length-1, peak=m.scratch.indexOf(Math.max(...m.scratch));
+  g.el('text',{x:g.X(last)+10,y:g.Y(m.unanchored[last])+6,'font-size':18,'font-weight':600,fill:C.deg},fmtN(m.unanchored[last],2));
+  g.el('text',{x:g.X(peak)-10,y:g.Y(m.scratch[peak])-14,'font-size':17,fill:C.ink2},'peak '+m.scratch[peak].toFixed(2)+'N');
+  g.el('text',{x:g.X(13),y:g.Y(1)+20,'font-size':15,fill:C.ink2},'generation 0');
+
+  /* slide 7: copy loss */
+  chart('ch-copy',{...small,x:[0,300],y:[0,15],xticks:[0,100,200,300],yticks:[0,5,10,15],
     hlines:[{y:c.ceiling,color:C.sat,dash:DASH,w:1.8}],
     series:[
       {x:c.n,y:c.theory,color:C.ink,w:2,dash:DOT},
@@ -569,7 +669,16 @@ const DOT='2 7', DASH='9 6';
       {x:c.n,y:c.best,color:C.sat,w:3.5,label:fmtN(end(c.best))},
       {x:c.n,y:c.growing,color:C.deg,w:3.5,label:fmtN(end(c.growing))},
     ]});
-  chart('ch-absorb',{...small,x:[0,300],y:[0,210],yticks:[0,50,100,150,200],
+  chart('ch-lm-copy',{...small,x:[0,20],y:[0,6.5],xticks:[0,5,10,15,20],yticks:[0,2,4,6],
+    series:[
+      {x:n20,y:n20.map(k=>1+k*f*f),color:C.ink,w:2,dash:DOT},
+      {x:n20,y:m.matched,band:[m.matched_lo,m.matched_hi],color:C.van,w:4,label:fmtN(end(m.matched),2)},
+      {x:n20,y:m.standard,color:C.sat,w:3.5,label:fmtN(end(m.standard),2)},
+      {x:n20,y:m.scratch,color:C.sat,w:3,op:.55,label:fmtN(end(m.scratch),2)},
+    ]});
+
+  /* slide 8: absorption loss */
+  chart('ch-absorb',{...small,x:[0,300],y:[0,210],xticks:[0,100,200,300],yticks:[0,50,100,150,200],
     series:[
       {x:a.n,y:a.theory,color:C.ink,w:2,dash:DOT},
       {x:a.n,y:a.fixed_pred,color:C.sat,w:2,dash:DOT},
@@ -577,43 +686,14 @@ const DOT='2 7', DASH='9 6';
       {x:a.n,y:a.root,color:C.van,w:3.5,label:fmtN(end(a.root))},
       {x:a.n,y:a.fixed,color:C.sat,w:3.5,label:fmtN(end(a.fixed))},
     ]});
-})();
-
-/* slides 7-9: the language model (paper Figure 2) */
-(function(){
-  const m=D.lm, n20=m.matched.map((_,i)=>i), f=m.f;
-  /* slide 7: from scratch. The prediction is Lemma 5.1 driven by the measured copy loss, nothing fitted. */
-  const g=chart('ch-scratch',{x:[0,20],y:[0.3,2.1],xticks:[0,5,10,15,20],yticks:[0.5,1.0,1.5,2.0],yfmt:v=>v.toFixed(1)+'N',xlabel:'generation n',ylabel:'effective sample size',R:214,
-    hlines:[{y:m.ceiling,color:C.sat,dash:DASH,w:2.2,label:'ceiling for any schedule: '+m.ceiling.toFixed(1)+'N',bold:true,lx:9.2},{y:1,color:C.ink2,dash:'2 5',w:1.5}],
+  const al=m.alpha, x=n40.map(k=>k*f*f), avg=x.map(v=>Math.pow((1-al)+al/(1+v),-1/al));
+  chart('ch-forty',{...small,x:[0,40],y:[0,7],xticks:[0,10,20,30,40],yticks:[0,2,4,6],
     series:[
-      {x:m.refit.map((_,i)=>i),y:m.refit,color:C.deg,w:2.2,dash:DOT},
-      {x:n20,y:m.predicted,color:C.sat,w:2.6,dash:DOT,label:'predicted',labelColor:C.ink2,sub:'from measured copy loss'},
-      {x:m.unanchored.map((_,i)=>i),y:m.unanchored,color:C.deg,w:3.5,dots:4},
-      {x:n20,y:m.scratch,color:C.sat,w:5,dots:5,label:'growing anchor',sub:'ends at '+fmtN(end(m.scratch),2)},
-    ],gap:50});
-  g.el('text',{x:g.X(5.2),y:g.Y(end(m.unanchored))+34,'font-size':21,'font-weight':600,fill:C.deg},'no anchor: degrades to '+fmtN(end(m.unanchored)));
-  const peak=m.scratch.indexOf(Math.max(...m.scratch));
-  g.el('text',{x:g.X(peak)-8,y:g.Y(m.scratch[peak])-18,'font-size':19,fill:C.ink2},'peak '+m.scratch[peak].toFixed(2)+'N');
-  g.el('text',{x:g.L+10,y:g.H-g.B-12,'font-size':18,fill:C.ink2},'dotted: the recursion, nothing fitted');
-
-  /* slide 8: an exact copy, 20 generations */
-  chart('ch-warm',{x:[0,20],y:[0,6.5],xticks:[0,5,10,15,20],yticks:[0,1,2,3,4,5,6],yfmt:v=>v+'N',xlabel:'generation n',ylabel:'effective sample size',R:250,
-    series:[
-      {x:n20,y:n20.map(k=>1+k*f*f),color:C.ink,w:2.5,dash:DOT,label:'no absorption loss',sub:'theory, 1 + nf²: 6.0N'},
-      {x:n20,y:m.matched,band:[m.matched_lo,m.matched_hi],color:C.van,w:5.5,label:'matched masks',sub:fmtN(end(m.matched),2)+' ± 0.02, 3 seeds'},
-      {x:n20,y:m.standard,color:C.sat,w:3.5,label:'standard teacher',sub:fmtN(end(m.standard),2)+', saturates'},
-      {x:n20,y:m.scratch,color:C.sat,w:2.5,op:.75,label:'from scratch',sub:fmtN(end(m.scratch),2)},
-    ],gap:52});
-
-  /* slide 9: 40 generations, between the two limits */
-  const n40=m.forty.map((_,i)=>i), al=m.alpha, x=n40.map(k=>k*f*f);
-  const h=chart('ch-forty',{x:[0,40],y:[0,7],xticks:[0,10,20,30,40],yticks:[0,1,2,3,4,5,6,7],yfmt:v=>v+'N',xlabel:'generation n',ylabel:'effective sample size',R:222,
-    series:[
-      {x:n40,y:x.map(v=>1+v),color:C.ink,w:2.5,dash:DOT,label:'no absorption loss',sub:'theory, 1 + nf²'},
-      {x:n40,y:x.map(v=>Math.pow((1-al)+al/(1+v),-1/al)),color:C.sat,w:2.5,dash:DOT,label:'averaging only',sub:'theory: saturates at 3.59N'},
-      {x:n40,y:x.map(v=>Math.sqrt(1+2*v)),color:C.ink,w:2,dash:'10 4 2 4',label:'√(1 + 2nf²)',labelColor:C.ink,sub:'empirical'},
-      {x:n40,y:m.forty,color:C.van,w:5.5,label:'language model',sub:fmtN(end(m.forty),2)+' and rising'},
-    ],gap:52});
+      {x:n40,y:x.map(v=>1+v),color:C.ink,w:2,dash:DOT},
+      {x:n40,y:avg,color:C.sat,w:2.2,dash:DOT,label:fmtN(end(avg),2)},
+      {x:n40,y:x.map(v=>Math.sqrt(1+2*v)),color:C.ink,w:1.8,dash:'9 4'},
+      {x:n40,y:m.forty,color:C.van,w:4,label:fmtN(end(m.forty),2)},
+    ]});
 })();
 
 /* backup: measured learning curve; two learners' measured test loss at the same generation, read across */
@@ -635,24 +715,24 @@ const DOT='2 7', DASH='9 6';
 
 /* ================= deck engine ================= */
 const slides=[...document.querySelectorAll('.slide')], stage=document.getElementById('stage');
-const timed=slides.filter(s=>s.dataset.time!=='backup').length;
+const timed=slides.filter(s=>!['backup','end'].includes(s.dataset.time)).length;  /* the content slides; then one closing slide, then backups */
 slides.forEach((s,k)=>{if(k>0&&k<timed){const p=document.createElement('div');p.className='pageno';p.textContent=`${k+1} / ${timed}`;s.appendChild(p)}});
 let i=0, t0=null;
 function fit(){const s=Math.min(innerWidth/1600,innerHeight/900);stage.style.transform=`translate(-50%,-50%) scale(${s})`;}
 function show(n){
   i=Math.max(0,Math.min(slides.length-1,n));
   slides.forEach((s,k)=>s.classList.toggle('on',k===i));
-  const s=slides[i], isB=s.dataset.time==='backup';
-  document.getElementById('count').textContent=isB?`backup ${i-timed+1}`:`${i+1} / ${timed}`;
+  const s=slides[i], isB=s.dataset.time==='backup', isE=s.dataset.time==='end';
+  document.getElementById('count').textContent=isE?'Q&A':isB?`backup ${i-timed}`:`${i+1} / ${timed}`;
   document.getElementById('bar').style.width=(Math.min(i+1,timed)/timed*100)+'%';
-  document.getElementById('ntime').textContent=isB?'backup':`slide ${i+1}, target ${s.dataset.time}`;
+  document.getElementById('ntime').textContent=isE?'questions':isB?'backup':`slide ${i+1}, target ${s.dataset.time}`;
   document.getElementById('ntext').textContent=(s.querySelector('.notes')||{}).textContent||'';
   history.replaceState(null,'','#'+(i+1));
 }
 addEventListener('keydown',e=>{
   if(['ArrowRight','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();if(!t0)t0=Date.now();show(i+1)}
   else if(['ArrowLeft','PageUp','Backspace'].includes(e.key)){e.preventDefault();show(i-1)}
-  else if(e.key==='Home')show(0); else if(e.key==='End')show(timed-1);
+  else if(e.key==='Home')show(0); else if(e.key==='End')show(timed);
   else if(e.key==='n'||e.key==='N')document.getElementById('notes').classList.toggle('on');
   else if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
   else if(e.key==='t'||e.key==='T'){t0=Date.now()}

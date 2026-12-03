@@ -501,8 +501,8 @@ bash language_model/tinystory_v2/engaging/from_mac.sh fetch copystep    # report
 ```
 
 In each summary, generation 0 is the teacher (the learner's model) and generation 1 the copy. The copy loss of the
-learner's generation KK+1 is the rise of N/m_eff from generation 0 to 1, in units of the generation-0 risk; the
-paper's recursion uses it, interpolated between the measured generations.
+learner's generation KK+1 is the rise of N/m_eff from generation 0 to 1, in units of the generation-0 risk. The
+paper's recursion now uses the `copymix` step of the next section; this one is its "teacher's samples only" row.
 
 **Result (seed 3100).** Copy loss of the learner's generation n, in units of the generation-0 risk:
 
@@ -510,15 +510,14 @@ paper's recursion uses it, interpolated between the measured generations.
 |---|---|---|---|---|---|---|---|---|
 | Model copied, m_eff/N | 1.00 | 1.29 | 1.47 | 1.52 | 1.47 | 1.39 | 1.26 | 1.09 |
 | Its copy, m_eff/N | 1.06 | 1.20 | 1.26 | 1.24 | 1.14 | 1.04 | 0.91 | 0.78 |
-| Copy loss, matched | -0.06 | 0.06 | 0.11 | 0.15 | 0.19 | 0.24 | 0.30 | 0.36 |
+| Copy loss, this step | -0.06 | 0.06 | 0.11 | 0.15 | 0.19 | 0.24 | 0.30 | 0.36 |
 | Copy loss, `control20` lineage | -0.05 | 0.08 | 0.11 | 0.12 | 0.18 | 0.19 | 0.29 | n/a |
 | Copy loss implied by the learner | -0.04 | 0.09 | 0.10 | 0.14 | 0.11 | 0.08 | 0.09 | 0.10 |
 
-The matched copy loss is as large as the control lineage's and keeps growing, so the control's growth is not an
-artifact of its lineage degrading. The recursion with the matched copy loss is within 0.07N of the learner through
-generation 6 and falls to 0.44N at generation 20 (learner: 1.06N). In later generations a copy-only step loses two to
-four times what the learner's own trajectory implies: with a batch of stories to fit, the learner inherits more than
-the anchor alone conveys. `figures/final_lm_causes.py` draws the steps and the prediction.
+This copy loss is as large as the control lineage's and keeps growing, so the control's growth is not an
+artifact of its lineage degrading. The recursion with it is within 0.07N of the learner through generation 6 and
+falls to 0.44N at generation 20 (learner: 1.06N). In later generations this step loses two to four times what the
+learner's own trajectory implies; the next section shows that part of that comes from its contexts.
 
 ## Copy step on the learner's contexts (`copymix`)
 
@@ -548,9 +547,28 @@ bash language_model/tinystory_v2/engaging/from_mac.sh fetch copymix    # reports
 ```
 
 Read each summary as for `copystep`: generation 0 is the teacher, generation 1 the copy, and the copy loss of the
-learner's generation KK+1 is the rise of N/m_eff between them. If it stays near what the learner's trajectory
-implies (about 0.1), the gap in `copystep` came from the contexts; if it stays as large as in `copystep`, it comes
-from the cross-entropy term, which the recursion treats as independent of the copy error.
+learner's generation KK+1 is the rise of N/m_eff between them.
+
+**Result (seed 3100).** This is the matched control of the paper (Section 8.1, Figure 2, Table 6):
+
+| Generation n | 1 | 2 | 4 | 6 | 9 | 12 | 16 | 20 |
+|---|---|---|---|---|---|---|---|---|
+| Model copied, m_eff/N | 1.00 | 1.29 | 1.47 | 1.52 | 1.47 | 1.39 | 1.26 | 1.09 |
+| Its copy, m_eff/N | 1.08 | 1.23 | 1.31 | 1.30 | 1.21 | 1.14 | 1.00 | 0.88 |
+| Copy loss, `copymix` (the learner's batch) | -0.08 | 0.04 | 0.09 | 0.11 | 0.14 | 0.16 | 0.21 | 0.22 |
+| Copy loss, `copystep` (teacher's samples only) | -0.06 | 0.06 | 0.11 | 0.15 | 0.19 | 0.24 | 0.30 | 0.36 |
+| Copy loss implied by the learner | -0.04 | 0.09 | 0.10 | 0.14 | 0.11 | 0.08 | 0.09 | 0.10 |
+| Learner, measured m_eff/N | 1.29 | 1.40 | 1.52 | 1.46 | 1.43 | 1.39 | 1.24 | 1.06 |
+| Recursion from generation 0, `copymix` | 1.33 | 1.52 | 1.68 | 1.62 | 1.38 | 1.14 | 0.84 | 0.64 |
+| Recursion from generation 0, `copystep` | 1.31 | 1.46 | 1.55 | 1.43 | 1.14 | 0.88 | 0.61 | 0.44 |
+
+With the learner's own contexts the copy loss is lower at every generation, by a quarter early and two fifths late,
+so the contexts account for about half of the gap between `copystep` and what the learner's trajectory implies. The
+rest is the cross-entropy term, the only thing in which `copymix` differs from the learner: the learner copies
+slightly worse than this control while its anchor is weak (generations 2 to 6) and better once it is strong. The
+recursion with the `copymix` loss has the learner's shape, with the peak at generation 4, but it is too high there
+(1.68N against 1.52N) and too low later (0.64N against 1.06N at generation 20); the ceiling for its early level
+(0.06) is 2.1N. `figures/final_lm_causes.py` draws these steps and this prediction.
 
 `fresh_start` on a mixed variant (new with these runs) moves the batch's fN fresh stories to
 `order[fresh_start + (n-1) fN : fresh_start + n fN]`, so a run started from generation K of a mixed learner

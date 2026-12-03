@@ -1,0 +1,75 @@
+{
+  "config": {
+    "dataset": "roneneldan/TinyStories",
+    "split_seed": 7910,
+    "tokenizer_stories": 4096,
+    "vocab_size": 8192,
+    "length": 512,
+    "layers": 8,
+    "width": 256,
+    "heads": 4,
+    "dropout": 0.1,
+    "seeds": [
+      3100
+    ],
+    "learning_rate": 0.0003,
+    "weight_decay": 0.1,
+    "warmup_steps": 100,
+    "microbatch": 16,
+    "accumulation": 2,
+    "generation_batch": 256,
+    "eval_batch": 32,
+    "eval_stories": 4096,
+    "checkpoint_steps": 200,
+    "sweep_sizes": [
+      2500,
+      3750,
+      5000,
+      7500,
+      10000,
+      15000,
+      20000,
+      30000,
+      40000
+    ],
+    "max_epochs": 60,
+    "patience": 4,
+    "stories": 10000,
+    "fresh_fraction": 0.5,
+    "generations": 1,
+    "epochs": 21,
+    "baselines": [],
+    "variants": [
+      {
+        "name": "copymixctx2ep2",
+        "lambda": 1,
+        "anchor_factor": 2,
+        "epoch_factor": 2,
+        "fresh": true,
+        "ce": false,
+        "fresh_start": 10000
+      }
+    ]
+  },
+  "sweep": "/orcd/pool/007/avrilcui/recursive-lm/ts2-sweep",
+  "generation0_test_nll": 2.211546444135453,
+  "sweep_ce_at_N": 2.2107288768743905,
+  "methods": {
+    "KL variant copymixctx2ep2 (+2N KL contexts, 2x epochs) [copymixctx2ep2]": {
+      "seeds": 1,
+      "seeds_per_generation": [
+        1,
+        1
+      ],
+      "test_nll": [
+        2.211546444135453,
+        2.181534299360559
+      ],
+      "standard_error": null,
+      "measured_meff_over_N": [
+        0.998217929056187,
+        1.0787435238836376
+      ]
+    }
+  }
+}

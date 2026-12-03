@@ -7,7 +7,9 @@ stories, f = 0.5, growing anchor lambda_n = (1 + n f^2)/f - 1):
   (a) copy-only controls (the anchor alone, no fresh data; an exact copy stays at 1): lineages trained from scratch,
       with a warm start and the standard dropout-free teacher, and with a warm start and matched dropout masks (1 seed
       each); and the matched control: one copy-only step from scratch (open circle) from each of eight models of the
-      from-scratch anchored learner (dots), whose drop is the copy loss of the learner's own next generation;
+      from-scratch anchored learner (dots), trained on that learner's own batch of the next generation (its fresh and
+      synthetic stories, and the extra anchor contexts) with the cross-entropy switched off, so that the anchor is the
+      only loss; the drop is the copy loss of the learner's own next generation;
   (b) the anchored learners over 20 generations: from scratch (2 seeds), warm start with the standard teacher (2 seeds)
       and with matched masks (3 seeds, band: lowest to highest seed), and no anchor from scratch (2 seeds, 12
       generations); dotted in the colour of the from-scratch learner: Lemma 5.1 of the paper driven by the matched
@@ -19,8 +21,9 @@ stories, f = 0.5, growing anchor lambda_n = (1 + n f^2)/f - 1):
 Past 4N (generation 29 on) the test loss is converted with the 6N and 8N fits of reports/tinystory_sweepx_curve.json,
 as in figures/final_lm_40.py. The copy loss of a copy-only step is the rise of N / m_eff from the teacher to the copy.
 Data, nothing is refitted: reports/tinystory_{scratch12,growing20,control20,evalmode20,warmmatch,warmmatch2,warmmatch3,
-warm40}_summary.json, reports/tinystory_copystep{00,01,03,05,08,11,15,19}_summary.json (the matched control) and
-reports/tinystory_sweepx_curve.json.
+warm40}_summary.json, reports/tinystory_copymix{00,01,03,05,08,11,15,19}_summary.json (the matched control),
+reports/tinystory_copystep{...}_summary.json (the same step anchored on the teacher's samples only; printed for the
+appendix table, not drawn) and reports/tinystory_sweepx_curve.json.
 """
 import json
 from pathlib import Path
@@ -61,14 +64,17 @@ def strength(n):
 STEPS = (0, 1, 3, 5, 8, 11, 15, 19)          # generations of the from-scratch learner that a copy-only step starts from
 
 
-def matched_copy_loss(generations=20):
+def matched_copy_loss(generations=20, run='copymix', name='copymixctx2ep2'):
     """Copy loss of the learner's own generations, from one copy-only step each; interpolated in between.
+
+    run 'copymix': the step is anchored on the learner's own batch (the matched control). run 'copystep' (name
+    'distillctx2ep2'): it is anchored on samples of its teacher only.
 
     Returns the loss at generations 1..generations (units of the generation-0 risk) and, per step, the generation of
     the teacher, its m_eff / N and the copy's."""
     steps = []
     for k in STEPS:
-        teacher, copy = method(f'copystep{k:02d}', 'distillctx2ep2')['measured_meff_over_N']
+        teacher, copy = method(f'{run}{k:02d}', name)['measured_meff_over_N']
         steps.append((k, teacher, copy))
     at = np.array([k + 1 for k, _, _ in steps])
     loss = np.array([1 / copy - 1 / teacher for _, teacher, copy in steps])
@@ -191,6 +197,11 @@ show = [1, 4, 6, 12, 17, 20]
 print('controls   ', {k: np.round(v[[1, 4, 12, 17, 20]], 2) for k, v in controls.items()})
 print('matched copy loss at generations', [k + 1 for k, _, _ in steps], ':',
       np.round([1 / copy - 1 / teacher for _, teacher, copy in steps], 3), f' mean over 2-4 (interpolated): {early:.3f}')
+print('   models copied', np.round([teacher for _, teacher, _ in steps], 2), 'copies', np.round([copy for _, _, copy in steps], 2))
+samples_loss, samples_steps = matched_copy_loss(run='copystep', name='distillctx2ep2')
+print("the same step anchored on the teacher's samples only:", np.round([1 / copy - 1 / teacher for _, teacher, copy in samples_steps], 3),
+      'copies', np.round([copy for _, _, copy in samples_steps], 2),
+      'recursion from generation 0', np.round(with_copy_loss(samples_loss)[[k + 1 for k, _, _ in steps]], 2))
 lineage = np.diff(1 / controls['scratch'])
 print('copy loss of the control lineage at the same generations:', np.round(lineage[[k for k, _, _ in steps if k < 17]], 3))
 one = [1 / ((1 - f / (1 + strength(k + 1))) ** 2 * (1 / teacher + 1 / copy - 1 / teacher) + (1 / (1 + strength(k + 1))) ** 2)
@@ -198,6 +209,8 @@ one = [1 / ((1 - f / (1 + strength(k + 1))) ** 2 * (1 / teacher + 1 / copy - 1 /
 print('one step ahead from the learner\'s own model:', np.round(one, 2), 'measured', np.round(scratch[[k + 1 for k, _, _ in steps]], 2))
 print(f'ceiling for that copy loss: {ceiling(early):.2f} N')
 print('from scratch', np.round(scratch[show], 2), f'peak {np.nanmax(scratch):.2f} at {int(np.nanargmax(scratch))}')
+print('predicted at the measured generations', np.round(predicted[[k + 1 for k, _, _ in steps]], 2),
+      'largest gap through 20:', np.abs(predicted - scratch[:len(predicted)]).max().round(3))
 print('predicted   ', np.round(predicted[[1, 4, 6, 12, 17, 20]], 2), f'peak {predicted.max():.2f} at {int(predicted.argmax())};',
       'largest gap through 6:', np.abs(predicted - scratch[:len(predicted)])[:7].max().round(3),
       'through 12:', np.abs(predicted - scratch[:len(predicted)])[:13].max().round(3))
