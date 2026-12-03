@@ -53,8 +53,8 @@ arms from best to worst, while slide 8 colours them by level (fixed bins amber, 
 | 2 | Only the model carries data forward | motivation, setting | 0:50 |
 | 3 | Known remedies need something outside the model | related work, open question | 0:45 |
 | 4 | Measuring collapse in real examples | ESS, efficiency, the four levels | 0:55 |
-| 5 | One update, three ways to lose data | the model of the update, the three causes, the KL anchor | 0:45 |
-| 6 | Trust must grow with the evidence | cause 1: analysis, Gaussian, language model from scratch | 0:55 |
+| 5 | Decomposing the risk of a lineage | the model of the update, the three causes | 0:45 |
+| 6 | Cause 1: sampling error | the KL anchor as remedy; analysis, Gaussian, language model from scratch | 0:55 |
 | 7 | The copy of the previous model must be exact | cause 2: analysis, Gaussian, copy-only controls, matched masks | 1:00 |
 | 8 | Averaging cannot remove systematic error | cause 3: analysis, histogram, 40 generations | 0:55 |
 | 9 | What remains is systematic error | cause 3: three measurements, between two limits | 0:50 |
