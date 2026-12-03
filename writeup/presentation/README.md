@@ -52,7 +52,7 @@ arms from best to worst, while slide 8 colours them by level (fixed bins amber, 
 | 1 | Title | | 0:10 |
 | 2 | Only the model carries data forward | motivation, setting | 0:50 |
 | 3 | Known remedies need something outside the model | related work, open question | 0:45 |
-| 4 | Collapse comes in levels | ESS, efficiency, the four levels | 0:55 |
+| 4 | Measuring collapse in real examples | ESS, efficiency, the four levels | 0:55 |
 | 5 | One update, three ways to lose data | the model of the update, the three causes, the KL anchor | 0:45 |
 | 6 | Trust must grow with the evidence | cause 1: analysis, Gaussian, language model from scratch | 0:55 |
 | 7 | The copy of the previous model must be exact | cause 2: analysis, Gaussian, copy-only controls, matched masks | 1:00 |
