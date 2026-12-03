@@ -138,9 +138,10 @@ body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased
 .slide[data-step="2"] .mstack{transform:none}
 .reveal{opacity:0;transition:opacity .22s linear .15s}
 .slide[data-step="1"] .reveal.s1,.slide[data-step="2"] .reveal.s1,.slide[data-step="2"] .reveal.s2{opacity:1}
-/* slide 5, three steps, fades only except one glide. 0: the fit and the risk, centred. 1: the right-hand side of
-   the risk is replaced by the recursion (R_n = stays). 2: the block glides to the top, each cause takes a colour in
-   the formula and its card fades in. Cause colours are not level colours. */
+/* slide 5, five steps, fades only except one glide. 0: the fit and the risk, centred. 1: the right-hand side of
+   the risk is replaced by the recursion (R_n = stays). 2: the block glides to the top, and the first cause takes its
+   colour in the formula as its card fades in. 3 and 4: the second and the third cause, the same way. Cause colours
+   are not level colours. */
 .s5{position:relative}
 .der{display:grid;grid-template-columns:310px 1fr;width:1330px;align-items:center;gap:18px 34px}
 .der>.swap{text-align:right}
@@ -151,18 +152,21 @@ body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased
 .fr>*+*{margin-left:.28em}
 .st3{display:inline-grid;align-items:baseline}
 .st3>*{grid-area:1/1;opacity:0;transition:opacity .22s linear}
-.slide:not([data-step="1"]):not([data-step="2"]) .st3>.v0,.slide[data-step="1"] .st3>.v1,.slide[data-step="2"] .st3>.v2{opacity:1}
+.slide:not([data-step]) .st3>.v0,.slide[data-step="0"] .st3>.v0,.slide[data-step="1"] .st3>.v1,.slide[data-step="2"] .st3>.v2,.slide[data-step="3"] .st3>.v3,.slide[data-step="4"] .st3>.v4{opacity:1}
 .swap{display:inline-block;position:relative}
 .swap>*{transition:opacity .22s linear}
 .swap>.sb{position:absolute;left:0;top:0;white-space:nowrap;opacity:0}
 .swap[style*="justify-items:end"]>.sb{left:auto;right:0;text-align:right}
-.slide:is([data-step="1"],[data-step="2"]) .swap>.sa{position:absolute;left:0;top:0;white-space:nowrap;opacity:0}
-.slide:is([data-step="1"],[data-step="2"]) .swap[style*="justify-items:end"]>.sa{left:auto;right:0}
-.slide:is([data-step="1"],[data-step="2"]) .swap>.sb{position:static;opacity:1}
+.slide:is([data-step="1"],[data-step="2"],[data-step="3"],[data-step="4"]) .swap>.sa{position:absolute;left:0;top:0;white-space:nowrap;opacity:0}
+.slide:is([data-step="1"],[data-step="2"],[data-step="3"],[data-step="4"]) .swap[style*="justify-items:end"]>.sa{left:auto;right:0}
+.slide:is([data-step="1"],[data-step="2"],[data-step="3"],[data-step="4"]) .swap>.sb{position:static;opacity:1}
 .s5top{flex:none;display:flex;justify-content:center;padding:26px 10px!important;transform:translateY(var(--dy,0px));transition:transform .5s var(--ease)}
-.slide[data-step="2"] .s5top{transform:none}
-.c3{flex:1 1 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:22px;min-height:0;opacity:0;visibility:hidden;transition:opacity .25s linear,visibility 0s .25s}
-.slide[data-step="2"] .c3{opacity:1;visibility:visible;transition:opacity .25s linear .35s,visibility 0s .35s}
+.slide:is([data-step="2"],[data-step="3"],[data-step="4"]) .s5top{transform:none}
+.c3{flex:1 1 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:22px;min-height:0}
+/* the cards come one per step: the first waits for the glide, the others fade straight in */
+.c3 .card{opacity:0;visibility:hidden;transition:opacity .25s linear,visibility 0s .25s}
+.slide:is([data-step="2"],[data-step="3"],[data-step="4"]) .c3 .card:nth-child(1){opacity:1;visibility:visible;transition:opacity .25s linear .35s,visibility 0s .35s}
+.slide:is([data-step="3"],[data-step="4"]) .c3 .card:nth-child(2),.slide[data-step="4"] .c3 .card:nth-child(3){opacity:1;visibility:visible;transition:opacity .25s linear,visibility 0s}
 .c3 .card{display:flex;flex-direction:column;justify-content:center;gap:12px;padding:30px 36px}
 .c3 .card::before{content:"";width:44px;height:6px;border-radius:3px;background:var(--c);margin-bottom:6px}
 .c3 .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
@@ -275,7 +279,7 @@ svg.chart text{font-family:var(--text)}
   .slide{position:relative;inset:auto;width:1600px;height:900px;opacity:1!important;visibility:visible!important;transform:none!important;transition:none;break-after:page;break-inside:avoid}
   .slide[data-time="backup"]{display:none}
   .swap>.sa{position:absolute!important;opacity:0!important} .swap>.sb{position:static!important;opacity:1!important}
-  .st3>*{opacity:0!important} .st3>.v2{opacity:1!important} .hid{opacity:1!important} .s5top{transform:none!important} .c3{opacity:1!important;visibility:visible!important}
+  .st3>*{opacity:0!important} .st3>.v4{opacity:1!important} .hid{opacity:1!important} .s5top{transform:none!important} .c3 .card{opacity:1!important;visibility:visible!important}
   .reveal{opacity:1!important} .mstack{transform:none!important}
   .slide,.slide *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #nav,#bar,#notes{display:none!important}
@@ -395,8 +399,8 @@ svg.chart text{font-family:var(--text)}
   <aside class="notes">To answer it, we count a model in real samples. Its risk is how much worse its test loss is than the true distribution's: its distance from the truth. The learning curve gives the same risk for a model trained on m real examples. [click] Inverting it gives the effective sample size: what the model is worth in real data. [click] Its efficiency is that number divided by all the real data the lineage has received: the share it kept. Tracking it gives four levels, sketched here against the real data received. Red is degradation: the lineage ends below where it started. Amber is saturation: it improves, then stops, while real data keep arriving. Blue is vanishing efficiency: it keeps growing, but ever more slowly than its data, so the share it retains goes to zero. Green is no collapse: growth in proportion to the data. Each level of collapse implies the next, and these colours mean the same thing on every slide.</aside>
 </section>
 
-<!-- 5 ─────────────────────────────── THE MODEL AND THE ANCHOR (2 steps: ingredients, then the recursion) -->
-<section class="slide" data-time="0:45" data-steps="3">
+<!-- 5 ─────────────────────────────── THE MODEL AND THE THREE CAUSES (5 steps: ingredients, the recursion, then one cause per step) -->
+<section class="slide" data-time="0:45" data-steps="5">
   <p class="eyebrow">Analysis</p>
   <h2 class="hx">Decomposing the risk of a lineage</h2>
   <div class="grow s5" style="display:flex;flex-direction:column;margin-top:24px;min-height:0">
@@ -404,8 +408,8 @@ svg.chart text{font-family:var(--text)}
       <div class="der">
         <span class="label">Each generation fits</span><span class="f">$\hat\theta_n=f\,\theta^\star+(1-f)\,\tilde\theta_{n-1}+\xi_n$</span>
         <span class="swap" style="justify-items:end"><span class="label sa">Near the optimum, its risk is</span><span class="label sb">rewritten</span></span>
-        <span class="f fr"><span>$\mathcal R_n=$</span><span class="st3"><span class="v0">$\mathcal L(p_{\hat\theta_n})-\mathcal L(P_\star)\approx B+\tfrac12\|\hat\theta_n-\theta^\star\|_H^2$</span><span class="v1">$B+V_n,\quad V_n=(1-f)^2\bigl(V_{n-1}+\tau_n^2\bigr)+V_0$</span><span class="v2">$\textcolor{#6b9fa8}{B}+V_n,\quad V_n=\textcolor{#8a7aa8}{(1-f)^2}\bigl(V_{n-1}+\textcolor{#c08497}{\tau_n^2}\bigr)+\textcolor{#8a7aa8}{V_0}$</span></span></span>
-        <span></span><span class="k">$\tilde\theta_{n-1}$: copy of the previous model &nbsp;·&nbsp; $\xi_n$: sampling noise &nbsp;·&nbsp; $B$: risk of the best model in the family</span>
+        <span class="f fr"><span>$\mathcal R_n=$</span><span class="st3"><span class="v0">$\mathcal L(p_{\hat\theta_n})-\mathcal L(P_\star)\approx B+\tfrac12\|\hat\theta_n-\theta^\star\|_H^2$</span><span class="v1">$B+V_n,\quad V_n=(1-f)^2\bigl(V_{n-1}+\tau_n^2\bigr)+V_0$</span><span class="v2">$B+V_n,\quad V_n=\textcolor{#8a7aa8}{(1-f)^2}\bigl(V_{n-1}+\tau_n^2\bigr)+\textcolor{#8a7aa8}{V_0}$</span><span class="v3">$B+V_n,\quad V_n=\textcolor{#8a7aa8}{(1-f)^2}\bigl(V_{n-1}+\textcolor{#c08497}{\tau_n^2}\bigr)+\textcolor{#8a7aa8}{V_0}$</span><span class="v4">$\textcolor{#6b9fa8}{B}+V_n,\quad V_n=\textcolor{#8a7aa8}{(1-f)^2}\bigl(V_{n-1}+\textcolor{#c08497}{\tau_n^2}\bigr)+\textcolor{#8a7aa8}{V_0}$</span></span></span>
+        <span></span><span class="k">$\tilde\theta_{n-1}$: copy of the previous model &nbsp;·&nbsp; $\xi_n$: sampling noise &nbsp;·&nbsp; $B$: systematic error, left after averaging</span>
       </div>
     </div>
     <div class="c3">
@@ -414,7 +418,7 @@ svg.chart text{font-family:var(--text)}
       <div class="card" style="--c:#c08497"><div class="top"><span class="no">Cause 2</span><span class="tm">$\tau_n^2$</span></div>
         <b>Copy error</b><span class="ds">what is lost in reproducing the previous model</span></div>
       <div class="card" style="--c:#6b9fa8"><div class="top"><span class="no">Cause 3</span><span class="tm">$B$</span></div>
-        <b>Absorption error</b><span class="ds">what one batch has too little data to learn</span></div>
+        <b>Absorption error</b><span class="ds">what each batch holds but the model fails to learn</span></div>
     </div>
   </div>
   <aside class="notes">Where do these levels come from? Take one generation of plain retraining. Near the optimum, the fit to its mixed batch lands at a mixture: the fresh share f pulls it toward the truth, the synthetic share pulls it toward its copy of the previous model, and finite samples add noise. And near the optimum, risk is a systematic part B plus a quadratic in the parameter error. [click] Substitute one into the other, and the risk is B plus noise V, which follows this recursion: each generation keeps a share of the error it inherits, plus a copy error, and takes in a full batch of new noise. [click] That gives three causes. Sampling error: noise from data, compounding over generations. Copy error: what is lost in reproducing the previous model. Absorption error: what one batch has too little data to learn. For each cause we show the analysis, a tractable model, then the language model.</aside>
