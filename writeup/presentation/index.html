@@ -238,6 +238,25 @@ body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased
 .ev9 .bars{margin-top:36px;gap:14px} .ev9 .stack2{height:38px} .ev9 .bar .track{height:34px}
 .ev9 .bars .cap,.ev9 .bar{font-size:21px} .ev9 .bar{grid-template-columns:186px 1fr}
 .ev9 .ev3 p{font-size:24px!important;margin-top:30px!important;line-height:1.4!important}
+/* slide 9, card 1: the three-run averaging setup */
+.runs{display:flex;align-items:center;gap:8px;margin-top:28px;font-size:19px}
+.runs .chip{padding:6px 12px;border-radius:10px;background:#fff;color:var(--ink);font-weight:500}
+.runs .chip.ink{background:var(--ink);color:#fff}
+.runs .arr{color:var(--ink3);font-size:24px;line-height:1}
+.runs-sub{font-size:18px;color:var(--ink2);margin-top:8px}
+.ev9 .ev3 .runs + .runs-sub + .bars{margin-top:22px}
+.ev9 .ev3 .runs + .runs-sub + .bars .bar{grid-template-columns:118px 1fr}
+.ev9 .ev3{justify-content:flex-start!important;padding-top:44px!important}
+/* slide 9, card 2: two risk predictions and the measured risk */
+.ev-risk .rf{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:10px;font-size:19px;color:var(--ink2);margin-top:4px}
+.ev-risk .rf .eq{font-size:25px;color:var(--ink)}
+.ev-risk .rf + .rf{margin-top:12px}
+.ev-risk .sw{display:block;width:22px;height:0;border-top:4px dotted}
+.ev-risk .sw-noise{border-color:#b08bd0} .ev-risk .sw-b{border-color:var(--van)}
+.ev9 .ev3 p b.big68{font:600 40px/1 var(--display);color:var(--van);letter-spacing:-.01em}
+.ev9 .ev3 p b.big68s{color:var(--van);font-weight:600}
+.stack2.seg i{font-style:normal;display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px}
+.stack2.seg i.gap{background:transparent;border:2px dashed var(--ink3);border-radius:8px;color:var(--ink2);box-sizing:border-box}
 .bars{margin-top:22px;display:flex;flex-direction:column;gap:10px}
 .stack2{display:flex;height:28px;border-radius:8px;overflow:hidden;gap:2px}
 .stack2 i{display:block;height:100%}
@@ -591,16 +610,16 @@ svg.chart text{font-family:var(--text)}
   <div class="grow" style="display:flex;flex-direction:column;gap:22px;margin-top:26px;min-height:0">
     <div class="row grow ev9" style="grid-template-columns:repeat(3,1fr);gap:22px">
       <div class="card ev3"><div class="label">1. Most of the risk is systematic</div>
-        <div class="stat van-t">68<small>%</small></div>
-        <div class="bars"><div class="stack2"><i style="width:32%;background:var(--ink3)"></i><i style="width:68%;background:var(--van)"></i></div>
-          <div class="cap"><span>noise 32%</span><span>systematic error 68%</span></div></div>
-        <p>Measured by averaging three independently trained models.</p></div>
-      <div class="card ev3" data-at="1"><div class="label">2. Updates remove noise, little else</div>
-        <div class="stat van-t">+5 to 7<small>%</small></div>
+        <div class="runs"><span class="chip">run 1</span><span class="chip">run 2</span><span class="chip">run 3</span><span class="arr">→</span><span class="chip ink">average</span></div>
+        <div class="runs-sub">each run: its own data and seed</div>
         <div class="bars">
-          <div class="bar"><span>theory, noise only</span><div class="track"><i style="width:88%;background:var(--ink3)"></i></div></div>
-          <div class="bar"><span>measured gain</span><div class="track"><i style="width:93.5%;background:var(--van)"></i></div></div></div>
-        <p>Each update gains what removing noise predicts, and barely more.</p></div>
+          <div class="bar"><span>one model</span><div class="stack2 seg"><i style="width:67.5%;background:var(--van)">$B$</i><i style="width:32.5%;background:var(--ink3)">$V$</i></div></div>
+          <div class="bar"><span>average</span><div class="stack2 seg"><i style="width:67.5%;background:var(--van)">$B$</i><i style="width:10.8%;background:var(--ink3)"></i><i class="gap" style="width:21.7%">gap</i></div></div></div>
+        <p>Gap $=\tfrac23V=0.233$ nats, so noise is <b>32%</b> of the risk and the remaining <b class="big68">68%</b> is <b class="big68s">systematic error</b>.</p></div>
+      <div class="card ev3 ev-risk" data-at="1"><div class="label" style="white-space:nowrap;letter-spacing:-.015em">2. Risk follows the prediction with $B$</div>
+        <div class="rf"><span class="sw sw-noise"></span><span class="rk">all noise ($B=0$)</span><span class="eq">$\mathcal R_n=\tfrac{\mathcal R_0}{1+nf^2}$</span></div>
+        <div class="rf"><span class="sw sw-b"></span><span class="rk">$B$ present</span><span class="eq">$\mathcal R_n=B+\tfrac{V_0}{1+nf^2}$</span></div>
+        <div class="grow" style="margin-top:14px"><svg id="ch-noise" class="chart" role="img" aria-label="Risk of the language model over 20 generations. Measured risk falls from 1.07 to 0.66. The all-noise prediction falls to 0.18. The prediction with systematic error present falls to 0.78; the measured curve stays close to it, slightly below."></svg></div></div>
       <div class="card ev3" data-at="2"><div class="label">3. Same risk, half the gain</div>
         <div class="stat van-t">0.50 <small>vs 0.96</small></div>
         <div class="bars">
@@ -817,6 +836,18 @@ const DOT='2 7', DASH='9 6';
       {x:n40,y:avg,color:C.sat,w:2.2,dash:DOT},
       {x:n40,y:x.map(v=>Math.sqrt(1+2*v)),color:C.ink,w:1.8,dash:'9 4'},
       {x:n40,y:m.forty,color:C.van,w:4,label:fmtN(end(m.forty),2)},
+    ]});
+})();
+
+/* slide 9, card 2: measured risk (black) against the all-noise prediction and the prediction with B present */
+(function(){
+  const q=D.noise_risk, teal='#6b9fa8', lilac='#b08bd0';
+  chart('ch-noise',{x:[0,20],y:[0,1.1],xticks:[0,10,20],yticks:[0,0.5,1],yfmt:v=>v.toFixed(1),xlabel:'generation n',
+    fs:17,L:72,R:104,T:10,B:64,gap:30,ylabel:'risk (nats)',
+    series:[
+      {x:q.n,y:q.all_noise,color:lilac,w:3,dash:DOT,label:'all noise'},
+      {x:q.n,y:q.with_B,color:teal,w:3,dash:DOT,label:'B present'},
+      {x:q.n,y:q.measured,color:C.ink,w:3.5,label:'measured'},
     ]});
 })();
 
