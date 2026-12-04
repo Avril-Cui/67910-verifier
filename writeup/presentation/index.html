@@ -225,7 +225,7 @@ body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased
 .note.foot{text-align:center;margin-top:12px}
 .key .it.hd{font:600 15px/1 var(--text);color:var(--ink2);margin-bottom:-3px}
 .lrow.n .no{background:var(--fill);color:var(--ink)} .lrow.n b{color:var(--ink)}
-/* ---------- slide 9: three measurements ---------- */
+/* ---------- backup (was slide 9): three measurements ---------- */
 .ev3{padding:30px 32px!important;display:flex;flex-direction:column;justify-content:center}
 .ev3 .label{font-size:24px;color:var(--ink);margin-bottom:16px}
 .ev3 .stat{font-size:70px}
@@ -247,12 +247,6 @@ body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased
 .ev9 .ev3 .runs + .runs-sub + .bars{margin-top:22px}
 .ev9 .ev3 .runs + .runs-sub + .bars .bar{grid-template-columns:118px 1fr}
 .ev9 .ev3{justify-content:flex-start!important;padding-top:44px!important}
-/* slide 9, card 2: two risk predictions and the measured risk */
-.ev-risk .rf{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:10px;font-size:19px;color:var(--ink2);margin-top:4px}
-.ev-risk .rf .eq{font-size:25px;color:var(--ink)}
-.ev-risk .rf + .rf{margin-top:12px}
-.ev-risk .sw{display:block;width:22px;height:0;border-top:4px dotted}
-.ev-risk .sw-noise{border-color:#b08bd0} .ev-risk .sw-b{border-color:var(--van)}
 .ev9 .ev3 p b.big68{font:600 40px/1 var(--display);color:var(--van);letter-spacing:-.01em}
 .ev9 .ev3 p b.big68s{color:var(--van);font-weight:600}
 .stack2.seg i{font-style:normal;display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px}
@@ -603,35 +597,7 @@ svg.chart text{font-family:var(--text)}
   <aside class="notes">However, even with an exact copy, our language model still shows vanishing efficiency, and this is due to the third term in our risk decomposition, absorption loss. For an update, only averages, each one removes a share of the noise, but the systematic error passes through unchanged. So the level depends on how fast that error shrinks, and a scaling law gives the benchmark. If we could keep all the data and fit it directly, risk would fall as n to the minus alpha. The lineage cannot, so its risk falls more slowly: as n to the minus beta, with beta at most alpha. Now, if beta is zero, the systematic error never shrinks, and so the lineage saturates, as with the example of fixed bins in the histogram. If beta has the same order as alpha, there is no collapse, as with bins that keep pace. Those are the two limits, and our language model sits between them, like bins that grow too slowly. Over forty generations, the language model reaches 4.7 N, but ever more slowly: it follows a square-root law, so beta is half of alpha, and its risk falls at only half the exponent.</aside>
 </section>
 
-<!-- 9 ─────────────────────────────── THE EVIDENCE IN THE LANGUAGE MODEL (3 steps: one measurement per step) -->
-<section class="slide" data-time="0:50" data-steps="3">
-  <p class="eyebrow">Cause 3 of 3: the evidence in the language model</p>
-  <h2 class="hx">What remains is systematic error.</h2>
-  <div class="grow" style="display:flex;flex-direction:column;gap:22px;margin-top:26px;min-height:0">
-    <div class="row grow ev9" style="grid-template-columns:repeat(3,1fr);gap:22px">
-      <div class="card ev3"><div class="label">1. Most of the risk is systematic</div>
-        <div class="runs"><span class="chip">run 1</span><span class="chip">run 2</span><span class="chip">run 3</span><span class="arr">→</span><span class="chip ink">average</span></div>
-        <div class="runs-sub">each run: its own data and seed</div>
-        <div class="bars">
-          <div class="bar"><span>one model</span><div class="stack2 seg"><i style="width:67.5%;background:var(--van)">$B$</i><i style="width:32.5%;background:var(--ink3)">$V$</i></div></div>
-          <div class="bar"><span>average</span><div class="stack2 seg"><i style="width:67.5%;background:var(--van)">$B$</i><i style="width:10.8%;background:var(--ink3)"></i><i class="gap" style="width:21.7%">gap</i></div></div></div>
-        <p>Gap $=\tfrac23V=0.233$ nats, so noise is <b>32%</b> of the risk and the remaining <b class="big68">68%</b> is <b class="big68s">systematic error</b>.</p></div>
-      <div class="card ev3 ev-risk" data-at="1"><div class="label" style="white-space:nowrap;letter-spacing:-.015em">2. Risk follows the prediction with $B$</div>
-        <div class="rf"><span class="sw sw-noise"></span><span class="rk">all noise ($B=0$)</span><span class="eq">$\mathcal R_n=\tfrac{\mathcal R_0}{1+nf^2}$</span></div>
-        <div class="rf"><span class="sw sw-b"></span><span class="rk">$B$ present</span><span class="eq">$\mathcal R_n=B+\tfrac{V_0}{1+nf^2}$</span></div>
-        <div class="grow" style="margin-top:14px"><svg id="ch-noise" class="chart" role="img" aria-label="Risk of the language model over 20 generations. Measured risk falls from 1.07 to 0.66. The all-noise prediction falls to 0.18. The prediction with systematic error present falls to 0.78; the measured curve stays close to it, slightly below."></svg></div></div>
-      <div class="card ev3" data-at="2"><div class="label">3. Same risk, half the gain</div>
-        <div class="stat van-t">0.50 <small>vs 0.96</small></div>
-        <div class="bars">
-          <div class="bar"><span>fit to real data</span><div class="track"><i style="width:96%;background:var(--ink3)"></i></div></div>
-          <div class="bar"><span>our lineage</span><div class="track"><i style="width:50%;background:var(--van)"></i></div></div></div>
-        <p>Stories gained per fresh story, by two models of equal risk.</p></div>
-    </div>
-  </div>
-  <aside class="notes">We have three pieces of evidence that absorption loss is present in the language model. First, two-thirds of this model's risk is systematic, not noise. Second, each update removes the noise the theory predicts, and only five to seven percent more. Third, at the same risk, our lineage gains half as much from a batch as a model fit to real data, because it has less noise left to remove.</aside>
-</section>
-
-<!-- 10 ─────────────────────────────── IMPLICATIONS AND LIMITATIONS -->
+<!-- 9 ─────────────────────────────── IMPLICATIONS AND LIMITATIONS -->
 <section class="slide band" data-time="0:50">
   <p class="eyebrow">Implications and limitations</p>
   <h2 class="hx">Two errors controlled, one still open.</h2>
@@ -653,7 +619,7 @@ svg.chart text{font-family:var(--text)}
   <aside class="notes">To sum up, we looked into model collapse and measured its levels by how much of its real data a lineage can effectively leverage. Sampling error is the propagation of error introduced from noisy real and synthetic data, and copy error is introduced from a new model failing to learn the complete distribution from its predecessor's outputs. Controlling these two errors in our experiment brings the lineage beyond the plateau. The remaining error, absorption loss, makes a lineage learn at a slower exponent than a fit on all its data. For practice, we provide mathematical derivations of how these errors propagate, providing useful directions for future methods to avoid model collapse. And two things remain open. The theory does not yet predict how fast absorption loss shrinks, so the square-root law we observe is empirical. And our evidence is one small model on one dataset, so larger models and other data are the next tests.</aside>
 </section>
 
-<!-- END ─────────────────────────────── THANK YOU, QUESTIONS (not one of the 10 content slides) -->
+<!-- END ─────────────────────────────── THANK YOU, QUESTIONS (not one of the 9 content slides) -->
 <section class="slide title" data-time="end">
   <p class="eyebrow">6.7910: Group 3 Final Project Presentation</p>
   <h1 class="hero" style="font-size:104px">Thank you.</h1>
@@ -673,6 +639,35 @@ svg.chart text{font-family:var(--text)}
 </section>
 
 <!-- ═════════════ BACKUP (not timed, not printed) ═════════════ -->
+<section class="slide" data-time="backup" data-steps="3">
+  <p class="eyebrow">Backup: the evidence for systematic error</p>
+  <h2 class="hx">What remains is systematic error.</h2>
+  <div class="grow" style="display:flex;flex-direction:column;gap:22px;margin-top:26px;min-height:0">
+    <div class="row grow ev9" style="grid-template-columns:repeat(3,1fr);gap:22px">
+      <div class="card ev3"><div class="label">1. Most of the risk is systematic</div>
+        <div class="runs"><span class="chip">run 1</span><span class="chip">run 2</span><span class="chip">run 3</span><span class="arr">→</span><span class="chip ink">average</span></div>
+        <div class="runs-sub">each run: its own data and seed</div>
+        <div class="bars">
+          <div class="bar"><span>one model</span><div class="stack2 seg"><i style="width:67.5%;background:var(--van)">$B$</i><i style="width:32.5%;background:var(--ink3)">$V$</i></div></div>
+          <div class="bar"><span>average</span><div class="stack2 seg"><i style="width:67.5%;background:var(--van)">$B$</i><i style="width:10.8%;background:var(--ink3)"></i><i class="gap" style="width:21.7%">gap</i></div></div></div>
+        <p>Gap $=\tfrac23V=0.233$ nats, so noise is <b>32%</b> of the risk and the remaining <b class="big68">68%</b> is <b class="big68s">systematic error</b>.</p></div>
+      <div class="card ev3" data-at="1"><div class="label">2. Updates remove noise, little else</div>
+        <div class="stat van-t">+5 to 7<small>%</small></div>
+        <div class="bars">
+          <div class="bar"><span>theory, noise only</span><div class="track"><i style="width:88%;background:var(--ink3)"></i></div></div>
+          <div class="bar"><span>measured gain</span><div class="track"><i style="width:93.5%;background:var(--van)"></i></div></div></div>
+        <p>Each update gains what removing noise predicts, and barely more.</p></div>
+      <div class="card ev3" data-at="2"><div class="label">3. Same risk, half the gain</div>
+        <div class="stat van-t">0.50 <small>vs 0.96</small></div>
+        <div class="bars">
+          <div class="bar"><span>fit to real data</span><div class="track"><i style="width:96%;background:var(--ink3)"></i></div></div>
+          <div class="bar"><span>our lineage</span><div class="track"><i style="width:50%;background:var(--van)"></i></div></div></div>
+        <p>Stories gained per fresh story, by two models of equal risk.</p></div>
+    </div>
+  </div>
+  <aside class="notes">We have three pieces of evidence that absorption loss is present in the language model. First, two-thirds of this model's risk is systematic, not noise. Second, each update removes the noise the theory predicts, and only five to seven percent more. Third, at the same risk, our lineage gains half as much from a batch as a model fit to real data, because it has less noise left to remove.</aside>
+</section>
+
 <section class="slide" data-time="backup">
   <p class="eyebrow">Backup: how the ESS is measured</p>
   <h2 class="hx">Count a model in real samples.</h2>
@@ -703,7 +698,7 @@ svg.chart text{font-family:var(--text)}
 
 </div>
 
-<div id="nav"><button id="prev" aria-label="Previous">‹</button><span id="count">1 / 10</span><button id="next" aria-label="Next">›</button></div>
+<div id="nav"><button id="prev" aria-label="Previous">‹</button><span id="count">1 / 9</span><button id="next" aria-label="Next">›</button></div>
 <div id="notes"><div class="t"><span id="ntime"></span><span id="clock">00:00</span></div><div id="ntext"></div></div>
 
 <script>
@@ -836,18 +831,6 @@ const DOT='2 7', DASH='9 6';
       {x:n40,y:avg,color:C.sat,w:2.2,dash:DOT},
       {x:n40,y:x.map(v=>Math.sqrt(1+2*v)),color:C.ink,w:1.8,dash:'9 4'},
       {x:n40,y:m.forty,color:C.van,w:4,label:fmtN(end(m.forty),2)},
-    ]});
-})();
-
-/* slide 9, card 2: measured risk (black) against the all-noise prediction and the prediction with B present */
-(function(){
-  const q=D.noise_risk, teal='#6b9fa8', lilac='#b08bd0';
-  chart('ch-noise',{x:[0,20],y:[0,1.1],xticks:[0,10,20],yticks:[0,0.5,1],yfmt:v=>v.toFixed(1),xlabel:'generation n',
-    fs:17,L:72,R:104,T:10,B:64,gap:30,ylabel:'risk (nats)',
-    series:[
-      {x:q.n,y:q.all_noise,color:lilac,w:3,dash:DOT,label:'all noise'},
-      {x:q.n,y:q.with_B,color:teal,w:3,dash:DOT,label:'B present'},
-      {x:q.n,y:q.measured,color:C.ink,w:3.5,label:'measured'},
     ]});
 })();
 

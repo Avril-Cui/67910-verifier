@@ -184,6 +184,13 @@ class TinyStoryV2Tests(unittest.TestCase):
             self.assertAlmostEqual(learner, shared / 3, delta=shared / 20)   # the learner keeps a third of the shared rate
             check_recursion(dict(c, epochs=40))
             self.assertEqual(count(c), parameters)
+            # The quick version: one seed (3100) of the learner and of its control.
+            one = config(Path(__file__).with_name(name.replace('.json', '1.json')))
+            self.assertEqual({k: x for k, x in one.items() if k not in ('seeds', 'variants')},
+                             {k: x for k, x in c.items() if k not in ('seeds', 'variants')})
+            self.assertEqual((one['seeds'], one['variants']), ([3100], [dict(v, seeds=[3100]) for v in c['variants']]))
+            check_recursion(dict(one, epochs=40))
+            self.assertEqual([t['id'] for t in tasks(one, 'recursion')], ['initial_s3100', 'wmcp_s3100', 'wm_grow_s3100'])
 
     def test_kl_gradient_is_soft_label_cross_entropy(self):
         torch.manual_seed(12)

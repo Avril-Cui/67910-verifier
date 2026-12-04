@@ -354,19 +354,23 @@ read on the learning curve of its own size. With the main model and the larger o
 | main (`warmmatch`) | 8 layers, width 256 | 8.55M | 3e-4 / 1e-4 | `sweep` |
 | `big` | 12 layers, width 384 | 24.6M | 3e-4 / 1e-4 | `bigsweep` |
 
+`size2m1` and `size4m1` are the quick versions of `size2m` and `size4m`: one seed (3100) of the learner and of its
+control, so two chains of 15 generations per size, and one generation 0 instead of three (an account limited to two
+GPUs needs more than a day for the two-seed versions). `status sizes` and `fetch sizes` read the quick versions.
+
 `small15` continues the 8-generation run `small` (it copies generations 0-8 and trains 9-15). The two new sizes use the
 small model's configuration (one microbatch of 32 stories per step, up to 120 epochs for the early-stopped reference
 fits) with a learning rate between the small model's and the main model's; these rates were not tuned.
 
 ```bash
 bash language_model/tinystory_v2/engaging/from_mac.sh launch sizesweeps               # both learning curves (9 sizes, 3 seeds)
-bash language_model/tinystory_v2/engaging/from_mac.sh launch size2m after size2msweep # planned when its sweep ends
-bash language_model/tinystory_v2/engaging/from_mac.sh launch size4m after size4msweep
+bash language_model/tinystory_v2/engaging/from_mac.sh launch size2m1 after size2msweep # planned when its sweep ends
+bash language_model/tinystory_v2/engaging/from_mac.sh launch size4m1 after size4msweep # (or size2m, size4m: two seeds and a control)
 bash language_model/tinystory_v2/engaging/from_mac.sh launch small15                  # starts now
 bash language_model/tinystory_v2/engaging/from_mac.sh status sizesweeps               # the curves; check "hit max epochs"
 bash language_model/tinystory_v2/engaging/from_mac.sh status sizes                    # the three lineages
 bash language_model/tinystory_v2/engaging/from_mac.sh fetch sizesweeps                # reports/tinystory_size{2m,4m}sweep_curve.json
-bash language_model/tinystory_v2/engaging/from_mac.sh fetch sizes                     # reports/tinystory_{small15,size2m,size4m}_*
+bash language_model/tinystory_v2/engaging/from_mac.sh fetch sizes                     # reports/tinystory_{small15,size2m1,size4m1}_*
 ```
 
 Reading. Compare m_eff/N at the same generation across sizes, each divided by its own generation-0 value (a

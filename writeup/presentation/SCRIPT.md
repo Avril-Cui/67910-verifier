@@ -33,24 +33,22 @@ However, even with an exact copy, our language model still shows vanishing effic
 
 Now, if beta is zero, the systematic error never shrinks, and so the lineage saturates, as with the example of fixed bins in the histogram. If beta has the same order as alpha, there is no collapse, as with bins that keep pace. Those are the two limits, and our language model sits between them, like bins that grow too slowly. Over forty generations, the language model reaches 4.7 N, but ever more slowly: it follows a square-root law, so beta is half of alpha, and its risk falls at only half the exponent.
 
-## 9 · The evidence for systematic error — 0:50
-We have three pieces of evidence that absorption loss is present in the language model. First, two-thirds of this model's risk is systematic, not noise. Second, each update removes the noise the theory predicts, and only five to seven percent more. Third, at the same risk, our lineage gains half as much from a batch as a model fit to real data, because it has less noise left to remove.
-
-## 10 · Implications — 0:50
+## 9 · Implications — 0:50
 To sum up, we looked into model collapse and measured its levels by how much of its real data a lineage can effectively leverage. Sampling error is the propagation of error introduced from noisy real and synthetic data, and copy error is introduced from a new model failing to learn the complete distribution from its predecessor's outputs. Controlling these two errors in our experiment brings the lineage beyond the plateau. The remaining error, absorption loss, makes a lineage learn at a slower exponent than a fit on all its data. For practice, we provide mathematical derivations of how these errors propagate, providing useful directions for future methods to avoid model collapse.
 
 And two things remain open. The theory does not yet predict how fast absorption loss shrinks, so the square-root law we observe is empirical. And our evidence is one small model on one dataset, so larger models and other data are the next tests.
 
-## 11 · Thank you — questions
+## 10 · Thank you — questions
 Thank you. We are happy to take questions.
 
 ---
 
-## Likely questions (backup slides 1–3, after the thank-you slide)
+## Likely questions (backup slides 1–4, after the thank-you slide)
+- **What is the evidence that what remains is systematic error? (backup 1)** We have three pieces of evidence that absorption loss is present in the language model. First, two-thirds of this model's risk is systematic, not noise. Second, each update removes the noise the theory predicts, and only five to seven percent more. Third, at the same risk, our lineage gains half as much from a batch as a model fit to real data, because it has less noise left to remove.
 - **Is the vanishing-efficiency curve on slide 4 measured?** No, slide 4 is a sketch of the four definitions. Vanishing efficiency is measured in the histogram and in the language model (both on slide 8).
 - **Does the growing anchor need the true f?** No. Any linear schedule aₙ ≈ 1/(cn) with 0 < c < 2f still shows no collapse, at a lower efficiency.
-- **How is the ESS measured?** By reading the model's test loss across to the learning curve of the same model trained from scratch on real data (backup 1). Past 4N it uses two extra fits at 6N and 8N.
-- **Does the measured copy loss predict the from-scratch curve (backup 3, panel b)?** It predicts the shape, with the peak at generation 4, but it is too high at the peak and too low later. The control is the learner's own training run with the cross-entropy switched off, so the gap is what fitting the batch does to the copy. The learner copies slightly worse than the control while its anchor is weak, and better once it is strong. The recursion treats the copy error as independent of the batch, and here it is not.
+- **How is the ESS measured?** By reading the model's test loss across to the learning curve of the same model trained from scratch on real data (backup 2). Past 4N it uses two extra fits at 6N and 8N.
+- **Does the measured copy loss predict the from-scratch curve (backup 4, panel b)?** It predicts the shape, with the peak at generation 4, but it is too high at the peak and too low later. The control is the learner's own training run with the cross-entropy switched off, so the gap is what fitting the batch does to the copy. The learner copies slightly worse than the control while its anchor is weak, and better once it is strong. The recursion treats the copy error as independent of the batch, and here it is not.
 - **Why not just turn dropout off?** The copy becomes exact, but the fit to fresh data overfits and the lineage ends below N.
 - **How is the noise measured?** By averaging the predictions of three independently trained seeds: the noise is 3/2 times the gap between one model and the average of three.
 - **Is the square-root law derived?** No, it is empirical: within 5% at all 40 generations. Runs at f = 0.2 and 0.8 agree with it after a one-time gain in the first generation (appendix).
