@@ -1,0 +1,83 @@
+{
+  "dataset": "roneneldan/TinyStories",
+  "split_seed": 7910,
+  "tokenizer_stories": 4096,
+  "vocab_size": 8192,
+  "length": 512,
+  "layers": 6,
+  "width": 192,
+  "heads": 3,
+  "dropout": 0.1,
+  "seeds": [
+    3100,
+    3101,
+    3102
+  ],
+  "learning_rate": 0.0006,
+  "weight_decay": 0.1,
+  "warmup_steps": 100,
+  "microbatch": 32,
+  "accumulation": 1,
+  "generation_batch": 256,
+  "eval_batch": 32,
+  "eval_stories": 4096,
+  "checkpoint_steps": 200,
+  "sweep_sizes": [
+    2500,
+    3750,
+    5000,
+    7500,
+    10000,
+    15000,
+    20000,
+    30000,
+    40000
+  ],
+  "max_epochs": 120,
+  "patience": 4,
+  "stories": 10000,
+  "fresh_fraction": 0.5,
+  "generations": 15,
+  "epochs": null,
+  "baselines": [],
+  "variants": [
+    {
+      "name": "wmcp",
+      "lambda": 1,
+      "anchor_factor": 2,
+      "epoch_factor": 2,
+      "fresh": false,
+      "ce": false,
+      "init": "warm",
+      "learning_rate": 0.0002,
+      "weight_decay": 0,
+      "warmup_steps": 50,
+      "lr_decay": "cosine",
+      "carry_optimizer": true,
+      "matched_masks": true,
+      "seeds": [
+        3100
+      ]
+    },
+    {
+      "name": "wm_grow",
+      "schedule": "growing",
+      "anchor_factor": 2,
+      "epoch_factor": 2,
+      "fresh": true,
+      "ce": true,
+      "init": "warm",
+      "learning_rate": 0.0002,
+      "weight_decay": 0,
+      "warmup_steps": 50,
+      "lr_decay": "cosine",
+      "carry_optimizer": true,
+      "matched_masks": true,
+      "control": "wmcp",
+      "seeds": [
+        3100,
+        3101
+      ]
+    }
+  ]
+}

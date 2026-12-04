@@ -339,6 +339,43 @@ should stay at its generation-0 test NLL (an exact copy). The larger model's cur
 m_eff is blank where a model is below N (the control can be, by a hair) and is interpolated between sizes a factor of
 two apart, which can misplace it by about 2%.
 
+## Model sizes (`small15`, `size2m`, `size4m`)
+
+Does the capacity of the model change how much a lineage keeps? The same matched-mask growing anchor (`wm_grow`, seeds
+3100 and 3101) and copy-only control (`wmcp`, seed 3100) for 15 generations at three sizes below the main model, each
+read on the learning curve of its own size. With the main model and the larger one (`big`) this gives five sizes over a
+37-fold range of parameters.
+
+| Launch name | Model | Parameters | Shared / learner rate | Learning curve |
+|---|---|---|---|---|
+| `small15` | 2 layers, width 64 | 0.66M | 1e-3 / 3e-4 | `smallsweep` (done) |
+| `size2m` | 4 layers, width 128 | 1.91M | 1e-3 / 3e-4 | `size2msweep` |
+| `size4m` | 6 layers, width 192 | 4.34M | 6e-4 / 2e-4 | `size4msweep` |
+| main (`warmmatch`) | 8 layers, width 256 | 8.55M | 3e-4 / 1e-4 | `sweep` |
+| `big` | 12 layers, width 384 | 24.6M | 3e-4 / 1e-4 | `bigsweep` |
+
+`small15` continues the 8-generation run `small` (it copies generations 0-8 and trains 9-15). The two new sizes use the
+small model's configuration (one microbatch of 32 stories per step, up to 120 epochs for the early-stopped reference
+fits) with a learning rate between the small model's and the main model's; these rates were not tuned.
+
+```bash
+bash language_model/tinystory_v2/engaging/from_mac.sh launch sizesweeps               # both learning curves (9 sizes, 3 seeds)
+bash language_model/tinystory_v2/engaging/from_mac.sh launch size2m after size2msweep # planned when its sweep ends
+bash language_model/tinystory_v2/engaging/from_mac.sh launch size4m after size4msweep
+bash language_model/tinystory_v2/engaging/from_mac.sh launch small15                  # starts now
+bash language_model/tinystory_v2/engaging/from_mac.sh status sizesweeps               # the curves; check "hit max epochs"
+bash language_model/tinystory_v2/engaging/from_mac.sh status sizes                    # the three lineages
+bash language_model/tinystory_v2/engaging/from_mac.sh fetch sizesweeps                # reports/tinystory_size{2m,4m}sweep_curve.json
+bash language_model/tinystory_v2/engaging/from_mac.sh fetch sizes                     # reports/tinystory_{small15,size2m,size4m}_*
+```
+
+Reading. Compare m_eff/N at the same generation across sizes, each divided by its own generation-0 value (a
+generation 0 is not exactly at N on its curve: 0.95 for the small model, 0.97 for the larger one). The main model has
+2.32 at generation 8 and 3.05 at generation 15 (seed 3100); the exact-copy theory 3.00 and 4.75. Capacity matters
+if the retained share rises steadily with size and by more than the measurement allows: a small model's learning curve
+is flat, so 0.005 nats of seed noise moves its m_eff by about 6%, and two seeds of `small` differ by that much. Check
+each sweep before reading its lineage: CE(N) - CE(4N) of a few hundredths of a nat makes m_eff meaningless.
+
 ## What a batch adds, by batch size (`batch0`, `batch6`, `batch`)
 
 In `oracles`, the anchored learner with only fresh stories ties the archive learner at generation 1 and then adds

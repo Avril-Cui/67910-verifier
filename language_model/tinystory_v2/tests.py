@@ -161,6 +161,30 @@ class TinyStoryV2Tests(unittest.TestCase):
         self.assertEqual([t['id'] for t in tasks(lineage, 'recursion')],
                          ['initial_s3100', 'wmcp_s3100', 'wm_grow_s3100'])
 
+    def test_model_size_lineages(self):
+        """Lineages at model sizes below the main one (README: model sizes): the small model's configuration with
+        another size and learning rate, for 15 generations. small15 continues the 8-generation run of the small model,
+        so only its generation count differs."""
+        small = config(Path(__file__).with_name('config_small.json'))
+        count = lambda c: sum(p.numel() for p in GPT(model_config(c)).parameters())
+        more = config(Path(__file__).with_name('config_small15.json'))
+        self.assertEqual({k: x for k, x in more.items() if k != 'generations'},
+                         {k: x for k, x in small.items() if k != 'generations'})
+        self.assertEqual((small['generations'], more['generations'], count(small)), (8, 15, 657152))
+        for name, dims, shared, learner, parameters in (('config_size2m.json', (4, 128, 2), 1e-3, 3e-4, 1907456),
+                                                        ('config_size4m.json', (6, 192, 3), 6e-4, 2e-4, 4340736)):
+            c = config(Path(__file__).with_name(name))
+            changed = ('layers', 'width', 'heads', 'learning_rate', 'generations', 'variants')
+            self.assertEqual({k: x for k, x in c.items() if k not in changed},
+                             {k: x for k, x in small.items() if k not in changed})
+            self.assertEqual(((c['layers'], c['width'], c['heads']), c['learning_rate'], c['generations']),
+                             (dims, shared, 15))
+            self.assertEqual(c['width'] // c['heads'], 64)     # the head width of the main model
+            self.assertEqual(c['variants'], [dict(v, learning_rate=learner) for v in small['variants']])
+            self.assertAlmostEqual(learner, shared / 3, delta=shared / 20)   # the learner keeps a third of the shared rate
+            check_recursion(dict(c, epochs=40))
+            self.assertEqual(count(c), parameters)
+
     def test_kl_gradient_is_soft_label_cross_entropy(self):
         torch.manual_seed(12)
         logits = torch.randn(2, 3, 7, requires_grad=True)

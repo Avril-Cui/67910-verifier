@@ -575,8 +575,8 @@ svg.chart text{font-family:var(--text)}
   <aside class="notes">However, even with an exact copy, our language model still shows vanishing efficiency, and this is due to the third term in our risk decomposition, absorption loss. For an update, only averages, each one removes a share of the noise, but the systematic error passes through unchanged. So the level depends on how fast that error shrinks, and a scaling law gives the benchmark. If we could keep all the data and fit it directly, risk would fall as n to the minus alpha. The lineage cannot, so its risk falls more slowly: as n to the minus beta, with beta at most alpha. Now, if beta is zero, the systematic error never shrinks, and so the lineage saturates, as with the example of fixed bins in the histogram. If beta has the same order as alpha, there is no collapse, as with bins that keep pace. Those are the two limits, and our language model sits between them, like bins that grow too slowly. Over forty generations, the language model reaches 4.7 N, but ever more slowly: it follows a square-root law, so beta is half of alpha, and its risk falls at only half the exponent.</aside>
 </section>
 
-<!-- 9 ─────────────────────────────── THE EVIDENCE IN THE LANGUAGE MODEL -->
-<section class="slide" data-time="0:50">
+<!-- 9 ─────────────────────────────── THE EVIDENCE IN THE LANGUAGE MODEL (3 steps: one measurement per step) -->
+<section class="slide" data-time="0:50" data-steps="3">
   <p class="eyebrow">Cause 3 of 3: the evidence in the language model</p>
   <h2 class="hx">What remains is systematic error.</h2>
   <div class="grow" style="display:flex;flex-direction:column;gap:22px;margin-top:26px;min-height:0">
@@ -586,13 +586,13 @@ svg.chart text{font-family:var(--text)}
         <div class="bars"><div class="stack2"><i style="width:32%;background:var(--ink3)"></i><i style="width:68%;background:var(--van)"></i></div>
           <div class="cap"><span>noise 32%</span><span>systematic error 68%</span></div></div>
         <p>Measured by averaging three independently trained models.</p></div>
-      <div class="card ev3"><div class="label">2. Updates remove noise, little else</div>
+      <div class="card ev3" data-at="1"><div class="label">2. Updates remove noise, little else</div>
         <div class="stat van-t">+5 to 7<small>%</small></div>
         <div class="bars">
           <div class="bar"><span>theory, noise only</span><div class="track"><i style="width:88%;background:var(--ink3)"></i></div></div>
           <div class="bar"><span>measured gain</span><div class="track"><i style="width:93.5%;background:var(--van)"></i></div></div></div>
         <p>Each update gains what removing noise predicts, and barely more.</p></div>
-      <div class="card ev3"><div class="label">3. Same risk, half the gain</div>
+      <div class="card ev3" data-at="2"><div class="label">3. Same risk, half the gain</div>
         <div class="stat van-t">0.50 <small>vs 0.96</small></div>
         <div class="bars">
           <div class="bar"><span>fit to real data</span><div class="track"><i style="width:96%;background:var(--ink3)"></i></div></div>
@@ -603,23 +603,23 @@ svg.chart text{font-family:var(--text)}
   <aside class="notes">We have three pieces of evidence that absorption loss is present in the language model. First, two-thirds of this model's risk is systematic, not noise. Second, each update removes the noise the theory predicts, and only five to seven percent more. Third, at the same risk, our lineage gains half as much from a batch as a model fit to real data, because it has less noise left to remove.</aside>
 </section>
 
-<!-- 10 ─────────────────────────────── IMPLICATIONS -->
+<!-- 10 ─────────────────────────────── IMPLICATIONS AND LIMITATIONS -->
 <section class="slide band" data-time="0:50">
-  <p class="eyebrow">Implications</p>
+  <p class="eyebrow">Implications and limitations</p>
   <h2 class="hx">Three causes, two remedies, one open problem.</h2>
   <div class="grow" style="display:flex;flex-direction:column;justify-content:center;gap:24px;margin-top:8px">
     <div class="ph" style="padding:8px 30px">
       <table>
         <tr><th>Cause</th><th>Level it produces</th><th>Remedy</th><th>In the language model</th></tr>
-        <tr><td style="white-space:nowrap">Trust</td><td style="white-space:nowrap"><span class="lv deg">Degradation</span>, <span class="lv sat">saturation</span></td><td>an anchor that grows</td><td style="white-space:nowrap"><span class="yes">✓</span> &nbsp;$0.66N\to1.52N$</td></tr>
-        <tr><td style="white-space:nowrap">Copy loss</td><td><span class="lv sat">Saturation</span></td><td>an exact copy<small>warm start, matched dropout masks</small></td><td style="white-space:nowrap"><span class="yes">✓</span> &nbsp;$1.96N\to3.44N$<small>and still rising</small></td></tr>
-        <tr><td style="white-space:nowrap">Absorption loss</td><td style="white-space:nowrap"><span class="lv van">Vanishing efficiency</span></td><td><span class="open">open</span><small>a model that grows with its data?</small></td><td style="white-space:nowrap">ESS $\approx N\sqrt{1+2nf^2}$<small>empirical, 40 generations</small></td></tr>
+        <tr><td style="white-space:nowrap">Sampling error</td><td style="white-space:nowrap"><span class="lv deg">Degradation</span>, <span class="lv sat">saturation</span></td><td>trust that grows<small>a KL anchor, stronger every generation</small></td><td style="white-space:nowrap"><span class="yes">✓</span> &nbsp;$0.66N\to1.52N$</td></tr>
+        <tr><td style="white-space:nowrap">Copy error</td><td><span class="lv sat">Saturation</span></td><td>an exact copy<small>warm start, matched dropout masks</small></td><td style="white-space:nowrap"><span class="yes">✓</span> &nbsp;$1.96N\to3.44N$<small>and still rising</small></td></tr>
+        <tr><td style="white-space:nowrap">Absorption loss</td><td style="white-space:nowrap"><span class="lv van">Vanishing efficiency</span></td><td><span class="open">open</span><small>trust and an exact copy do not remove it</small></td><td style="white-space:nowrap">ESS $\approx N\sqrt{1+2nf^2}$<small>empirical, 40 generations</small></td></tr>
       </table>
     </div>
     <div class="row" style="grid-template-columns:repeat(3,1fr)">
-      <div class="card"><div class="label">For theory</div><p style="margin-top:0"><b>Collapse is three problems, not one.</b> The learning-curve exponent sets how much a lineage can keep. The square-root law still needs a derivation.</p></div>
-      <div class="card"><div class="label">For practice</div><p style="margin-top:0"><b>Grow the anchor and make the copy exact.</b> Keep provenance if you can: without it, $fN$ fresh examples are worth $f^2N$, or 1% of the budget at $f=0.1$.</p></div>
-      <div class="card"><div class="label">Limits</div><p style="margin-top:0"><b>One small model, one dataset, 40 generations.</b> The theory explains absorption loss but does not predict how fast it shrinks.</p></div>
+      <div class="card"><div class="label">For theory</div><p style="margin-top:0"><b>Collapse is three problems, not one.</b> Its levels are measured by the real data a lineage keeps, and one model of the update separates their causes.</p></div>
+      <div class="card"><div class="label">For practice</div><p style="margin-top:0"><b>Grow the trust, keep the copy exact.</b> Any method doing both can replace the KL anchor and matched masks. With no archive, $fN$ fresh examples add only $f^2N$.</p></div>
+      <div class="card"><div class="label">Limitations</div><p style="margin-top:0"><b>The rate of absorption loss is not predicted</b>, so the square-root law is empirical. One small model and one dataset: larger models and other data are next.</p></div>
     </div>
   </div>
   <aside class="notes">To sum up, we established three levels of model collapse, two remedies, and one open problem. Sampling error is controlled by trust that grows with the evidence. Copy error is removed by an exact copy, which took our language model past its plateau. Absorption loss is explained, not solved: the lineage still learns at half the exponent of a fit on all its data. For theory, collapse is three problems, not one, and the square-root law behind that exponent still needs a derivation. For practice: grow the anchor, make the copy exact, and keep provenance if you can. Without it, a batch's fresh data is worth only f squared N: one percent of the budget when a tenth of the data is fresh. Our limits: one small model, one dataset, forty generations.</aside>
