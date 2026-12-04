@@ -33,12 +33,13 @@ However, even with an exact copy, our language model still shows vanishing effic
 
 Now, if beta is zero, the systematic error never shrinks, and so the lineage saturates, as with the example of fixed bins in the histogram. If beta has the same order as alpha, there is no collapse, as with bins that keep pace. Those are the two limits, and our language model sits between them, like bins that grow too slowly. Over forty generations, the language model reaches 4.7 N, but ever more slowly: it follows a square-root law, so beta is half of alpha, and its risk falls at only half the exponent.
 
-## 9 · Implications — 0:50
-To sum up, we looked into model collapse and measured its levels by how much of its real data a lineage can effectively leverage. Sampling error is the propagation of error introduced from noisy real and synthetic data, and copy error is introduced from a new model failing to learn the complete distribution from its predecessor's outputs. Controlling these two errors in our experiment brings the lineage beyond the plateau. The remaining error, absorption loss, makes a lineage learn at a slower exponent than a fit on all its data. For practice, we provide mathematical derivations of how these errors propagate, providing useful directions for future methods to avoid model collapse.
+## 9 · Summary — 0:20
+To sum up, we measured collapse by how much of its real data a lineage keeps, and traced it to three causes. Growing trust controls sampling error, and an exact copy controls copy error, which takes the lineage beyond the plateau. Absorption loss remains, and it makes the lineage learn at half the exponent of a fit on all its data.
 
-And two things remain open. The theory does not yet predict how fast absorption loss shrinks, so the square-root law we observe is empirical. And our evidence is one small model on one dataset, so larger models and other data are the next tests.
+## 10 · Contribution, implications and limitation — 0:55
+Our contribution is a derivation of how each error propagates across generations, and it gives future methods two principles. First, anchor each model to its predecessor, and trust it more over time. Post-training anchors to the pretrained model for the same reason. The new signal is noisy, so the model should learn without drifting away. KL was only our way of doing it. Second, make synthetic data a faithful summary of the model, because the closer the copy, the higher the ceiling. Matched masks were only our way of doing that. What we leave open is the systematic error. We cannot yet predict how fast it shrinks, and our evidence is one small model on one dataset. If it depends on capacity, the best trust must balance a less noisy predecessor against a more capable successor, and solving for that schedule is the next step.
 
-## 10 · Thank you — questions
+## 11 · Thank you — questions
 Thank you. We are happy to take questions.
 
 ---

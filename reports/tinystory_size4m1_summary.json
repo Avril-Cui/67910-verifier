@@ -1,0 +1,149 @@
+{
+  "config": {
+    "dataset": "roneneldan/TinyStories",
+    "split_seed": 7910,
+    "tokenizer_stories": 4096,
+    "vocab_size": 8192,
+    "length": 512,
+    "layers": 6,
+    "width": 192,
+    "heads": 3,
+    "dropout": 0.1,
+    "seeds": [
+      3100
+    ],
+    "learning_rate": 0.0006,
+    "weight_decay": 0.1,
+    "warmup_steps": 100,
+    "microbatch": 32,
+    "accumulation": 1,
+    "generation_batch": 256,
+    "eval_batch": 32,
+    "eval_stories": 4096,
+    "checkpoint_steps": 200,
+    "sweep_sizes": [
+      2500,
+      3750,
+      5000,
+      7500,
+      10000,
+      15000,
+      20000,
+      30000,
+      40000
+    ],
+    "max_epochs": 120,
+    "patience": 4,
+    "stories": 10000,
+    "fresh_fraction": 0.5,
+    "generations": 15,
+    "epochs": 25,
+    "baselines": [],
+    "variants": [
+      {
+        "name": "wmcp",
+        "lambda": 1,
+        "anchor_factor": 2,
+        "epoch_factor": 2,
+        "fresh": false,
+        "ce": false,
+        "init": "warm",
+        "learning_rate": 0.0002,
+        "weight_decay": 0,
+        "warmup_steps": 50,
+        "lr_decay": "cosine",
+        "carry_optimizer": true,
+        "matched_masks": true,
+        "seeds": [
+          3100
+        ]
+      },
+      {
+        "name": "wm_grow",
+        "schedule": "growing",
+        "anchor_factor": 2,
+        "epoch_factor": 2,
+        "fresh": true,
+        "ce": true,
+        "init": "warm",
+        "learning_rate": 0.0002,
+        "weight_decay": 0,
+        "warmup_steps": 50,
+        "lr_decay": "cosine",
+        "carry_optimizer": true,
+        "matched_masks": true,
+        "control": "wmcp",
+        "seeds": [
+          3100
+        ]
+      }
+    ]
+  },
+  "sweep": "/orcd/pool/007/avrilcui/recursive-lm/ts2-size4m-sweep",
+  "generation0_test_nll": 2.2294595695034833,
+  "sweep_ce_at_N": 2.233269972630559,
+  "methods": {
+    "Distill only (no fresh data, KL only) (warm start, +2N KL contexts, 2x epochs, lr 0.0002 cosine, matched dropout masks, wd 0, AdamW state carried) [wmcp]": {
+      "seeds": 1,
+      "seeds_per_generation": [
+        1
+      ],
+      "test_nll": [
+        2.2294595695034833
+      ],
+      "standard_error": null,
+      "measured_meff_over_N": [
+        1.0108133719067245
+      ]
+    },
+    "KL growing $\\lambda_n=(1+nf^2)/f-1$ (warm start, +2N KL contexts, 2x epochs, lr 0.0002 cosine, matched dropout masks, wd 0, AdamW state carried) [wm_grow]": {
+      "seeds": 1,
+      "seeds_per_generation": [
+        1
+      ],
+      "test_nll": [
+        2.2294595695034833
+      ],
+      "standard_error": null,
+      "measured_meff_over_N": [
+        1.0108133719067245
+      ],
+      "theory_meff_over_N": [
+        1.0,
+        1.25,
+        1.5,
+        1.75,
+        2.0,
+        2.25,
+        2.5,
+        2.75,
+        3.0,
+        3.25,
+        3.5,
+        3.75,
+        4.0,
+        4.25,
+        4.5,
+        4.75
+      ],
+      "predicted_test_nll": [
+        2.233269972630559,
+        2.1542145421381886,
+        2.0896215522198305,
+        2.036844003787677,
+        1.9911260118245482,
+        1.9614843635601518,
+        1.9349690056507511,
+        1.9109829467923416,
+        1.8890853906854355,
+        1.872183062154399,
+        1.856533950217557,
+        1.8419649755530783,
+        1.828336609910781,
+        null,
+        null,
+        null
+      ]
+    }
+  }
+}
