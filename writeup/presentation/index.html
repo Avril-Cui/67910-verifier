@@ -135,9 +135,13 @@ body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased
    block that fades in (offsets measured after KaTeX typesets, in the load handler) */
 .mstack{transform:translateY(var(--dy0,0px));transition:transform .5s var(--ease)}
 .slide[data-step="1"] .mstack{transform:translateY(var(--dy1,0px))}
-.slide[data-step="2"] .mstack{transform:none}
+.slide:is([data-step="2"],[data-step="3"],[data-step="4"],[data-step="5"],[data-step="6"]) .mstack{transform:none}
 .reveal{opacity:0;transition:opacity .22s linear .15s}
-.slide[data-step="1"] .reveal.s1,.slide[data-step="2"] .reveal.s1,.slide[data-step="2"] .reveal.s2{opacity:1}
+.slide[data-step="1"] .reveal.s1,.slide:is([data-step="2"],[data-step="3"],[data-step="4"],[data-step="5"],[data-step="6"]) .reveal.s1,.slide:is([data-step="2"],[data-step="3"],[data-step="4"],[data-step="5"],[data-step="6"]) .reveal.s2{opacity:1}
+/* slide 4, clicks 3 to 6: one level at a time keeps its colour (degradation, saturation, vanishing efficiency,
+   no collapse, the order of the script) and the other three fade */
+.lvx{transition:opacity .25s linear}
+.slide[data-step="3"] .lvx:not(.lv-deg),.slide[data-step="4"] .lvx:not(.lv-sat),.slide[data-step="5"] .lvx:not(.lv-van),.slide[data-step="6"] .lvx:not(.lv-ok){opacity:.15}
 /* slide 5, five steps, fades only except one glide. 0: the fit and the risk, centred. 1: the right-hand side of
    the risk is replaced by the recursion (R_n = stays). 2: the block glides to the top, and the first cause takes its
    colour in the formula as its card fades in. 3 and 4: the second and the third cause, the same way. Cause colours
@@ -174,6 +178,8 @@ body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased
 .c3 .tm{font-size:30px;line-height:1.2;color:var(--c)}
 .c3 b{font:600 34px/1.12 var(--display);letter-spacing:-.015em}
 .c3 .ds{font-size:23px;line-height:1.38;color:var(--ink2)}
+/* slides 6 to 8: the cause named in the title is marked with a light yellow highlight */
+.hx .hl1,.hx .hl2,.hx .hl3{background:#fff2a8;border-radius:10px;padding:0 .14em;margin:0 -.06em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .lvl-f{position:absolute;font-size:19px;white-space:nowrap;color:var(--ink2);line-height:1}
 /* i and ii each point down to the next level: a short stem with an arrowhead between the badges */
 .lrow.imp::before{content:"";position:absolute;left:18px;width:2px;top:calc(50% + 23px);bottom:calc(-50% + 30px);background:var(--ink3)}
@@ -287,7 +293,7 @@ svg.chart text{font-family:var(--text)}
   .slide[data-time="backup"]{display:none}
   .swap>.sa{position:absolute!important;opacity:0!important} .swap>.sb{position:static!important;opacity:1!important}
   .st3>*{opacity:0!important} .st3>.v4{opacity:1!important} .hid{opacity:1!important} .s5top{transform:none!important} .c3 .card{opacity:1!important;visibility:visible!important}
-  .reveal{opacity:1!important} .mstack{transform:none!important}
+  .reveal{opacity:1!important} .mstack{transform:none!important} .lvx{opacity:1!important}
   .slide,.slide *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #nav,#bar,#notes{display:none!important}
 }
@@ -299,7 +305,7 @@ svg.chart text{font-family:var(--text)}
 
 <!-- 1 ─────────────────────────────── TITLE -->
 <section class="slide title" data-time="0:10">
-  <p class="eyebrow">6.7910: Group 3 Final Project Presentation</p>
+  <p class="eyebrow">6.7910 Final Project Presentation: Group 3, Project 37</p>
   <h1 class="hero" style="font-size:104px">Beyond the Plateau.</h1>
   <p class="lede" style="font-size:33px">Three levels of collapse in recursive training on synthetic data.</p>
   <p class="authors" style="margin-top:26px">Avril Cui and Joy Zhuo</p>
@@ -378,8 +384,8 @@ svg.chart text{font-family:var(--text)}
   <aside class="notes">In our setting, a model for generation n is trained on a fraction of f fresh real data, and (1-f) fraction of synthetic data, so each generation has a fixed budget of N data. Such batch of data is fresh for every generation, has no source label, and is not externally verified, as these are often not available in real-world scenarios.</aside>
 </section>
 
-<!-- 4 ─────────────────────────────── ESS AND THE FOUR LEVELS (3 steps: risk, ESS, efficiency) -->
-<section class="slide band" data-time="0:55" data-steps="3">
+<!-- 4 ─────────────────────────────── ESS AND THE FOUR LEVELS (7 steps: risk, ESS, efficiency, then one level highlighted per step) -->
+<section class="slide band" data-time="0:55" data-steps="7">
   <p class="eyebrow">Effective sample size</p>
   <h2 class="hx">Measuring collapse in real examples</h2>
   <div class="grow" style="display:grid;grid-template-columns:600px 1fr;gap:30px;margin-top:26px;min-height:0">
@@ -435,7 +441,7 @@ svg.chart text{font-family:var(--text)}
      of commit 8e581f8. -->
 <section class="slide band" data-time="0:55">
   <p class="eyebrow">Cause 1 of 3: sampling error</p>
-  <h2 class="hx">Controlling sampling error through trust</h2>
+  <h2 class="hx">Controlling <span class="hl1">sampling error</span> through trust</h2>
   <div class="grow cause s6">
     <div class="s6c">
       <div class="card s6b">
@@ -478,8 +484,8 @@ svg.chart text{font-family:var(--text)}
 <!-- 7 ─────────────────────────────── CAUSE 2: COPY ERROR (same structure as slide 6: what it is; switched on in a Gaussian;
      the language-model case) -->
 <section class="slide" data-time="1:00">
-  <p class="eyebrow">Copy error</p>
-  <h2 class="hx">Controlling copy error with an exact copy</h2>
+  <p class="eyebrow">Cause 2 of 3: copy error</p>
+  <h2 class="hx">Controlling <span class="hl2">copy error</span> with an exact copy</h2>
   <div class="grow cause s6">
     <div class="s6c">
       <div class="card s6b g">
@@ -524,7 +530,7 @@ svg.chart text{font-family:var(--text)}
      the three cases; the language model between the two limits) -->
 <section class="slide band" data-time="0:55">
   <p class="eyebrow">Cause 3 of 3: absorption loss</p>
-  <h2 class="hx">Averaging cannot remove systematic error.</h2>
+  <h2 class="hx">Averaging cannot remove <span class="hl3">systematic error</span>.</h2>
   <div class="grow cause s6">
     <div class="s6c s8c">
       <div class="card s6b">
@@ -722,17 +728,17 @@ const DOT='2 7', DASH='9 6';
     hlines:[{y:1,color:C.ink2,dash:'2 5',w:1.5,label:'generation 0',lx:44}],
     series:[
       {x,y:x.map(k=>1+f*k),color:C.grey,w:2.5,dash:'4 6'},
-      {x,y:x.map(k=>1+0.38*k),color:C.ok,w:4.5,label:'no collapse',f:'$\\eta_n\\ge c>0$'},
-      {x,y:x.map(k=>1+0.38*k/Math.sqrt(1+k/10)),color:C.van,w:4.5,label:'vanishing efficiency',f:'$\\eta_n\\to0$'},
-      {x,y:x.map(k=>1+3.4*(1-Math.exp(-k/7))),color:C.sat,w:4.5,label:'saturation',f:'$m_{\\text{eff}}$ bounded'},
-      {x,y:x.map(k=>0.38+0.62*Math.exp(-k/5)),color:C.deg,w:4.5,label:'degradation',f:'$m_{\\text{eff}}<N$ eventually'},
+      {x,y:x.map(k=>1+0.38*k),color:C.ok,w:4.5,cls:'lvx lv-ok',label:'no collapse',f:'$\\eta_n\\ge c>0$'},
+      {x,y:x.map(k=>1+0.38*k/Math.sqrt(1+k/10)),color:C.van,w:4.5,cls:'lvx lv-van',label:'vanishing efficiency',f:'$\\eta_n\\to0$'},
+      {x,y:x.map(k=>1+3.4*(1-Math.exp(-k/7))),color:C.sat,w:4.5,cls:'lvx lv-sat',label:'saturation',f:'$m_{\\text{eff}}$ bounded'},
+      {x,y:x.map(k=>0.38+0.62*Math.exp(-k/5)),color:C.deg,w:4.5,cls:'lvx lv-deg',label:'degradation',f:'$m_{\\text{eff}}<N$ eventually'},
     ]});
   const a=ch.X(14), b=ch.Y(1+f*14), ang=Math.atan2(ch.Y(1+f*24)-b, ch.X(24)-a)*180/Math.PI;
   ch.el('text',{x:a,y:b-14,'font-size':19,fill:C.ink2,transform:`rotate(${ang} ${a} ${b-14})`},'real data received, Mₙ');
   /* the condition for each level, typeset by KaTeX in an HTML layer under its label (the svg is drawn 1:1 in CSS px) */
   const svg=document.getElementById('ch-levels'), box=svg.parentElement;
   const cs=getComputedStyle(box), pl=parseFloat(cs.paddingLeft), pt=parseFloat(cs.paddingTop);
-  ch.labels.forEach(l=>{const d=document.createElement('div');d.className='lvl-f';d.textContent=l.s.f;
+  ch.labels.forEach(l=>{const d=document.createElement('div');d.className='lvl-f '+(l.s.cls||'');d.textContent=l.s.f;
     d.style.left=(pl+ch.W-ch.R+12)+'px';d.style.top=(pt+l.y+ch.FS*.3+12)+'px';box.appendChild(d)});
 })();
 
