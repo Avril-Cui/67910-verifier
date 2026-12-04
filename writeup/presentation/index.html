@@ -199,7 +199,7 @@ body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased
 .s6b .nt{font:500 17px var(--text);color:var(--ink2);margin-left:18px}
 .s6b .nt .katex{color:var(--ink2)}
 .s6b.g{background:var(--band)}
-.s8c .s6b{padding:17px 30px!important} .s8c .ex{gap:13px}   /* slide 8: five lines in the middle card */
+.s8c .s6b{padding:15px 30px!important;gap:9px} .s8c .ex{gap:12px}   /* slide 8: five lines in the middle card */
 [data-at]{transition:opacity .22s linear}
 .hid{opacity:0!important;pointer-events:none}
 /* ---------- slides 6-8: one cause per slide, as analysis | tractable model | language model ---------- */
@@ -539,16 +539,17 @@ svg.chart text{font-family:var(--text)}
         <div class="f">$\mathcal R_{n-1}-\mathcal R_n=f\,a_n\,V_{n-1}$<span class="nt">removes noise only</span></div>
       </div>
       <div class="card s6b ex">
-        <div class="sl"><b>Scaling law</b>: a fit on all the data has risk $\propto n^{-\alpha}$</div>
-        <div class="f">$\mathcal R_n\propto n^{-\beta}\;\Longrightarrow\;\text{ESS}\propto n^{\beta/\alpha}$<span class="nt">for the lineage</span></div>
-        <div class="rr"><span><b>$\beta=\alpha$</b>: $\text{ESS}\propto n$, as fast as the data</span><span class="lv ok">no collapse</span></div>
-        <div class="rr"><span><b>$0<\beta<\alpha$</b>: $\text{ESS}\propto n^{\beta/\alpha}$</span><span class="lv van">vanishing efficiency</span></div>
-        <div class="rr"><span><b>$\beta=0$</b>: $\text{ESS}\to N(1-\alpha)^{-1/\alpha}$</span><span class="lv sat">saturation</span></div>
+        <div class="sl"><b>Scaling law</b> of a fit on $m$ real examples sets the pace</div>
+        <div class="f">$\mathcal R_{\text{real}}(m)=\mathcal R_0\,(m/N)^{-\alpha}$<span class="nt">on all the data: $\propto n^{-\alpha}$</span></div>
+        <div class="rr"><span><b>$\mathcal R_n=O(n^{-\alpha})$</b>, keeps pace</span><span class="lv ok">no collapse</span></div>
+        <div class="rr"><span><b>$B_n\,n^{\alpha}\to\infty$</b>, too slow</span><span class="lv van">vanishing efficiency</span></div>
+        <div class="rr"><span><b>$B_n\ge B>0$</b>, never shrinks</span><span class="lv sat">saturation</span></div>
       </div>
       <div class="card s6b">
         <div class="sl"><b>Language model case</b>: between the two limits</div>
+        <div class="rr"><span><b>Suppose</b> $\mathcal R_n\propto n^{-\beta}$: then $\text{ESS}\propto n^{\beta/\alpha}$</span></div>
         <div class="rr"><span><b>Measured</b>: $\text{ESS}\approx N\sqrt{1+2nf^2}$</span><span class="lv" style="color:var(--ink2)">empirical</span></div>
-        <div class="rr"><span><b>$\beta=\alpha/2$</b>: half the exponent</span><span class="lv van">vanishing efficiency</span></div>
+        <div class="rr"><span><b>So</b> $\beta=\alpha/2$, half the exponent</span><span class="lv van">vanishing efficiency</span></div>
       </div>
     </div>
     <div class="ph col">
