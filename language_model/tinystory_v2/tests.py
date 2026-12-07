@@ -171,6 +171,14 @@ class TinyStoryV2Tests(unittest.TestCase):
         self.assertEqual({k: x for k, x in more.items() if k != 'generations'},
                          {k: x for k, x in small.items() if k != 'generations'})
         self.assertEqual((small['generations'], more['generations'], count(small)), (8, 15, 657152))
+        # The small model's control again with null steps skipped (README: model sizes): the control only, one seed.
+        exact = config(Path(__file__).with_name('config_small15_exact.json'))
+        self.assertEqual({k: x for k, x in exact.items() if k not in ('seeds', 'variants')},
+                         {k: x for k, x in more.items() if k not in ('seeds', 'variants')})
+        control = next(v for v in more['variants'] if v['name'] == 'wmcp')
+        self.assertEqual((exact['seeds'], exact['variants']), ([3100], [dict(control, null_step_tolerance=1e-7)]))
+        check_recursion(dict(exact, epochs=40))
+        self.assertEqual([t['id'] for t in tasks(exact, 'recursion')], ['initial_s3100', 'wmcp_s3100'])
         for name, dims, shared, learner, parameters in (('config_size2m.json', (4, 128, 2), 1e-3, 3e-4, 1907456),
                                                         ('config_size4m.json', (6, 192, 3), 6e-4, 2e-4, 4340736)):
             c = config(Path(__file__).with_name(name))
@@ -561,6 +569,70 @@ class TinyStoryV2Tests(unittest.TestCase):
         for k in (s2, s3):
             check_recursion(k)
             self.assertEqual(variant(k, 'wm_grow')['matched_masks'], True)
+
+    def test_null_step_tolerance(self):
+        """null_step_tolerance: a step whose loss is at rounding level is not applied. A copy-only fit with matched
+        masks then stays at its teacher bit for bit, where AdamW's carried momentum would otherwise move it, and a
+        fit with a cross-entropy term is unchanged."""
+        import copy
+        from .common import optimizer_settings
+        c = tiny_config()
+        c.update(dropout=.5)
+        rows = np.array([[BOS, 4, 5, EOS, 0], [BOS, 7, EOS, 0, 0], [BOS, 6, 7, 8, EOS]], dtype=np.uint16)
+        sizes = np.array([3, 2, 4], dtype=np.uint16)
+        device = torch.device('cpu')
+        monitor = lambda m: dict(validation_nll=0.0)
+        warm = dict(learning_rate=1e-2, weight_decay=0, warmup_steps=1, lr_decay='cosine', carry_optimizer=True,
+                    matched_masks=True)
+        same = lambda a, b: all(torch.equal(x, y) for x, y in zip(a.state_dict().values(), b.state_dict().values()))
+        with tempfile.TemporaryDirectory() as directory, patch('builtins.print'):
+            root = Path(directory)
+            seed_all(19)
+            teacher = GPT(c)
+            ok, _ = fit(teacher, None, rows, sizes, 0, c, 11, root / 'g0.pt', device, lambda: False, 2, monitor,
+                        optimizer_out=root / 'g0_opt.pt')                 # a cross-entropy fit: leaves momentum behind
+            self.assertTrue(ok)
+            state = lambda: torch.load(root / 'g0_opt.pt', weights_only=False)
+
+            def copy_only(name, optim):
+                seed_all(23)
+                student = copy.deepcopy(teacher).requires_grad_(True)   # fit freezes its teacher
+                ok, history = fit(student, teacher, rows, sizes, 1.0, c, 11, root / f'{name}.pt', device,
+                                  lambda: False, 2, monitor, ce_weight=0.0, optim=optim, optimizer_state=state(),
+                                  optimizer_out=root / f'{name}_opt.pt')
+                self.assertTrue(ok)
+                return student, history
+
+            moved, history = copy_only('plain', warm)
+            self.assertFalse(same(moved, teacher))                       # the carried momentum moves an exact copy
+            self.assertNotIn('null_steps', history[0])
+            kept, history = copy_only('skip', dict(warm, null_step_tolerance=1e-7))
+            self.assertTrue(same(kept, teacher))                         # every step skipped: still the teacher
+            self.assertEqual([r['null_steps'] for r in history], [r['step'] // r['epoch'] for r in history])
+            before, after = state()['state'], torch.load(root / 'skip_opt.pt', weights_only=False)['state']
+            self.assertTrue(all(torch.equal(before[k]['exp_avg'], after[k]['exp_avg'])
+                                and before[k]['step'] == after[k]['step'] for k in before))
+
+            def learner(name, optim):                                     # with a cross-entropy term nothing is skipped
+                seed_all(23)
+                student = copy.deepcopy(teacher).requires_grad_(True)   # fit freezes its teacher
+                ok, history = fit(student, teacher, rows, sizes, 1.0, c, 11, root / f'{name}.pt', device,
+                                  lambda: False, 2, monitor, optim=optim, optimizer_state=state())
+                self.assertTrue(ok)
+                return student, history
+
+            plain, _ = learner('learn', warm)
+            skipping, history = learner('learn_skip', dict(warm, null_step_tolerance=1e-7))
+            self.assertTrue(same(plain, skipping))
+            self.assertEqual([r['null_steps'] for r in history], [0, 0])
+        g = dict(name='g', schedule='growing', anchor_factor=0, epoch_factor=1, fresh=True, ce=True)
+        c = tiny_config()
+        for bad in (0, -1e-7, True, 'small', 1e-3):
+            with self.assertRaises(ValueError):
+                check_recursion(dict(c, epochs=3, variants=[dict(g, null_step_tolerance=bad)]))
+        check_recursion(dict(c, epochs=3, variants=[dict(g, null_step_tolerance=1e-7)]))
+        self.assertEqual(optimizer_settings(c, dict(g, null_step_tolerance=1e-7))['null_step_tolerance'], 1e-7)
+        self.assertNotIn('null_step_tolerance', optimizer_settings(c, g))     # recorded only when set
 
     def test_anchor_temperature(self):
         """anchor_temperature T: the KL compares the two models at temperature T, scaled by T^2. An exact copy still has

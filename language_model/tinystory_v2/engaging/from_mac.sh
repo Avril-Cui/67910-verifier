@@ -1,8 +1,8 @@
 #!/bin/bash
 # Run on your Mac from anywhere:
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|f20|f80|fractions|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|bigsweep|big|small15|size2msweep|size2m|size4msweep|size4m|size2m1|size4m1|sizesweeps|sizes|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc]  # sync code, plan + submit
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|f20|f80|fractions|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|bigsweep|big|small15|size2msweep|size2m|size4msweep|size4m|size2m1|size4m1|sizesweeps|sizes|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc]  # progress + redraw figures
-#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" fetch  [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|f20|f80|fractions|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|bigsweep|big|small15|size2msweep|size2m|size4msweep|size4m|size2m1|size4m1|sizesweeps|sizes|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc]  # figures + summary -> reports/
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|f20|f80|fractions|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|bigsweep|big|small15|small15exact|size2msweep|size2m|size4msweep|size4m|size2m1|size4m1|sizesweeps|sizes|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc]  # sync code, plan + submit
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" status [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|f20|f80|fractions|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|bigsweep|big|small15|small15exact|size2msweep|size2m|size4msweep|size4m|size2m1|size4m1|sizesweeps|sizes|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc]  # progress + redraw figures
+#   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" fetch  [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|f20|f80|fractions|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|bigsweep|big|small15|small15exact|size2msweep|size2m|size4msweep|size4m|size2m1|size4m1|sizesweeps|sizes|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc]  # figures + summary -> reports/
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch diversity  # precision/recall of the saved generations
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch diagnose   # where the learners fall short (saved models, no training)
 #   bash "<repo>/language_model/tinystory_v2/engaging/from_mac.sh" launch|status|fetch memory     # a count memory beside the saved lineage (no LM training)
@@ -70,6 +70,7 @@ case "$WHICH" in
   bigsweep) RUN="ts2-big-sweep" ;;
   big) RUN="ts2-big-f50" ;;
   small15) RUN="ts2-small-g15-f50" ;;
+  small15exact) RUN="ts2-small-exact-f50" ;;
   size2msweep) RUN="ts2-size2m-sweep" ;;
   size2m) RUN="ts2-size2m-f50" ;;
   size4msweep) RUN="ts2-size4m-sweep" ;;
@@ -108,7 +109,7 @@ case "$WHICH" in
   # config_warm_nodrop.json in the git tag pre-cleanup; the run folder is still in the pool.
   warmnodrop) RUN="ts2-warmnodrop-f50" ;;
   diversity) RUN="ts2-diversity" ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, warm40, warm40s2, warm40s3, f20, f80, evalmode20, growing20, control20, fig4, warmtune, kltemp, contexts, epochs, oracles, smallsweep, small, bigsweep, big, small15, size2msweep, size2m, size4msweep, size4m, size2m1, size4m1, sizesweeps, sizes, batch0, batch6, batch, level_ref2, level_ref3, level_arch, level_six, level, fixes, level2_ref2, level2_six, level_fresh, levelmore, ewc, constlam, level_recipe, ewc_strong, level_ewc, diversity, diagnose, ensemble, memory, temperature" >&2; exit 2 ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, warm40, warm40s2, warm40s3, f20, f80, evalmode20, growing20, control20, fig4, warmtune, kltemp, contexts, epochs, oracles, smallsweep, small, bigsweep, big, small15, small15exact, size2msweep, size2m, size4msweep, size4m, size2m1, size4m1, sizesweeps, sizes, batch0, batch6, batch, level_ref2, level_ref3, level_arch, level_six, level, fixes, level2_ref2, level2_six, level_fresh, levelmore, ewc, constlam, level_recipe, ewc_strong, level_ewc, diversity, diagnose, ensemble, memory, temperature" >&2; exit 2 ;;
 esac
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 mkdir -p "$HOME/.ssh"
@@ -225,7 +226,7 @@ case "$ACTION" in
     done
     ;;
   *)
-    echo "usage: bash from_mac.sh launch|status|fetch|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|f20|f80|fractions|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|bigsweep|big|small15|size2msweep|size2m|size4msweep|size4m|size2m1|size4m1|sizesweeps|sizes|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc]" >&2
+    echo "usage: bash from_mac.sh launch|status|fetch|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|f20|f80|fractions|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|bigsweep|big|small15|small15exact|size2msweep|size2m|size4msweep|size4m|size2m1|size4m1|sizesweeps|sizes|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc]" >&2
     exit 2
     ;;
 esac

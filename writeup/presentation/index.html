@@ -191,6 +191,12 @@ body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased
 .lrow.imp::before{content:"";position:absolute;left:18px;width:2px;top:calc(50% + 23px);bottom:calc(-50% + 30px);background:var(--ink3)}
 .lrow.imp::after{content:"";position:absolute;left:13px;bottom:calc(-50% + 23px);border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid var(--ink3)}
 
+/* slides 6 to 8, focus by step: the panels being talked about take a pale yellow ground (the title's highlight, lighter);
+   the others keep their usual look. On screen only, so a printed slide shows no focus */
+.fx{transition:background-color .45s var(--ease),box-shadow .45s var(--ease)}
+@media screen{
+  .slide[data-step="0"] .fx.f0,.slide[data-step="1"] .fx.f1,.slide[data-step="2"] .fx.f2{background-color:#fffbe3!important;box-shadow:inset 0 0 0 2px #f7ebb6}
+}
 /* slide 6, seven clicks: an element with data-at="k" fades in at click k+1 and keeps its place (see the deck engine) */
 .cause.s6{grid-template-columns:570px 1fr 1fr;grid-template-rows:minmax(0,1fr)}
 .s6c{display:flex;flex-direction:column;gap:22px;min-height:0}
@@ -481,30 +487,30 @@ svg.chart text{font-family:var(--text)}
   <aside class="notes">So, how did we derive these levels? Take one generation of retraining: each fit is pulled toward the truth by the fresh share f, and toward its predecessor by the synthetic share, plus sampling noise on top. Near the optimum, risk is composed of a systematic error B plus a quadratic in the parameter error. [click] Combine the two equations; the risk is B plus noise V, and V follows a recursion. Each generation keeps part of the noise it inherits, plus a copy error, and adds a full batch of new noise. [click] Each term of the risk decomposition gives a cause for model collapse. Sampling error is noise from data and compounds over generations. [click] Copy error is what's lost in reproducing the previous model. [click] Absorption error occurs because each batch holds more than the model can learn from it. Once the batch is discarded, that information is gone, so every generation misses the same part. For each cause, we will present our theoretical analysis, tractable model experiments, and then the language model results.</aside>
 </section>
 
-<!-- 6 ─────────────────────────────── CAUSE 1: SAMPLING ERROR (no build: everything at once). The two chart panels are those
+<!-- 6 ─────────────────────────────── CAUSE 1: SAMPLING ERROR (3 steps of focus: trust; the schedules and the Gaussian; the KL anchor and the language model). The two chart panels are those
      of commit 8e581f8. -->
-<section class="slide band" data-time="0:55">
+<section class="slide band" data-time="0:55" data-steps="3">
   <p class="eyebrow">Cause 1 of 3: sampling error</p>
   <h2 class="hx">Controlling <span class="hl1">sampling error</span> through trust</h2>
   <div class="grow cause s6">
     <div class="s6c">
-      <div class="card s6b">
+      <div class="card s6b fx f0">
         <div class="sl"><b>Trust</b> $1-a_n$: weight on the previous model</div>
         <div class="f">$\theta_n=a_n\,\hat\theta_n+(1-a_n)\,\tilde\theta_{n-1}$</div>
         <div class="f">$V_n=(1-fa_n)^2\,V_{n-1}+a_n^2\,V_0$<span class="nt">exact copy, $\tau_n=0$</span></div>
       </div>
-      <div class="card s6b ex">
+      <div class="card s6b ex fx f1">
         <div class="rr"><span><b>Plain training</b>, $a_n=1$: $\text{ESS}\to Nf(2-f)$</span><span class="lv deg">degradation</span></div>
         <div class="rr"><span><b>Constant trust</b>: $\text{ESS}\to Nf(2-fa)/a$</span><span class="lv sat">saturation</span></div>
         <div class="rr"><span><b>Growing trust</b>: $\text{ESS}=N(1+nf^2)$</span><span class="lv ok">no collapse</span></div>
       </div>
-      <div class="card s6b kl">
+      <div class="card s6b kl fx f2">
         <div class="sl"><b>Language model case</b>: we use KL as an approximation for trust</div>
         <div class="f">$\theta_n=\arg\min_\theta\;\widehat{\mathcal L}(\theta;D_n)+\lambda_n\,\mathrm{KL}\bigl(p_{\theta_{n-1}}\,\|\,p_\theta\bigr)$</div>
         <div class="f">$a_n=\dfrac{1}{1+\lambda_n}$</div>
       </div>
     </div>
-    <div class="ph col">
+    <div class="ph col fx f1">
       <div class="label ctitle">Tractable model <span>Gaussian</span></div>
       <div class="grow"><svg id="ch-trust" class="chart" role="img" aria-label="Gaussian, 300 generations: a growing anchor reaches 13.1N, a constant anchor saturates at 7.8N, no anchor degrades to 0.40N; each follows its prediction."></svg></div>
       <div class="key">
@@ -513,7 +519,7 @@ svg.chart text{font-family:var(--text)}
         <div class="it"><span class="sw" style="background:var(--deg)"></span><span>no anchor</span><span class="lvl deg-t">degrades</span></div>
       </div>
     </div>
-    <div class="ph col">
+    <div class="ph col fx f2">
       <div class="label ctitle">Language model <span>from scratch</span></div>
       <div class="grow"><svg id="ch-lm-trust" class="chart" role="img" aria-label="TinyStories from scratch over 20 generations: with no anchor the lineage degrades to 0.66N as predicted; with the growing anchor it rises to 1.52N at generation 4 and then falls back to 1.06N."></svg></div>
       <div class="key">
@@ -527,28 +533,28 @@ svg.chart text{font-family:var(--text)}
 
 <!-- 7 ─────────────────────────────── CAUSE 2: COPY ERROR (same structure as slide 6: what it is; switched on in a Gaussian;
      the language-model case) -->
-<section class="slide" data-time="1:00">
+<section class="slide" data-time="1:00" data-steps="3">
   <p class="eyebrow">Cause 2 of 3: copy error</p>
   <h2 class="hx">Controlling <span class="hl2">copy error</span> with an exact copy</h2>
   <div class="grow cause s6">
     <div class="s6c">
-      <div class="card s6b g">
+      <div class="card s6b g fx f0">
         <div class="sl"><b>Copy error</b> $\tau_n^2$: what the new model fails to reproduce</div>
         <div class="f">$\tilde\theta_{n-1}=\theta_{n-1}+\delta_n,\qquad \tfrac12\mathbb E\|\delta_n\|_H^2=\tau_n^2$</div>
         <div class="f">$V_n=(1-fa_n)^2\bigl(V_{n-1}+\tau_n^2\bigr)+a_n^2\,V_0$</div>
       </div>
-      <div class="card s6b ex g">
+      <div class="card s6b ex g fx f1">
         <div class="rr"><span><b>Constant</b> $\tau_n^2$, best trust: $\text{ESS}\approx Nf\sqrt{V_0}/\tau$</span><span class="lv sat">saturation</span></div>
         <div class="rr"><span><b>Constant</b> $\tau_n^2$, growing trust</span><span class="lv deg">degradation</span></div>
         <div class="rr"><span><b>Fading</b> $\tau_n^2=O(1/n^2)$</span><span class="lv ok">no collapse</span></div>
       </div>
-      <div class="card s6b g">
+      <div class="card s6b g fx f2">
         <div class="sl"><b>Language model case</b>: measure it, then remove it</div>
         <div class="rr"><span><b>Measure</b>: train on the anchor alone ($a_n=0$)</span></div>
         <div class="rr"><span><b>Remove</b>: warm start, shared dropout mask</span></div>
       </div>
     </div>
-    <div class="ph col" style="background:var(--band)">
+    <div class="ph col fx f1" style="background:var(--band)">
       <div class="label ctitle">Tractable model <span>Gaussian</span></div>
       <div class="grow"><svg id="ch-copy" class="chart" role="img" aria-label="Gaussian with injected copy loss, 300 generations: a fading copy loss reaches 10.8N; a constant copy loss of 1 percent saturates at its 2.0N ceiling under the best schedule and degrades to 0.81N under the growing anchor."></svg></div>
       <div class="key">
@@ -557,7 +563,7 @@ svg.chart text{font-family:var(--text)}
         <div class="it"><span class="sw" style="background:var(--deg)"></span><span>growing trust</span><span class="lvl deg-t">degrades</span></div>
       </div>
     </div>
-    <div class="ph col" style="background:var(--band)">
+    <div class="ph col fx f2" style="background:var(--band)">
       <div class="label ctitle">Language model <span>growing anchor</span></div>
       <div class="grow"><svg id="ch-lm-copy" class="chart" role="img" aria-label="TinyStories, growing anchor, 20 generations: with matched dropout masks the lineage rises to 3.44N; with the standard teacher it saturates near 2N; from scratch it ends at 1.06N."></svg></div>
       <div class="key">
@@ -572,31 +578,31 @@ svg.chart text{font-family:var(--text)}
 
 <!-- 8 ─────────────────────────────── CAUSE 3: ABSORPTION LOSS (same structure as slides 6 and 7: what it is; the scaling law and
      the three cases; the language model between the two limits) -->
-<section class="slide band" data-time="0:55">
+<section class="slide band" data-time="0:55" data-steps="3">
   <p class="eyebrow">Cause 3 of 3: absorption loss</p>
   <h2 class="hx">Averaging cannot remove <span class="hl3">systematic error</span>.</h2>
   <div class="grow cause s6">
     <div class="s6c s8c">
-      <div class="card s6b">
+      <div class="card s6b fx f0">
         <div class="sl"><b>Systematic error</b> $B$: what averaging cannot remove</div>
         <div class="f">$\mathcal R_n=B+V_0/(1+nf^2)$<span class="nt">growing trust, exact copy</span></div>
         <div class="f">$\mathcal R_{n-1}-\mathcal R_n=f\,a_n\,V_{n-1}$<span class="nt">removes noise only</span></div>
       </div>
-      <div class="card s6b ex">
+      <div class="card s6b ex fx f1">
         <div class="sl"><b>Scaling law</b> of a fit on $m$ real examples sets the pace</div>
         <div class="f">$\mathcal R_{\text{real}}(m)=\mathcal R_0\,(m/N)^{-\alpha}$<span class="nt">on all the data: $\propto n^{-\alpha}$</span></div>
         <div class="rr"><span><b>$\mathcal R_n=O(n^{-\alpha})$</b>, keeps pace</span><span class="lv ok">no collapse</span></div>
         <div class="rr"><span><b>$B_n\,n^{\alpha}\to\infty$</b>, too slow</span><span class="lv van">vanishing efficiency</span></div>
         <div class="rr"><span><b>$B_n\ge B>0$</b>, never shrinks</span><span class="lv sat">saturation</span></div>
       </div>
-      <div class="card s6b">
+      <div class="card s6b fx f2">
         <div class="sl"><b>Language model case</b>: between the two limits</div>
         <div class="rr"><span><b>Suppose</b> $\mathcal R_n\propto n^{-\beta}$: then $\text{ESS}\propto n^{\beta/\alpha}$</span></div>
         <div class="rr"><span><b>Measured</b>: $\text{ESS}\approx N\sqrt{1+2nf^2}$</span><span class="lv" style="color:var(--ink2)">empirical</span></div>
         <div class="rr"><span><b>So</b> $\beta=\alpha/2$, half the exponent</span><span class="lv van">vanishing efficiency</span></div>
       </div>
     </div>
-    <div class="ph col">
+    <div class="ph col fx f1">
       <div class="label ctitle">Tractable model <span>histogram</span></div>
       <div class="grow"><svg id="ch-absorb" class="chart" role="img" aria-label="Histogram, 300 generations: a resolution that grows with the evidence reaches 187N, one that grows with its square root reaches 69N with falling efficiency, and a fixed resolution saturates at 10N."></svg></div>
       <div class="key">
@@ -605,7 +611,7 @@ svg.chart text{font-family:var(--text)}
         <div class="it"><span class="sw" style="background:var(--sat)"></span><span>bins fixed</span><span class="lvl sat-t">saturates</span></div>
       </div>
     </div>
-    <div class="ph col">
+    <div class="ph col fx f2">
       <div class="label ctitle">Language model <span>exact copy</span></div>
       <div class="grow"><svg id="ch-forty" class="chart" role="img" aria-label="The matched-mask language model over 40 generations reaches 4.67N. It lies in the shaded region between two limits: the theory with no systematic error, which grows in proportion to the data, and a learner whose systematic error never shrinks, which saturates at 3.59N. It follows the empirical square-root law."></svg></div>
       <div class="key">

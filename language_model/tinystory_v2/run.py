@@ -190,7 +190,9 @@ def run_recursion(c, data, root, folder, task, device, stop, evaluation):
               f'weight decay={optim["weight_decay"]:g}; '
               f'carry AdamW state={optim["carry_optimizer"]}; '
               f'teacher dropout masks={"matched" if optim.get("matched_masks") else "off (eval mode)"}; '
-              f'anchor temperature={optim.get("anchor_temperature", 1):g}', flush=True)
+              f'anchor temperature={optim.get("anchor_temperature", 1):g}'
+              + (f'; steps with loss below {optim["null_step_tolerance"]:g} per token skipped'
+                 if 'null_step_tolerance' in optim else ''), flush=True)
 
         def monitor(m):
             if teacher is None:

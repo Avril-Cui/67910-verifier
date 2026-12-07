@@ -122,6 +122,8 @@ def describe(c, task):
         extras.append(f'wd {v["weight_decay"]:g}')
     if v.get('carry_optimizer'):
         extras.append('AdamW state carried')
+    if 'null_step_tolerance' in v:
+        extras.append('null steps skipped')
     if v.get('batch') == 'cumulative':   # theory key 'archive': m_eff/N = 1 + n f, every real story kept
         extras.append('early stopping' if v.get('early_stop') else 'fixed epochs')
         return f'All real data so far, no anchor ({", ".join(extras)})', 'archive'

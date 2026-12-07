@@ -344,6 +344,8 @@ The standard choice in knowledge distillation, a teacher evaluated without dropo
 
 \paragraph{Between two limits.} A learner that only averaged and never mitigate any absorption loss would follow \cref{prop:systematic}(i) with this $\alpha$ and saturate at $(1-\alpha)^{-1/\alpha}N=3.59N$. The language model tracks that curve within 3\% through generation 6, then rises above it, and passes $3.59N$ at generation 22 (\cref{fig:lm-causes}c). The model therefore does more than average: its risk in excess of the measured noise falls by 28\% over the first 20 generations. But this is far slower than a fit on all the data would manage, but that would require an archive of all historical data and more training budget. The current lineage ends between the two limits of \cref{sec:theory-absorption}. It absorbs part of what each batch carries about the unlearned structure, and loses the rest when the batch is discarded.
 
+\paragraph{The shortfall depends on capacity.} We repeated this lineage with models of 0.66M, 4.34M and 24.6M parameters, each measured on the learning curve of its own size (\cref{fig:lm-sizes} in \cref{app:lm}). The copy is exact at every size. By generation 15 the ESS has grown by a factor of $2.41$, $2.87$, $3.03$ and $3.19$, from the smallest model to the largest, and the gain per generation over the last three generations rises from $0.02$ to $0.12$ of the starting ESS. As in the histogram, a learner with more capacity loses less to absorption. But a 37-fold increase in parameters still leaves the lineage far below the factor $4.75$ of \cref{prop:schedule}.
+
 \section{Discussion}
 \label{sec:discussion}
 
@@ -355,7 +357,7 @@ The standard choice in knowledge distillation, a teacher evaluated without dropo
 
 \paragraph{Broader impact.} As generated text penetrate through the data that models are trained on \citep{thompson2024shocking}, $f$ falls, and by \cref{prop:schedule}, a generation's $fN$ fresh examples are worth at most $f^2N$: at $f=0.1$, one percent of the budget. This is a quantitative argument for provenance labels that distinguishes synthetic data and for archiving human-written data. We did not measure which parts of the distribution a lineage fails to absorb. If systematic error concentrates on rare patterns, as the loss of tails in collapsing models suggests \citep{shumailov2024collapse}, the cost falls unevenly on under-represented content; an ESS computed by token frequency would test this.
 
-\paragraph{Limitations.} \emph{Theory.} The analysis rests on a local quadratic model with independent errors (\cref{as:local}). It shows that the level depends on how fast the systematic error shrinks, but does not predict that rate; the square-root law is empirical. It also treats the copy error as independent of the batch, and in the from-scratch runs the recursion with the measured copy loss overshoots the learner's peak and is too pessimistic afterwards (\cref{sec:lm-scratch}). \emph{Scale.} The language-model results come from one 8.6M-parameter model on one dataset, with $N=10^4$ and mostly $f=0.5$. Three seeds reach generation 20 and one reaches 40, which cannot establish a limit. The exponent $\alpha$ depends on the model and the data, so the square-root law may not hold at scale; larger models, other corpora and longer runs at other $f$ are the direct tests. \emph{Setting.} We fix the budget, the fresh fraction and the architecture, sample at temperature 1, and leave out the selection and curation of synthetic text that real pipelines apply, which can bias a lineage. \emph{Measurement.} The ESS is read from the learning curve of the same model trained from scratch, which is sparse beyond $4N$ (\cref{app:lm}). \emph{Absorption loss} is explained, not solved. The analysis points to what a remedy needs, a family that grows with the data received, so capacity that increases across generations and a memory outside the model are the mitigations we would test first.
+\paragraph{Limitations.} \emph{Theory.} The analysis rests on a local quadratic model with independent errors (\cref{as:local}). It shows that the level depends on how fast the systematic error shrinks, but does not predict that rate; the square-root law is empirical. It also treats the copy error as independent of the batch, and in the from-scratch runs the recursion with the measured copy loss overshoots the learner's peak and is too pessimistic afterwards (\cref{sec:lm-scratch}). \emph{Scale.} The language-model results come from one dataset and, apart from the size comparison of \cref{fig:lm-sizes}, one 8.6M-parameter model, with $N=10^4$ and mostly $f=0.5$. Three seeds reach generation 20 and one reaches 40, which cannot establish a limit. The exponent $\alpha$ depends on the model and the data, so the square-root law may not hold at scale; larger models, other corpora and longer runs at other $f$ are the direct tests. \emph{Setting.} We fix the budget, the fresh fraction and the architecture, sample at temperature 1, and leave out the selection and curation of synthetic text that real pipelines apply, which can bias a lineage. \emph{Measurement.} The ESS is read from the learning curve of the same model trained from scratch, which is sparse beyond $4N$ (\cref{app:lm}). \emph{Absorption loss} is explained, not solved. The analysis points to what a remedy needs, a family that grows with the data received, so capacity that increases across generations and a memory outside the model are the mitigations we would test first.
 
 \section{Conclusion}
 \label{sec:conclusion}
@@ -736,5 +738,36 @@ The seed-3100 matched-mask learner was continued from generation 20 to 40 with n
     \bottomrule
   \end{tabular}
 \end{table}
+
+\paragraph{Model size.} \Cref{fig:lm-sizes} and \cref{tab:sizes} repeat the matched-mask growing anchor and its copy-only control for 15 generations with three other models: the same architecture with fewer or more layers and a different width, at a head width of 64. Data, $N$, $f$, the anchor schedule and the form of training are those of the main run. Each size has its own learning curve, its own $E^\star$, and a learning rate for the reference fits; the learner keeps one third of that rate, as in the main run. The rates of the two smaller models were not tuned. The curves of the 0.66M and 4.34M models have the nine sizes and three seeds of the main one; the curve of the 24.6M model has four sizes ($N$, $2N$, $4N$, $8N$) and one seed. A model's test loss is converted on the curve of its own size. Generation~0 is not exactly at $N$ on that curve (\cref{tab:sizes}), so we report every ESS relative to its value at generation~0. For the 24.6M model, generation~0 and the control lie just above the loss at $N$, where its curve starts; we convert them by extending the curve's first segment below $N$.
+
+The sizes agree within 7\% through generation 8 and separate afterwards: the gain per generation over generations 12 to 15 rises with every step in size. The controls stay within 0.4\% of an exact copy, so the differences are not copy loss. Three of the four sizes have one seed; the three seeds of the main model range from $2.99$ to $3.06$ at generation 15. A fifth model with 1.91M parameters, whose learning curve is uneven between $1.5N$ and $2N$, reaches $2.88$ and is not drawn.
+
+The control of the 0.66M model needed one change. With matched masks the anchor's loss and gradient are zero at an exact copy, but in the first run this control lost 4\% of its ESS over 15 generations ($0.007$ nats). In a replica of the control, the cause was the optimizer: once its second-moment estimate has decayed, AdamW rescales rounding-level gradients to steps of the size of the learning rate, and this control has three times the learning rate and $2.7$ times the steps per generation of the main one. The control shown skips every step whose loss is below $10^{-7}$ nats per token; its test loss is then the same at all 15 generations. A learner's loss is never that small, so the learners are unaffected.
+
+\begin{table}[h]
+  \caption{The matched-mask growing anchor at four model sizes (seed 3100; 8.55M: mean of 3 seeds). Rates: reference fits and learner. $\meff(0)/N$: generation~0 on the model's own learning curve. The remaining columns are relative to generation~0: the learner at generations 8 and 15, its gain per generation over generations 12 to 15, and the copy-only control at generation 15.}
+  \label{tab:sizes}
+  \centering
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{lccccccccc}
+    \toprule
+    Parameters & Layers & Width & Rates & $E^\star$ & $\meff(0)/N$ & $n=8$ & $n=15$ & Gain & Control\\
+    \midrule
+    0.66M & 2 & 64 & $10^{-3}$, $3\times10^{-4}$ & 56 & 0.95 & 2.16 & 2.41 & 0.02 & 1.000\\
+    4.34M & 6 & 192 & $6\times10^{-4}$, $2\times10^{-4}$ & 25 & 1.01 & 2.26 & 2.87 & 0.08 & 1.002\\
+    8.55M & 8 & 256 & $3\times10^{-4}$, $10^{-4}$ & 21 & 1.00 & 2.31 & 3.03 & 0.09 & 1.001\\
+    24.6M & 12 & 384 & $3\times10^{-4}$, $10^{-4}$ & 12 & 0.97 & 2.30 & 3.19 & 0.12 & 1.003\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.8\textwidth]{fig_lm_sizes.pdf}
+  \caption{The warm-started growing anchor with matched masks at four model sizes, over 15 generations (TinyStories, $N=10{,}000$, $f=0.5$). (a)~Effective sample size of the learner and (b)~of its copy-only control, each converted on the learning curve of its own size and divided by its value at generation~0. Dotted: \cref{prop:schedule} in (a), an exact copy in (b). 8.55M: mean of 3 seeds (band: their range); the other sizes: seed 3100 (0.66M: 2 seeds through generation 8).}
+  \label{fig:lm-sizes}
+\end{figure}
 
 \end{document}

@@ -79,8 +79,15 @@ def config(path):
 # are divided by T, and the KL is multiplied by T^2 (the distillation scaling). An exact copy still has zero KL and zero
 # gradient. T > 1 gives low-probability tokens more weight in the anchor, T < 1 less. It changes only the training loss:
 # the synthetic stories, the anchor contexts and the reported validation KL stay at temperature 1.
+# null_step_tolerance t in (0, 1e-4] nats per token (off by default): a step whose loss is below t is not applied and
+# leaves the AdamW state as it was. At an exact copy with matched masks the anchor's loss and gradient are zero, but
+# AdamW still moves the weights: it applies the momentum it carried, and once its second-moment estimate has decayed it
+# rescales rounding-level gradients to steps of the size of the learning rate. A copy-only control then drifts for a
+# reason that has nothing to do with copying, and the drift grows with the learning rate and the number of steps. With
+# this option such a control stays at its teacher, bit for bit. A fit with a cross-entropy term is unaffected, since its
+# loss is never that small.
 OPTIMIZER_KEYS = ('learning_rate', 'weight_decay', 'warmup_steps', 'lr_decay', 'carry_optimizer', 'matched_masks',
-                  'anchor_temperature')
+                  'anchor_temperature', 'null_step_tolerance')
 # synthetic_temperature T in [0, 2] (default 1): from generation 1 on, the (1-f)N synthetic training stories are sampled
 # from the previous model at temperature T (logits / T; T = 0 is greedy decoding). The anchor contexts and the KL
 # target stay at temperature 1. For a Gaussian, tempering keeps the mean and scales the variance by T, so the
@@ -159,6 +166,9 @@ def check_recursion(c):
         if isinstance(anchor_temperature, bool) or not isinstance(anchor_temperature, (int, float)) \
                 or not 0 < anchor_temperature <= 100:
             raise ValueError(f'variant {v["name"]}: anchor_temperature must be a number in (0, 100].')
+        tolerance = v.get('null_step_tolerance', 1e-7)
+        if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)) or not 0 < tolerance <= 1e-4:
+            raise ValueError(f'variant {v["name"]}: null_step_tolerance must be a number in (0, 1e-4] nats per token.')
         kind, no_anchor = v.get('batch', 'mixed'), v.get('schedule', 'constant') == 'constant' and v.get('lambda') == 0
         if kind not in BATCHES or not all(isinstance(v.get(k, False), bool) for k in ('early_stop', 'anchor_previous_real')):
             raise ValueError(f'variant {v["name"]}: batch must be one of {BATCHES}; early_stop and '
@@ -240,8 +250,8 @@ def growing_meff(f, n):
 
 def optimizer_settings(c, v=None):
     """Optimizer for a fit: the shared settings, with a variant's overrides (used from generation 1 on).
-    matched_masks and anchor_temperature are recorded only when the variant sets them, so earlier runs' recorded
-    settings are unchanged."""
+    matched_masks, anchor_temperature and null_step_tolerance are recorded only when the variant sets them, so earlier
+    runs' recorded settings are unchanged."""
     v = v or {}
     out = dict(learning_rate=v.get('learning_rate', c['learning_rate']),
                weight_decay=v.get('weight_decay', c['weight_decay']),
@@ -251,6 +261,8 @@ def optimizer_settings(c, v=None):
         out['matched_masks'] = True
     if 'anchor_temperature' in v:
         out['anchor_temperature'] = v['anchor_temperature']
+    if 'null_step_tolerance' in v:
+        out['null_step_tolerance'] = v['null_step_tolerance']
     return out
 
 

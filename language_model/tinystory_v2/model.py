@@ -214,6 +214,9 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
     Warm start: `optimizer_state` (used only when no checkpoint exists, i.e. at the start of the fit) loads
     the AdamW state the previous fit ended with, keeping this fit's weight decay. `optimizer_out` saves the
     final AdamW state.
+
+    With optim['null_step_tolerance'] t, a step whose loss per token is below t is not applied and leaves the AdamW
+    state untouched (see common.OPTIMIZER_KEYS); each epoch's record then counts these steps as `null_steps`.
     """
     # Frozen (train, extra) arrays align with TARGET positions; denominator is never sum(weights).
     train_weights, extra_weights = (None, None) if kl_weights is None else kl_weights
@@ -240,11 +243,13 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
     anchor_batch = math.ceil(len(anchor_rows) / steps_per_epoch)
     best_path = Path(str(checkpoint) + '.best')
     first, history, best = 0, [], dict(validation_nll=math.inf, epoch=0)
+    null_tolerance, null_steps = optim.get('null_step_tolerance'), 0
     if checkpoint.exists():
         saved = torch.load(checkpoint, map_location=device, weights_only=False)
         model.load_state_dict(saved['model'])
         optimizer.load_state_dict(saved['optimizer'])
         first, history, best = saved['step'], saved['history'], saved['best']
+        null_steps = saved.get('null_steps', 0)   # of the epoch in progress
         torch.set_rng_state(saved['rng'].cpu())
         if device.type == 'cuda':
             torch.cuda.set_rng_state_all([x.cpu() for x in saved['cuda_rng']])
@@ -278,7 +283,7 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
         for group in optimizer.param_groups:
             group['lr'] = learning_rate(optim, step, total_steps)
         optimizer.zero_grad(set_to_none=True)
-        ce_sum, kl_sum = 0.0, 0.0
+        ce_sum, kl_sum, step_loss = 0.0, 0.0, 0.0
         chunks = [(rows, lengths, selected[i:i + c['microbatch']], ce_weight, train_weights)
                   for i in range(0, len(selected), c['microbatch'])]
         chunks += [(anchor_rows, anchor_lengths, anchor_selected[i:i + c['microbatch']], 0.0, extra_weights)
@@ -310,6 +315,7 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
             if not torch.isfinite(loss):
                 raise RuntimeError('Nonfinite training loss.')
             loss.backward()
+            step_loss += loss.item()
             ce_sum += ce.item() if weight else 0.0
             kl_sum += kl.item()
             if check_masks:
@@ -329,12 +335,20 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
                                 for p, c0, w in zip(model.parameters(), center, precision))
             (strength * penalty).backward()
             penalty_value = penalty.item()
-        nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
-        optimizer.step()
+            step_loss += strength * penalty_value
+        if null_tolerance is not None and step_loss < null_tolerance:
+            # The loss is at rounding level, so its gradient is rounding noise. AdamW would rescale that noise to a
+            # full-size step (and apply any carried momentum), moving a model that is already at the minimum.
+            null_steps += 1
+        else:
+            nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
+            optimizer.step()
         epoch_end = (step + 1) % steps_per_epoch == 0
         if epoch_end:
             record = dict(epoch=current + 1, step=step + 1, train_ce=ce_sum / denominator,
                           train_kl=kl_sum / kl_denominator, **monitor(model))
+            if null_tolerance is not None:
+                record['null_steps'], null_steps = null_steps, 0
             if penalty_value is not None:
                 record['train_penalty'] = penalty_value
             history.append(record)
@@ -349,11 +363,14 @@ def fit(model, teacher, rows, lengths, strength, c, seed, checkpoint, device, st
         if (step + 1) % c['checkpoint_steps'] == 0 or epoch_end or interrupted or step + 1 == total_steps:
             atomic_save(checkpoint, dict(model=model.state_dict(), optimizer=optimizer.state_dict(),
                 step=step + 1, history=history, best=best, finished=finished, rng=torch.get_rng_state(),
-                cuda_rng=torch.cuda.get_rng_state_all() if device.type == 'cuda' else []))
+                cuda_rng=torch.cuda.get_rng_state_all() if device.type == 'cuda' else [], null_steps=null_steps))
         if finished:
             break
         if interrupted:
             return False, history
+    if null_tolerance is not None:
+        print(f'  null steps (loss below {null_tolerance:g} per token, not applied): '
+              f'{sum(r["null_steps"] for r in history):,} of {len(history) * steps_per_epoch:,}', flush=True)
     if early_stop:
         model.load_state_dict(torch.load(best_path, map_location=device, weights_only=True))
         history = [dict(r, selected=r['epoch'] == best['epoch']) for r in history]

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs on Engaging (called by from_mac.sh through ssh; also usable directly after logging in):
-#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|f20|f80|fractions|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|bigsweep|big|small15|size2msweep|size2m|size4msweep|size4m|size2m1|size4m1|sizesweeps|sizes|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc|diversity|diagnose|ensemble|memory] [noreuse]
+#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|f20|f80|fractions|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|bigsweep|big|small15|small15exact|size2msweep|size2m|size4msweep|size4m|size2m1|size4m1|sizesweeps|sizes|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc|diversity|diagnose|ensemble|memory] [noreuse]
 #   cancel RUN: cancel that run's queued and running jobs (finished generations and checkpoints are kept).
 #   resume RUN [after OTHER]: continue RUN from what it has saved, now or once OTHER's jobs have ended.
 #   launch RUN after OTHER: plan and submit RUN once OTHER's jobs have ended (a recursion run after its sweep).
@@ -264,6 +264,11 @@ case "${2:-predict}" in
   # (launch size2m after size2msweep).
   small15)     CONFIG=language_model/tinystory_v2/config_small15.json; RUN=ts2-small-g15-f50; SWEEP=ts2-small-sweep
                REUSE_FROM=ts2-small-f50; REUSE_VARIANTS='wmcp wm_grow'; REUSE_FLAGS='--allow-code-change' ;;
+  # The 0.66M model's copy-only control again with null steps skipped (README: model sizes, null_step_tolerance): AdamW
+  # then cannot move an exact copy, so the control shows what copying costs and not what the optimizer does to a zero
+  # gradient. Seed 3100, 15 generations; generation 0 is copied from small15, so it starts from the same model.
+  small15exact) CONFIG=language_model/tinystory_v2/config_small15_exact.json; RUN=ts2-small-exact-f50; SWEEP=ts2-small-sweep
+               REUSE_FROM=ts2-small-g15-f50; REUSE_VARIANTS=''; REUSE_FLAGS='--allow-code-change' ;;
   size2msweep) CONFIG=language_model/tinystory_v2/config_size2m.json; RUN=ts2-size2m-sweep; STAGE=sweep ;;
   size2m)      CONFIG=language_model/tinystory_v2/config_size2m.json; RUN=ts2-size2m-f50; SWEEP=ts2-size2m-sweep ;;
   size4msweep) CONFIG=language_model/tinystory_v2/config_size4m.json; RUN=ts2-size4m-sweep; STAGE=sweep ;;
@@ -331,7 +336,7 @@ case "${2:-predict}" in
              DATA_DIR=wikitext103-data-v1 ;;
   wikiwarm)  CONFIG=language_model/tinystory_v2/config_wikitext_warm.json; RUN=wt2-warmmatch-f50
              DATA_DIR=wikitext103-data-v1; SWEEP=wt2-sweep ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, warm40, warm40s2, warm40s3, f20, f80, evalmode20, growing20, control20, fig4, warmtune, temperature, kltemp, contexts, epochs, oracles, smallsweep, small, bigsweep, big, small15, size2msweep, size2m, size4msweep, size4m, size2m1, size4m1, batch0, batch6, batch, level_ref2, level_ref3, level_arch, level_six, level, fixes, level2_ref2, level2_six, level_fresh, levelmore, ewc, constlam, level_recipe, ewc_strong, level_ewc, wikisweep, wikiwarm" >&2; exit 2 ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, warm40, warm40s2, warm40s3, f20, f80, evalmode20, growing20, control20, fig4, warmtune, temperature, kltemp, contexts, epochs, oracles, smallsweep, small, bigsweep, big, small15, small15exact, size2msweep, size2m, size4msweep, size4m, size2m1, size4m1, batch0, batch6, batch, level_ref2, level_ref3, level_arch, level_six, level, fixes, level2_ref2, level2_six, level_fresh, levelmore, ewc, constlam, level_recipe, ewc_strong, level_ewc, wikisweep, wikiwarm" >&2; exit 2 ;;
 esac
 STAGE="${STAGE:-recursion}"
 export TS_DATA="$HOME/orcd/pool/recursive-lm/${DATA_DIR:-tinystory-data-v1}"
@@ -510,7 +515,7 @@ for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
 PY
     ;;
   *)
-    echo "usage: remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|f20|f80|fractions|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|bigsweep|big|small15|size2msweep|size2m|size4msweep|size4m|size2m1|size4m1|sizesweeps|sizes|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc] [noreuse | after OTHER]" >&2
+    echo "usage: remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|f20|f80|fractions|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|bigsweep|big|small15|small15exact|size2msweep|size2m|size4msweep|size4m|size2m1|size4m1|sizesweeps|sizes|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc] [noreuse | after OTHER]" >&2
     exit 2
     ;;
 esac

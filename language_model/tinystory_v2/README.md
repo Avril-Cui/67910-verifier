@@ -373,6 +373,33 @@ bash language_model/tinystory_v2/engaging/from_mac.sh fetch sizesweeps          
 bash language_model/tinystory_v2/engaging/from_mac.sh fetch sizes                     # reports/tinystory_{small15,size2m1,size4m1}_*
 ```
 
+### The small model's control is not flat (`small15exact`)
+
+The copy-only control of `small15` loses 4% of its m_eff over 15 generations (test loss 2.7528 to 2.7596), where the
+main model's and the larger models' controls stay within 0.4%. The copy itself is exact: with matched masks the
+anchor's loss and gradient are zero at the previous model. What moves the control is AdamW. It applies the momentum it
+carried from the previous fit, and once its second-moment estimate has forgotten the real gradients (it decays by a
+factor e every thousand steps) it rescales rounding-level gradients to steps of the size of the learning rate, so the
+weights wander. A CPU replica of the control (2 layers, width 64, single precision, 1,792 steps per generation) shows
+the mechanism: the weights stay within 1e-5 of the teacher for six generations, then move by about 0.08 (L2) per
+generation, and resetting the momentum does not prevent it. The cluster run's own logs were not inspected.
+The small model's control has three times the main model's learning rate (3e-4 against 1e-4) and 2.7 times its steps
+per generation (112 epochs against 42), and its flat learning curve turns 0.007 nats into 4% of m_eff.
+
+`"null_step_tolerance": 1e-7` (see `common.OPTIMIZER_KEYS`) leaves out every step whose loss is below 1e-7 nats per
+token. In the replica the control then stays at its teacher bit for bit. A fit with a cross-entropy term never has a
+loss that small, so learners are unchanged and need no rerun. `small15exact` repeats the small model's control with
+this option (seed 3100, 15 generations, generation 0 copied from `small15`):
+
+```bash
+bash language_model/tinystory_v2/engaging/from_mac.sh launch small15exact
+bash language_model/tinystory_v2/engaging/from_mac.sh status small15exact   # the log line "null steps ... N of N": every step skipped
+bash language_model/tinystory_v2/engaging/from_mac.sh fetch small15exact    # reports/tinystory_small15exact_*
+```
+
+By the report's own accounting the drift is not what holds the small model back: the theory with the measured copy
+loss gives 4.37N at generation 15 against 4.75N for an exact copy, and the learner is at 2.28N.
+
 Reading. Compare m_eff/N at the same generation across sizes, each divided by its own generation-0 value (a
 generation 0 is not exactly at N on its curve: 0.95 for the small model, 0.97 for the larger one). The main model has
 2.32 at generation 8 and 3.05 at generation 15 (seed 3100); the exact-copy theory 3.00 and 4.75. Capacity matters
