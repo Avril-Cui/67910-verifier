@@ -13,6 +13,7 @@ env/
 logs/
 .venv-diffusion/
 diffusion/data/
+ngram/data/
 diffusion/results/
 
 # LaTeX build byproducts

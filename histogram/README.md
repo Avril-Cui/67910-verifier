@@ -60,6 +60,51 @@ Mean of 300 runs, 200 generations. m_eff / N:
 Why it works: a finer histogram of one batch is noisy, but it keeps the weak evidence about fine structure that a
 batch-tuned fit smooths away. Averaging over generations then cancels the noise and keeps the evidence.
 
+## How fast the resolution grows (`rates.py`)
+
+```bash
+python3 -m histogram.rates             # about an hour on one core -> histogram/results/rates.json
+python3 figures/final_rates.py         # -> writeup/final/fig_rates.pdf (and .png)
+```
+
+`levels.py` (the histogram panel of the paper's figure of Section 7) lets the number of bins be any integer and
+grows it at five rates for 300 generations. `rates.py` uses the same model with nine rates and 3,000 generations:
+arm gamma has `k_n = k_0 (1 + n f^2)^(gamma / 3)` bins, the resolution that is best for `N (1 + n f^2)^gamma` real
+examples. gamma = 1 keeps pace with the evidence, gamma = 0 never refines.
+
+What the paper predicts. A k-bin histogram of a smooth density has systematic error proportional to k^-2 and noise
+proportional to k / m (measured here: exponents 2.01 and 1.00), so the learning curve has alpha = 2/3 (0.66). For
+gamma < 1 the systematic error of the lineage falls as the evidence to the power -alpha gamma and dominates, so m_eff
+should grow as the evidence to the power gamma. For every generation there is also a prediction with nothing fitted:
+the mean of the lineage obeys an exact linear recursion (the partitions are nested), and its noise obeys the paper's
+recursion with the noise of a k_n-bin fit to one batch.
+
+Results (200 runs; m_eff / N and efficiency at generation 3,000, exponent of m_eff where the evidence is at least 30 N):
+
+| gamma | m_eff/N, f = 0.5 | efficiency | exponent | m_eff/N, f = 0.8 | efficiency | exponent |
+|---|---|---|---|---|---|---|
+| 0 | 10.3 | 0.007 | 0.03 | 10.3 | 0.004 | 0.02 |
+| 0.125 | 14.4 | 0.010 | 0.14 | 14.7 | 0.006 | 0.09 |
+| 0.25 | 23.2 | 0.015 | 0.22 | 39.1 | 0.016 | 0.33 |
+| 0.375 | 79.1 | 0.053 | 0.65 | 98.3 | 0.041 | 0.47 |
+| 0.5 | 117.9 | 0.079 | 0.52 | 195.6 | 0.081 | 0.48 |
+| 0.625 | 260.9 | 0.174 | 0.67 | 550.5 | 0.229 | 0.81 |
+| 0.75 | 470.0 | 0.313 | 0.95 | 851.5 | 0.355 | 0.82 |
+| 0.875 | 589.8 | 0.393 | 0.96 | 1619.2 | 0.674 | 0.93 |
+| 1 | 746.7 | 0.497 | 1.00 | 1929.4 | 0.804 | 0.99 |
+
+- **The prediction holds at every rate.** In all 18 lineages the predicted m_eff is within 4.5% of the measured one
+  at every generation, and within 0.8% at generation 3,000. The level of a lineage is set by how fast its systematic
+  error falls, and the recursions give that for any schedule of the resolution.
+- **A faster resolution gives a faster lineage.** The efficiency at generation 3,000 rises with every step in gamma,
+  from 0.007 to 0.50 for f = 0.5 (the limit is f).
+- **The power law is only a trend here.** The exponent rises from 0.02 to 1.00 along gamma, but in steps, and it is
+  not monotone at f = 0.5 (0.65 at gamma = 0.375, 0.52 at gamma = 0.5). Bins are whole numbers on nested partitions,
+  so the systematic error falls in steps as bins are split, and over 3,000 generations a slow arm sees few of them.
+  The recursions reproduce the steps: their exponents over the same generations agree with the measured ones to
+  0.01. A clean exponent would need a model whose resolution is continuous.
+- **gamma = 1/2 gives a square-root law** (exponents 0.52 and 0.48), the form the language model follows.
+
 ## Cautions
 
 - The `grow` schedule is computed from the known target (the best resolution for a given number of real examples) and
