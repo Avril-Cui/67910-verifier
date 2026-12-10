@@ -348,7 +348,7 @@ The standard choice in knowledge distillation, a teacher evaluated without dropo
 
 \paragraph{Between two limits.} A learner that only averaged and never mitigate any absorption loss would follow \cref{prop:systematic}(i) with this $\alpha$ and saturate at $(1-\alpha)^{-1/\alpha}N=3.59N$. The language model tracks that curve within 3\% through generation 6, then rises above it, and passes $3.59N$ at generation 22 (\cref{fig:lm-causes}c). The model therefore does more than average: its risk in excess of the measured noise falls by 28\% over the first 20 generations. But this is far slower than a fit on all the data would manage, but that would require an archive of all historical data and more training budget. The current lineage ends between the two limits of \cref{sec:theory-absorption}. It absorbs part of what each batch carries about the unlearned structure, and loses the rest when the batch is discarded.
 
-\paragraph{The shortfall depends on capacity.} We repeated this lineage with models of 0.66M, 4.34M and 24.6M parameters, each measured on the learning curve of its own size (\cref{fig:lm-sizes} in \cref{app:lm}). The copy is exact at every size. By generation 15 the ESS has grown by a factor of $2.41$, $2.87$, $3.03$ and $3.19$, from the smallest model to the largest, and the gain per generation over the last three generations rises from $0.02$ to $0.12$ of the starting ESS. As in the histogram, a learner with more capacity loses less to absorption. But a 37-fold increase in parameters still leaves the lineage far below the factor $4.75$ of \cref{prop:schedule}.
+\paragraph{A likely link to capacity.} We think it likely that absorption loss is tied to the capacity of the model. Where the capacity is a number we can set, in a histogram and in a least-squares regression, a lineage of fixed capacity stops at a ceiling that rises with the capacity; in the language model, larger models gain more per generation but stay far below \cref{prop:schedule}. \Cref{app:capacity} gives the analysis and the three experiments.
 
 \section{Discussion}
 \label{sec:discussion}
@@ -743,7 +743,61 @@ The seed-3100 matched-mask learner was continued from generation 20 to 40 with n
   \end{tabular}
 \end{table}
 
-\paragraph{Model size.} \Cref{fig:lm-sizes} and \cref{tab:sizes} repeat the matched-mask growing anchor and its copy-only control for 15 generations with three other models: the same architecture with fewer or more layers and a different width, at a head width of 64. Data, $N$, $f$, the anchor schedule and the form of training are those of the main run. Each size has its own learning curve, its own $E^\star$, and a learning rate for the reference fits; the learner keeps one third of that rate, as in the main run. The rates of the two smaller models were not tuned. The curves of the 0.66M and 4.34M models have the nine sizes and three seeds of the main one; the curve of the 24.6M model has four sizes ($N$, $2N$, $4N$, $8N$) and one seed. A model's test loss is converted on the curve of its own size. Generation~0 is not exactly at $N$ on that curve (\cref{tab:sizes}), so we report every ESS relative to its value at generation~0. For the 24.6M model, generation~0 and the control lie just above the loss at $N$, where its curve starts; we convert them by extending the curve's first segment below $N$.
+\section{Absorption Loss and Capacity}
+\label{app:capacity}
+
+\Cref{sec:theory-absorption} attributes the gap between a lineage and $1+nf^2$ to the systematic error that the model's family leaves. If so, the gap should depend on how much of the target the model can hold, its capacity. This appendix states what the analysis predicts for a learner of a given capacity and tests it in three settings: two tractable models whose capacity is a number we set, where the prediction is checked with nothing fitted, and the language model at four sizes, where only the direction can be checked.
+
+\paragraph{What the analysis predicts.} Let a learner have capacity $k$: it estimates $k$ quantities, leaves a systematic error $B(k)$ that decreases with $k$, and its fit to $m$ real examples has noise $V(k)/m$, which increases with $k$. Its learning curve is that of the best capacity, $\mathcal R_{\mathrm{real}}(m)=\min_k\{B(k)+V(k)/m\}$. For a lineage that keeps $k$ fixed, \cref{prop:systematic}(i) with $V_0=V(k)/N$ gives
+\begin{equation}
+\label{eq:capacity}
+\mathcal R_n(k)=B(k)+\frac{V(k)}{N(1+nf^2)}.
+\end{equation}
+This is the risk of a capacity-$k$ fit to $N(1+nf^2)$ real examples. The lineage holds all the evidence that the exact-copy theory credits it with, but at a capacity that was chosen for one batch. Three consequences follow. (i)~Every fixed capacity has a ceiling, the $m$ at which $\mathcal R_{\mathrm{real}}(m)=B(k)$, and the ceiling rises with $k$. (ii)~A larger capacity starts lower, because one batch cannot pin down the extra quantities, and ends higher. (iii)~At generation $n$ the best fixed capacity is the one that is best for $N(1+nf^2)$ real examples, and a lineage at that capacity has $\meff=N(1+nf^2)$. Absorption loss is thus the cost of a capacity that does not follow the evidence. A single lineage that raises its capacity along this path also has to learn the quantities it adds, which the growing arms below test.
+
+\paragraph{Histogram: the number of bins.} The model is the histogram of \cref{app:tractable}, here with $N=4000$, $f=0.5$, bin counts that are powers of two, 200 generations and 300 runs (\cref{fig:histogram}). The capacity is the number of bins, $B(k)$ and $V(k)$ are known in closed form, and 32 bins are best for one batch. With 32 bins the lineage follows \eqref{eq:capacity} within 2\% at every generation and reaches $9.4N$ at generation 200, below its ceiling of $10.3N$, where $1+nf^2$ is $51$. With 256 bins it starts at $0.05N$, passes the 32-bin lineage at generation 108, and is at $20.3N$ and still rising at generation 200. With the number of bins that is best for $N(1+nf^2)$ examples, which grows from 32 to 128, the lineage stays within 3.1\% of $1+nf^2$ and reaches $51.7N$. At $f=0.2$ and $f=0.8$ the same two agreements are within 2.1\% and 3.0\%.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.8\textwidth]{fig_histogram.pdf}
+  \caption{Absorption loss in a histogram, for three choices of the number of bins ($N=4000$, $f=0.5$, mean of 300 runs). (a)~Effective sample size and (b)~efficiency $\eta_n=\meff/M_n$ over 200 generations. Dotted: $1+nf^2$; dashed: \eqref{eq:capacity} for 32 bins, with nothing fitted.}
+  \label{fig:histogram}
+\end{figure}
+
+\paragraph{Least squares: the number of features.} The second model has a capacity that can be any integer. The target is $y=\langle\theta^\star,x\rangle+\varepsilon$ with $x\sim\mathcal N(0,I_D)$, $D=4096$, $\varepsilon\sim\mathcal N(0,1)$ and $\theta^\star_j=0.205/j$. The learner fits the first $k$ features by least squares and predicts $y$ with a Gaussian of variance $s_k^2=1+B(k)$, where $B(k)=\sum_{j>k}(\theta^\star_j)^2$: the features it leaves out act as extra noise, so $s_k^2$ is the variance of a real example around the best model of capacity $k$. The risk is the excess test error $\|\theta-\theta^\star\|^2$, and the update is the average \eqref{eq:average} of the coefficients with $a_n=f/(1+nf^2)$, which is also the average of the predictions. A fit to $m$ real examples is unbiased with noise $s_k^2k/(m-k-1)$, so the learning curve, $\min_k\{B(k)+s_k^2k/(m-k-1)\}$, is known and is inverted exactly. Its exponent is $\alpha=0.50$, and 20 features are best for $N=10{,}000$ examples. The model meets \cref{as:local} up to corrections of order $k/N$: a fit is unbiased for the mixture of its batch, a synthetic example is as noisy as a real one, and a fit to the model's own samples returns the model plus noise. We run six fixed capacities from 5 to 160 and one that is best for $N(1+nf^2)$ examples, in which a coefficient that joins starts at zero, for 200 generations and 300 runs at $f=0.2$, $0.5$ and $0.8$ (\cref{fig:capacity,tab:capacity}). The Gram matrix of a batch is sampled directly as a Wishart matrix, which is exact for Gaussian features.
+
+All 21 lineages follow their prediction within 3.4\% at every generation and within 1.0\% at generation 200, which is the scatter of 300 runs. For a fixed capacity the prediction is \eqref{eq:capacity} with the noise $s_k^2k/(N-k-1)$ of a fit to one batch. The capacity that is best for one batch reaches $3.81N$ at generation 200; its ceiling is $3.96N$, and the formula of \cref{sec:theory-absorption}, $(1-\alpha)^{-1/\alpha}N$, gives $4N$. Each doubling of the capacity starts lower and ends higher: the lineages with 40, 80 and 160 features pass the one with 20 at generations 5, 12 and 29, and 160 features reach $49.6N$ at generation 200, 97\% of $1+nf^2$. The best fixed capacity is 20, 38, 74 and 144 features at generations 0, 10, 50 and 200, the capacities that are best for $N(1+nf^2)$ examples, and its ESS is within 1.5\% of $1+nf^2$. The growing capacity stays within 2.0\% of $1+nf^2$ at every generation for $f=0.5$ (2.4\% for $f=0.2$, 5.3\% for $f=0.8$). Its efficiency at generation 200 is $0.50$ for $f=0.5$ and $0.80$ for $f=0.8$, the limit $f$ of \cref{prop:schedule}.
+
+\begin{table}[h]
+  \caption{Least squares on the first $k$ features ($N=10{,}000$, $f=0.5$, mean of 300 runs): $\meff/N$ measured and, in brackets, predicted with nothing fitted. Last row: the ceiling of each fixed capacity.}
+  \label{tab:capacity}
+  \centering
+  \small
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{lcccccccc}
+    \toprule
+    Generation & $1+nf^2$ & $k=5$ & $k=10$ & $k=20$ & $k=40$ & $k=80$ & $k=160$ & Growing\\
+    \midrule
+    0 & 1 & 0.24 (0.24) & 0.65 (0.65) & 0.99 (1.00) & 0.63 (0.64) & 0.22 (0.22) & 0.06 (0.06) & 1.00 (1.00)\\
+    10 & 3.5 & 0.27 (0.27) & 0.90 (0.90) & 2.42 (2.41) & 3.45 (3.48) & 2.07 (2.07) & 0.68 (0.68) & 3.53 (3.54)\\
+    50 & 13.5 & 0.28 (0.28) & 0.99 (0.99) & 3.43 (3.44) & 9.34 (9.36) & 13.38 (13.33) & 7.61 (7.76) & 13.41 (13.53)\\
+    200 & 51 & 0.28 (0.28) & 1.02 (1.02) & 3.81 (3.81) & 13.38 (13.41) & 36.31 (36.20) & 49.60 (49.69) & 50.67 (50.72)\\
+    \midrule
+    Ceiling & & 0.28 & 1.03 & 3.96 & 15.5 & 61.5 & 245 & none\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.8\textwidth]{fig_capacity.pdf}
+  \caption{Absorption loss in least squares on the first $k$ features ($N=10{,}000$, $f=0.5$, mean of 300 runs). (a)~Effective sample size over 200 generations for six fixed capacities and for a capacity that grows with the evidence. Dashed: the prediction for each lineage, with nothing fitted; dotted: $1+nf^2$. (b)~Effective sample size against the capacity at four generations. Curves: \eqref{eq:capacity} for every capacity; points: the simulated capacities. The peak of each curve is the best capacity at that generation.}
+  \label{fig:capacity}
+\end{figure}
+
+\paragraph{Language model: the number of parameters.} In a transformer the capacity cannot be set directly, so we vary the number of parameters. We repeated the matched-mask lineage of \cref{sec:lm-warm} with models of 0.66M, 4.34M and 24.6M parameters, each measured on the learning curve of its own size (\cref{fig:lm-sizes,tab:sizes}). The copy is exact at every size. By generation 15 the ESS has grown by a factor of $2.41$, $2.87$, $3.03$ and $3.19$, from the smallest model to the largest, and the gain per generation over the last three generations rises from $0.02$ to $0.12$ of the starting ESS. A 37-fold increase in parameters still leaves the lineage far below the factor $4.75$ of \cref{prop:schedule}.
+
+The three other models have the same architecture as the main one with fewer or more layers and a different width, at a head width of 64, and each lineage and its copy-only control run for 15 generations. Data, $N$, $f$, the anchor schedule and the form of training are those of the main run. Each size has its own learning curve, its own $E^\star$, and a learning rate for the reference fits; the learner keeps one third of that rate, as in the main run. The rates of the two smaller models were not tuned. The curves of the 0.66M and 4.34M models have the nine sizes and three seeds of the main one; the curve of the 24.6M model has four sizes ($N$, $2N$, $4N$, $8N$) and one seed. A model's test loss is converted on the curve of its own size. Generation~0 is not exactly at $N$ on that curve (\cref{tab:sizes}), so we report every ESS relative to its value at generation~0. For the 24.6M model, generation~0 and the control lie just above the loss at $N$, where its curve starts; we convert them by extending the curve's first segment below $N$.
 
 The sizes agree within 7\% through generation 8 and separate afterwards: the gain per generation over generations 12 to 15 rises with every step in size. The controls stay within 0.4\% of an exact copy, so the differences are not copy loss. Three of the four sizes have one seed; the three seeds of the main model range from $2.99$ to $3.06$ at generation 15. A fifth model with 1.91M parameters, whose learning curve is uneven between $1.5N$ and $2N$, reaches $2.88$ and is not drawn.
 
@@ -773,6 +827,8 @@ The control of the 0.66M model needed one change. With matched masks the anchor'
   \caption{The warm-started growing anchor with matched masks at four model sizes, over 15 generations (TinyStories, $N=10{,}000$, $f=0.5$). (a)~Effective sample size of the learner and (b)~of its copy-only control, each converted on the learning curve of its own size and divided by its value at generation~0. Dotted: \cref{prop:schedule} in (a), an exact copy in (b). 8.55M: mean of 3 seeds (band: their range); the other sizes: seed 3100 (0.66M: 2 seeds through generation 8).}
   \label{fig:lm-sizes}
 \end{figure}
+
+\paragraph{Discussion.} In the two tractable models the claim is exact. The gap to $1+nf^2$ is the systematic error of the capacity, capacity beyond what one batch supports costs at first and pays later, and the gap closes when the capacity follows the evidence. The language model agrees in direction: with every step in size the lineage gains more. We still state the link to capacity as likely and not as established, for three reasons. First, three of the four sizes have one lineage, over 15 generations. Second, the comparison is weaker than in the tractable models. There, all capacities are measured on one learning curve, that of the best capacity. Here, each size is measured on its own curve, so \cref{fig:lm-sizes} shows how much each size gains over its own generation~0 and not which size is best. Third, the number of parameters need not be the capacity of the analysis, which is what a fit resolves. How a network is trained and regularized may matter as much as its size, and this may be why a 37-fold increase in parameters moves the lineage only part of the way to $1+nf^2$. The tractable models show what to look for in a model with excess capacity: a lower start and a higher end on a common learning curve. Measuring all sizes on one curve, over more generations and seeds, is the direct test.
 
 \section{Extended Related Work}
 \label{app:related}
