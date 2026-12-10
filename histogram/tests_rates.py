@@ -1,5 +1,4 @@
-"""The tests of histogram/rates.py, moved here with it. They ran as part of histogram/tests.py:
-put rates.py back in histogram/ and this class back in histogram/tests.py to run them."""
+"""The tests of histogram/rates.py: python3 -m unittest histogram.tests_rates"""
 import unittest
 
 import numpy as np

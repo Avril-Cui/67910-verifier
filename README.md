@@ -15,8 +15,8 @@ three causes: too little trust in the previous model, an imperfect copy of it, a
 | Folder | Contents | In the report |
 |---|---|---|
 | `gaussian/`, `logistic_regression/` | Trust and copy loss in models that contain the target | Section 7, Figures 2 and 4 |
-| `histogram/`, `regression/` | Absorption loss, with the capacity set by hand | Section 7, Appendix E, Figures 2, 6 and 7 |
-| `language_model/` | TinyStories transformer lineages | Section 8, Figures 3, 5 and 8 |
+| `histogram/`, `regression/` | Absorption loss, with the capacity set by hand | Section 7, Appendix E, Figures 2, 6, 7 and 8 |
+| `language_model/` | TinyStories transformer lineages | Section 8, Figures 3, 5 and 9 |
 | `reports/` | Saved summaries of the language-model runs | Tables 3 to 10 and 12 |
 | `figures/` | Scripts that draw the report's figures from saved results | |
 | `writeup/` | The report and the presentation | |

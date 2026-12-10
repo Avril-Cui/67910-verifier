@@ -62,8 +62,7 @@ batch-tuned fit smooths away. Averaging over generations then cancels the noise 
 
 ## How fast the resolution grows (`rates.py`)
 
-Not used in the final report: `rates.py`, `results/rates.json`, their tests, `figures/final_rates.py` and `fig_rates`
-are in `archive/` at the same paths. Put them back to run the commands below.
+Used in Appendix E of the final report (the growth-rate figure); the code and results are back in `histogram/`.
 
 ```bash
 python3 -m histogram.rates             # about an hour on one core -> histogram/results/rates.json
