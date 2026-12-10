@@ -11,7 +11,7 @@ Each model's loss is converted on the learning curve of its own size, and each l
 generation 0 (a generation 0 is not exactly at N on its curve: 0.95, 1.01, 1.00 and 0.97 N).
 Main model: mean of three seeds, band from the lowest to the highest seed; its control and the other sizes: seed 3100
 (the 0.66M learner: two seeds through generation 8). The 0.66M control is the run with null steps skipped
-(language_model/tinystory_v2/README.md, "The small model's control is not flat").
+(the report's appendix on model size explains why).
 The 24.6M learning curve starts at N, and that model's generation 0 and its control lie just above the loss at N.
 Those losses are converted by extending the curve's first segment (N to 2N, linear in log size) below N.
 Data, nothing is refitted: reports/tinystory_{small15,small15exact,size4m1,warmmatch,warmmatch2,warmmatch3,big}_summary.json

@@ -5,6 +5,9 @@ figure, a table or a number of the report. Every item keeps the path it had at t
 `archive/kde/` was `kde/` and `archive/reports/SUMMARY.md` was `reports/SUMMARY.md`. To run something again, move it
 back to that path; the last commit before the move is `d5c00f4`.
 
+The README of every folder is here too, at the folder's path: `archive/histogram/README.md` describes `histogram/`,
+`archive/language_model/tinystory_v2/README.md` the language-model runs, and so on. The repository root keeps one README.
+
 | Folder | What it is |
 |---|---|
 | `kde/` | The kernel-density family of the first study; the final report leaves it out |
