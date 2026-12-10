@@ -1,7 +1,8 @@
 """Logistic regression over 300 generations with the growing anchor, next to the three saved learners.
 
-  python3 -m logistic_regression.growing_simulate              # both cases, then the balanced calibration curve
-  python3 -m logistic_regression.growing_simulate balanced     # one case, no calibration
+  python3 -m logistic_regression.growing_simulate              # the balanced case, then its calibration curve
+  python3 -m logistic_regression.growing_simulate balanced     # one case, no calibration (the minority case
+                                                               # needs archive/logistic_regression/results/minority)
   python3 -m logistic_regression.growing_simulate --calibrate  # the balanced calibration curve only
 
 Re-simulates the saved test trajectories of results/<case>/ (same seeds, same constant lambda) for ROUNDS generations
@@ -110,7 +111,7 @@ def calibrate(case='balanced', reps=4000, workers=4):
 if __name__ == '__main__':
     arguments = [a for a in sys.argv[1:] if a != '--calibrate']
     if '--calibrate' not in sys.argv or arguments:
-        for case in (arguments or ('balanced', 'minority')):
+        for case in (arguments or ('balanced',)):
             run(case)
     if '--calibrate' in sys.argv or not arguments:
         calibrate()
