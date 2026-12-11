@@ -221,7 +221,8 @@ print("the same step anchored on the teacher's samples only:", np.round([1 / cop
       'copies', np.round([copy for _, _, copy in samples_steps], 2),
       'recursion from generation 0', np.round(with_copy_loss(samples_loss)[[k + 1 for k, _, _ in steps]], 2))
 lineage = np.diff(1 / controls['scratch'])
-print('copy loss of the control lineage at the same generations:', np.round(lineage[[k for k, _, _ in steps if k < 17]], 3))
+print('copy loss of the control lineage at the same generations:', np.round(lineage[[k for k, _, _ in steps]], 3),
+      'control at 16-20', np.round(controls['scratch'][16:], 3))
 one = [1 / ((1 - f / (1 + strength(k + 1))) ** 2 * (1 / teacher + 1 / copy - 1 / teacher) + (1 / (1 + strength(k + 1))) ** 2)
        for k, teacher, copy in steps]
 print('one step ahead from the learner\'s own model:', np.round(one, 2), 'measured', np.round(scratch[[k + 1 for k, _, _ in steps]], 2))
