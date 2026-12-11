@@ -1,6 +1,7 @@
 """Copy the finished generations of an earlier run into a newly planned run, so the new run continues from them.
 
-  python language_model/tinystory_v2/engaging/reuse.py SRC OUT [--variants NAME ...] [--allow-code-change]
+  python language_model/tinystory_v2/engaging/reuse.py SRC OUT [--variants NAME ...] [--baselines unregularized]
+                                                              [--allow-code-change]
 
 Run it after `experiment plan` (so OUT/config.json and OUT/code exist) and before `experiment submit`.
 For every seed the two runs share it copies SRC's generation 0 and, for each listed variant, the generations SRC has
@@ -8,6 +9,9 @@ finished (g01, g02, ... up to the first unfinished one, at most OUT's generation
 has a metrics.json is not retrained, so OUT trains from the next generation on. Existing targets are kept, so
 rerunning is safe. A mixed learner's data at generation n does not depend on the run's generation count.
 Without --variants only generation 0 is copied: new learners then start from the same model as SRC's learners.
+--baselines unregularized continues the learner with no anchor in the same way. It has no variant entry: every
+generation is a fit from random weights with strength 0 and the shared epochs and optimizer, and its batch at
+generation n does not depend on the run's generation count (fresh_reset's does, so it cannot be continued).
 Generation 0 is a fit on N real stories and does not depend on the fresh fraction, so a run that copies only
 generation 0 may use another fresh_fraction than SRC.
 
@@ -39,13 +43,13 @@ def read(path):
     return json.loads(Path(path).read_text())
 
 
-def reuse(src, out, names, allow_code_change=False):
+def reuse(src, out, names, allow_code_change=False, baselines=()):
     """Copy what can be reused from run `src` into planned run `out`; returns {task: last reused generation}."""
     a, b = read(src / 'config.json'), read(out / 'config.json')
     sys.path.insert(0, str(out / 'code'))      # OUT's frozen copy decides what OUT would train
     from language_model.tinystory_v2.common import optimizer_settings, variant_epochs, variant_strength
 
-    free = SHARED_EXCEPT | (set() if names else {'fresh_fraction'})   # generation 0 does not depend on f
+    free = SHARED_EXCEPT | (set() if names or baselines else {'fresh_fraction'})   # generation 0 does not depend on f
     differ = sorted(k for k in set(a) | set(b) if k not in free and a.get(k) != b.get(k))
     if differ:
         raise SystemExit(f'Shared settings differ from {src.name}: {differ}. Refusing to reuse its generations.')
@@ -121,6 +125,29 @@ def reuse(src, out, names, allow_code_change=False):
             reused[task] = last
             rest = f'will train g{last + 1:02d}-g{b["generations"]:02d}' if last < b['generations'] else 'nothing left to train'
             print(f'{task}: reused {"g01-g%02d" % last if last else "no generation"} from {src.name}; {rest}')
+    for name in baselines:
+        if name != 'unregularized':
+            raise SystemExit(f'Baseline {name} cannot be continued; only unregularized can.')
+        if any(name not in c.get('baselines', ('unregularized', 'fresh_reset')) for c in (a, b)):
+            raise SystemExit(f'Baseline {name} is not run by both configs.')
+        for seed in sorted(set(a['seeds']) & set(b['seeds'])):
+            task, last = f'{name}_s{seed}', 0
+            for g in range(1, min(a['generations'], b['generations']) + 1):
+                source = src / task / f'g{g:02d}'
+                if not all((source / f).exists() for f in ('metrics.json', 'model.pt')):
+                    break                                          # first unfinished generation: train from here
+                m = read(source / 'metrics.json')
+                wanted = dict(strength=0.0, epochs=b['epochs'], initialization='random', optimizer=optimizer_settings(b))
+                wrong = {k: (m[k], w) for k, w in wanted.items() if k in m and m[k] != w}
+                if wrong or 'epochs' not in m:
+                    raise SystemExit(f'{source}: recorded settings differ from what this run would train '
+                                     f'(recorded, wanted): {wrong or "epochs not recorded"}. Refusing to reuse.')
+                last = g
+            for g in range(1, last + 1):
+                copy(src / task / f'g{g:02d}', out / task / f'g{g:02d}')
+            reused[task] = last
+            rest = f'will train g{last + 1:02d}-g{b["generations"]:02d}' if last < b['generations'] else 'nothing left to train'
+            print(f'{task}: reused {"g01-g%02d" % last if last else "no generation"} from {src.name}; {rest}')
     (out / 'reuse.json').write_text(json.dumps(dict(source=str(src), reused_through_generation=reused,
                                                     training_code_changed=changed), indent=2) + '\n')
     return reused
@@ -131,9 +158,11 @@ def main():
     parser.add_argument('src', type=Path)
     parser.add_argument('out', type=Path)
     parser.add_argument('--variants', nargs='*', default=[])
+    parser.add_argument('--baselines', nargs='*', default=[])
     parser.add_argument('--allow-code-change', action='store_true')
     args = parser.parse_args()
-    reuse(args.src.expanduser().resolve(), args.out.expanduser().resolve(), args.variants, args.allow_code_change)
+    reuse(args.src.expanduser().resolve(), args.out.expanduser().resolve(), args.variants, args.allow_code_change,
+          args.baselines)
 
 
 if __name__ == '__main__':

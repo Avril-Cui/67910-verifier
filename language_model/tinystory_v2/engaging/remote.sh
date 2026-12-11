@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs on Engaging (called by from_mac.sh through ssh; also usable directly after logging in):
-#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|f20|f80|fractions|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|bigsweep|big|small15|small15exact|size2msweep|size2m|size4msweep|size4m|size2m1|size4m1|sizesweeps|sizes|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc|diversity|diagnose|ensemble|memory] [noreuse]
+#   bash -l ~/67910-verifier/language_model/tinystory_v2/engaging/remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|f20|f80|fractions|evalmode20|growing20|control20|fig4|noanchor20|sweeplow|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|bigsweep|big|small15|small15exact|size2msweep|size2m|size4msweep|size4m|size2m1|size4m1|sizesweeps|sizes|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc|diversity|diagnose|ensemble|memory] [noreuse]
 #   cancel RUN: cancel that run's queued and running jobs (finished generations and checkpoints are kept).
 #   resume RUN [after OTHER]: continue RUN from what it has saved, now or once OTHER's jobs have ended.
 #   launch RUN after OTHER: plan and submit RUN once OTHER's jobs have ended (a recursion run after its sweep).
@@ -195,6 +195,17 @@ case "${2:-predict}" in
               REUSE_FROM=ts2-growing-ctx2ep2-g12; REUSE_VARIANTS='klgrowctx2ep2'; REUSE_FLAGS='--allow-code-change' ;;
   control20)  CONFIG=language_model/tinystory_v2/config_scratch_control20.json; RUN=ts2-scratchcontrol-g20
               REUSE_FROM=ts2-scratch12-f50; REUSE_VARIANTS='distillctx2ep2' ;;
+  # The from-scratch learner with no anchor at 20 generations (the red line of the report's Fig. 3b). It continues the
+  # unregularized baseline of scratch12 (seeds 3100 and 3101) from its generation 12 and trains 13-20.
+  # --allow-code-change: run.py and model.py have gained options since scratch12 that this learner does not set.
+  # If reuse.py refuses, `launch noanchor20 noreuse` trains all 20 generations here.
+  noanchor20) CONFIG=language_model/tinystory_v2/config_noanchor20.json; RUN=ts2-noanchor-g20; PARALLEL=2
+              REUSE_FROM=ts2-scratch12-f50; REUSE_VARIANTS=''; REUSE_BASELINES='unregularized'
+              REUSE_FLAGS='--allow-code-change' ;;
+  # The learning curve below 2,500 stories: 1,250 and 1,875, and 2,500 again as a check against the main sweep, with
+  # the main sweep's settings and three seeds. The from-scratch copy-only control of Fig. 3a falls below 0.25 N after
+  # generation 17, where the main curve ends. Launch, then `status sweeplow` (writes curve.json), then fetch.
+  sweeplow)   CONFIG=language_model/tinystory_v2/config_sweep_low.json; RUN=ts2-sweep-low; STAGE=sweep ;;
   # Matched copy-only control (README: matched copy-only control). control20 copies its own lineage, which gets no
   # fresh data and degrades, so after the first generations its copy loss is not that of the anchored learner.
   # copystepKK runs ONE copy-only generation (the same variant, from scratch) whose teacher is generation KK of
@@ -336,7 +347,7 @@ case "${2:-predict}" in
              DATA_DIR=wikitext103-data-v1 ;;
   wikiwarm)  CONFIG=language_model/tinystory_v2/config_wikitext_warm.json; RUN=wt2-warmmatch-f50
              DATA_DIR=wikitext103-data-v1; SWEEP=wt2-sweep ;;
-  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, warm40, warm40s2, warm40s3, f20, f80, evalmode20, growing20, control20, fig4, warmtune, temperature, kltemp, contexts, epochs, oracles, smallsweep, small, bigsweep, big, small15, small15exact, size2msweep, size2m, size4msweep, size4m, size2m1, size4m1, batch0, batch6, batch, level_ref2, level_ref3, level_arch, level_six, level, fixes, level2_ref2, level2_six, level_fresh, levelmore, ewc, constlam, level_recipe, ewc_strong, level_ewc, wikisweep, wikiwarm" >&2; exit 2 ;;
+  *) echo "run must be one of: sweep, predict, long, growing, baselines, scratch12, warmmatch, warmmatch2, warmmatch3, warm40, warm40s2, warm40s3, f20, f80, evalmode20, growing20, control20, fig4, noanchor20, sweeplow, warmtune, temperature, kltemp, contexts, epochs, oracles, smallsweep, small, bigsweep, big, small15, small15exact, size2msweep, size2m, size4msweep, size4m, size2m1, size4m1, batch0, batch6, batch, level_ref2, level_ref3, level_arch, level_six, level, fixes, level2_ref2, level2_six, level_fresh, levelmore, ewc, constlam, level_recipe, ewc_strong, level_ewc, wikisweep, wikiwarm" >&2; exit 2 ;;
 esac
 STAGE="${STAGE:-recursion}"
 export TS_DATA="$HOME/orcd/pool/recursive-lm/${DATA_DIR:-tinystory-data-v1}"
@@ -464,7 +475,7 @@ PY
       elif [ -f "$HOME/orcd/pool/recursive-lm/$REUSE_FROM/config.json" ]; then
         echo ">>> Reusing the finished generations of $REUSE_FROM"
         python language_model/tinystory_v2/engaging/reuse.py "$HOME/orcd/pool/recursive-lm/$REUSE_FROM" "$OUT" \
-          --variants $REUSE_VARIANTS ${REUSE_FLAGS:-}
+          --variants $REUSE_VARIANTS ${REUSE_BASELINES:+--baselines $REUSE_BASELINES} ${REUSE_FLAGS:-}
       else
         echo "The run $REUSE_FROM is not in ~/orcd/pool/recursive-lm, so its generations cannot be continued." >&2
         echo "Nothing was submitted. To train every generation here instead: launch $2 noreuse" >&2
@@ -515,7 +526,7 @@ for folder in sorted(glob.glob(os.path.join(sys.argv[1], '*_s*'))):
 PY
     ;;
   *)
-    echo "usage: remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|f20|f80|fractions|evalmode20|growing20|control20|fig4|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|bigsweep|big|small15|small15exact|size2msweep|size2m|size4msweep|size4m|size2m1|size4m1|sizesweeps|sizes|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc] [noreuse | after OTHER]" >&2
+    echo "usage: remote.sh launch|status|cancel|resume [sweep|predict|long|growing|baselines|scratch12|warmmatch|warmmatch2|warmmatch3|warm40|warm40s2|warm40s3|warm40all|f20|f80|fractions|evalmode20|growing20|control20|fig4|noanchor20|sweeplow|warmtune|kltemp|contexts|epochs|oracles|smallsweep|small|bigsweep|big|small15|small15exact|size2msweep|size2m|size4msweep|size4m|size2m1|size4m1|sizesweeps|sizes|batch0|batch6|batch|level|fixes|levelmore|ewc|constlam|level_recipe|ewc_strong|level_ewc] [noreuse | after OTHER]" >&2
     exit 2
     ;;
 esac

@@ -11,15 +11,17 @@ stories, f = 0.5, growing anchor lambda_n = (1 + n f^2)/f - 1):
       synthetic stories, and the extra anchor contexts) with the cross-entropy switched off, so that the anchor is the
       only loss; the drop is the copy loss of the learner's own next generation;
   (b) the anchored learners over 20 generations: from scratch (2 seeds), warm start with the standard teacher (2 seeds)
-      and with matched masks (3 seeds, band: lowest to highest seed), and no anchor from scratch (2 seeds, 12
-      generations); dotted in the colour of the from-scratch learner: Lemma 5.1 of the paper driven by the matched
+      and with matched masks (3 seeds, band: lowest to highest seed), and no anchor from scratch (2 seeds; 12
+      generations, or 20 once reports/tinystory_noanchor20_summary.json has been fetched); dotted in the colour of the from-scratch learner: Lemma 5.1 of the paper driven by the matched
       copy loss of panel (a), interpolated between the measured generations, with nothing fitted; dashed: the ceiling
       of Proposition 5.4 for its mean over generations 2-4; dotted in the colour of the learner with no anchor: Proposition 5.2 with a = 1;
   (c) the matched-mask learner over 40 generations (seed 3100; band: the three seeds through generation 20) between
       the exact-copy theory 1 + n f^2 and the averaging-only learner [(1 - alpha) + alpha / (1 + n f^2)]^(-1/alpha)
-      with the learning-curve exponent alpha = 0.40, with the square-root form sqrt(1 + 2 n f^2).
+      with the learning-curve exponent alpha = 0.40 (the region between the two is shaded), with the square-root
+      form sqrt(1 + 2 n f^2).
 Past 4N (generation 29 on) the test loss is converted with the 6N and 8N fits of reports/tinystory_sweepx_curve.json,
-as in figures/final_lm_40.py. The copy loss of a copy-only step is the rise of N / m_eff from the teacher to the copy.
+as in figures/final_lm_40.py. Below 0.25N (the from-scratch control after generation 17) it is converted with the
+1,250- to 2,500-story fits of reports/tinystory_sweeplow_curve.json, when that file has been fetched. The copy loss of a copy-only step is the rise of N / m_eff from the teacher to the copy.
 Data, nothing is refitted: reports/tinystory_{scratch12,growing20,control20,evalmode20,warmmatch,warmmatch2,warmmatch3,
 warm40}_summary.json, reports/tinystory_copymix{00,01,03,05,08,11,15,19}_summary.json (the matched control),
 reports/tinystory_copystep{...}_summary.json (the same step anchored on the teacher's samples only; printed for the
@@ -45,7 +47,7 @@ plt.rcParams.update({    # the two-pager style (figures/two_pager.py)
     'grid.color': '#DAE1E8', 'grid.linewidth': .6, 'pdf.fonttype': 42, 'ps.fonttype': 42,
 })
 DEGRADATION, SATURATION, VANISHING, OTHER, INK = '#B5351B', '#C47F00', '#2F5FD0', '#6B7A8C', '#243447'
-f, ALPHA = 0.5, 0.40
+f, ALPHA, STORIES = 0.5, 0.40, 10000
 
 
 def method(run, name):
@@ -95,11 +97,23 @@ def ceiling(tau2):
     return 2 / (-tau2 + np.sqrt(tau2 ** 2 + 4 * tau2 / f ** 2))
 
 
-controls = {'scratch': sizes(method('control20', 'distillctx2ep2')), 'standard': sizes(method('evalmode20', 'wcp')),
+control = method('control20', 'distillctx2ep2')
+controls = {'scratch': sizes(control), 'standard': sizes(method('evalmode20', 'wcp')),
             'matched': sizes(method('warmmatch', 'wmcp'))}
+low = ROOT / 'reports' / 'tinystory_sweeplow_curve.json'
+if low.exists():
+    # The main learning curve ends at 2,500 stories (0.25 N), and the control falls below it. The low sweep (the main
+    # sweep's settings at 1,250, 1,875 and 2,500 stories) converts its test loss there, linearly in log m as above it.
+    curve = json.loads(low.read_text())
+    log_m, at_m = np.log(np.array(curve['sizes']) / STORIES), np.array(curve['test_nll'])
+    rising = np.argsort(at_m)
+    below = np.isnan(controls['scratch'])
+    controls['scratch'][below] = np.exp(np.interp(np.array(control['test_nll'])[below], at_m[rising], log_m[rising],
+                                                  right=np.nan))
 scratch, standard = sizes(method('growing20', 'klgrowctx2ep2')), sizes(method('evalmode20', 'wf_grow'))
 matched = np.array([sizes(method(r, 'wm_grow')) for r in ('warmmatch', 'warmmatch2', 'warmmatch3')])
-unanchored = sizes(method('scratch12', 'Mixed unregularized'))
+longer = (ROOT / 'reports' / 'tinystory_noanchor20_summary.json').exists()   # the same learner continued to 20
+unanchored = sizes(method('noanchor20' if longer else 'scratch12', 'Mixed unregularized'))
 loss, steps = matched_copy_loss()
 predicted = with_copy_loss(loss)
 early = float(loss[1:4].mean())                                    # generations 2-4
@@ -155,8 +169,11 @@ for _ in range(len(unanchored) - 1):
     refit.append(1 / ((1 - f) ** 2 / refit[-1] + 1))
 ax.plot(np.arange(len(refit)), refit, ':', color=DEGRADATION, lw=1.1, zorder=5)
 end(ax, 20, matched.mean(0)[-1]); end(ax, 20, standard[-1]); end(ax, 20, scratch[-1])
-ax.annotate(f'{unanchored[-1]:.2f}', (len(unanchored) - 1, unanchored[-1]), xytext=(len(unanchored) - .6, unanchored[-1] - .02),
-            va='center', fontsize=6.4, color=INK)
+if len(unanchored) > 20:                                           # at the right edge, below the from-scratch label
+    end(ax, 20, unanchored[20], lift=-.15)
+else:
+    ax.annotate(f'{unanchored[-1]:.2f}', (len(unanchored) - 1, unanchored[-1]),
+                xytext=(len(unanchored) - .6, unanchored[-1] - .02), va='center', fontsize=6.4, color=INK)
 ax.set(title='(b) Growing anchor', xlim=(0, 20), ylim=(0, 7.8))
 ax.set_yticks(range(0, 7, 2))
 ax.legend(loc='upper left', frameon=False, handlelength=1.4, borderaxespad=.1, labelspacing=.25)
@@ -169,6 +186,7 @@ averaging = ((1 - ALPHA) + ALPHA / (1 + x)) ** (-1 / ALPHA)
 ax.plot(n, 1 + x, ':', color=INK, lw=1.1, zorder=6, label=r'$1+nf^2$')
 ax.plot(n, averaging, ':', color=SATURATION, lw=1.1, zorder=5, label='Averaging only')
 ax.plot(n, np.sqrt(1 + 2 * x), '-.', color=INK, lw=.9, zorder=5, label=r'$\sqrt{1+2nf^2}$ (empirical)')
+ax.fill_between(n, averaging, 1 + x, color=OTHER, alpha=.13, lw=0, zorder=0)   # between the two limits of Section 5.4
 ax.fill_between(np.arange(21), matched.min(0), matched.max(0), color=VANISHING, alpha=.2, lw=0)
 ax.plot(n, forty, '-', color=VANISHING, lw=1.7, alpha=.9, zorder=4, label='Matched masks')
 end(ax, G, forty[-1])
