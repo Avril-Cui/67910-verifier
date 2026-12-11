@@ -135,16 +135,17 @@ Our contribution is a formal grading of model collapse into four levels on one s
   \centering
   \begin{tikzpicture}[
       font=\small, >=Stealth,
-      box/.style={draw, rounded corners=2pt, minimum height=0.65cm, minimum width=0.9cm, inner sep=3pt, align=center}]
-    \node[box] (pstar) at (0,1.0) {real data\\[-1pt]$P_\star$};
-    \node[box] (prev)  at (0,-1.0) {previous model\\[-1pt]$\widehat P_{n-1}$};
-    \node[box] (batch) at (3.6,0) {batch $D_n$\\[-1pt]{\scriptsize shuffled}\\[-3pt]{\scriptsize unlabelled}\\[-3pt]{\scriptsize discarded after the fit}};
-    \node[box, very thick] (next) at (6.2,0) {$\widehat P_n$};
-    \draw[->] (pstar.east) -- node[pos=0.45, anchor=south west, font=\scriptsize, inner sep=1pt] {$fN$ fresh} (batch.north west);
-    \draw[->] (prev.east) -- node[pos=0.45, anchor=north west, font=\scriptsize, inner sep=1pt] {$(1-f)N$ synthetic} (batch.south west);
-    \draw[->] (batch) -- node[above, font=\scriptsize] {fit} (next);
+      box/.style={draw, rounded corners=2pt, minimum height=0.75cm, inner sep=3pt, align=center}]
+    \node[box, minimum width=2.7cm] (syn)   at (0,0.55)  {$(1-f)N$ synthetic\\[-2pt]{\scriptsize written by $\widehat P_{n-1}$}};
+    \node[box, minimum width=2.7cm] (fresh) at (0,-0.55) {$fN$ fresh\\[-2pt]{\scriptsize real data from $P_\star$}};
+    \node[box] (fit) at (3.35,0) {train on the mix\\[-1pt]{\scriptsize unlabelled}\\[-3pt]{\scriptsize unverified}\\[-3pt]{\scriptsize discarded after the fit}};
+    \node[box, very thick] (next) at (6.0,0) {model $\widehat P_n$\\[-2pt]{\scriptsize generation $n$}};
+    \draw[->] (syn.east) -- (fit.west);
+    \draw[->] (fresh.east) -- (fit.west);
+    \draw[->] (fit) -- (next);
+    \draw[->, thick] (next.north) to[out=100, in=80, looseness=0.55] node[above, font=\scriptsize] {next generation, $n\to n+1$} (syn.north);
   \end{tikzpicture}
-  \caption{One generation of a lineage. The batch $D_n$ mixes $fN$ fresh real examples with $(1-f)N$ samples from the previous model, and is discarded after the fit. Only the model $\widehat P_n$ is passed on, so it is the lineage's only memory of earlier real data.}
+  \caption{One generation of a lineage. The batch mixes $(1-f)N$ samples written by the previous model $\widehat P_{n-1}$ with $fN$ fresh real examples drawn from the real distribution $P_\star$. The learner fits $\widehat P_n$ to this mix and then discards the batch. The arc shows that $\widehat P_n$ writes the synthetic share of the next batch. The learner keeps no archive of past data, has no labels marking which examples are synthetic, and has no verifier to filter them, so the model is the only carrier of real data from one generation to the next.}
   \label{fig:setup}
 \end{figure}
 
