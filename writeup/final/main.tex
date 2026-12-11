@@ -23,6 +23,9 @@
 % Blind review: \usepackage{icml2026}
 % Camera-ready:  \usepackage[accepted]{icml2026}
 \usepackage[preprint]{icml2026}
+\makeatletter  % the first-page notice: the code repository in place of ``Preprint. <date>.''
+\renewcommand{\Notice@String}{Code: \href{https://github.com/Avril-Cui/67910-verifier}{\texttt{github.com/Avril-Cui/67910-verifier}}}
+\makeatother
 
 \usepackage{amsmath}
 \usepackage{amssymb}
