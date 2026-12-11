@@ -212,48 +212,48 @@ The learner fits a parametric family $\{p_\theta\}$: the set of models it can re
 \end{equation}
 The weight $a_n$ is what the learner gives its new batch, so its \emph{trust} in its predecessor is $1-a_n$.
 
-We use the local quadratic model in \cref{as:local} (\cref{app:proofs}). The mixture fraction $f$ describes how the batch was generated; the learner need not observe it or know which examples are synthetic. Under the assumption, the batch fit is unbiased for the mixture, and its sampling noise is conditionally mean zero. The copy error is also mean zero and independent, so the cross terms vanish when we take expected quadratic risk. These conditions yield the following risk recursion.
+We use the local quadratic model in \cref{as:local} (\cref{app:proofs}). The mixture fraction $f$ describes how the batch was generated. The learner need not observe it or know which examples are synthetic. Under the assumption, the batch fit is unbiased for the mixture, and its sampling noise is conditionally mean zero. The copy error is also mean zero and independent, so the cross terms vanish when we take expected quadratic risk. These conditions yield the following risk recursion.
 
 \begin{lemma}[Risk recursion under an anchored update]
 \label{lem:spine}
-Under \cref{as:local}, the risk of generation $n$ is $\mathcal R_n=B+V_n$. Here $B$ is the excess risk of the best model in the family, $p_{\theta^\star}$, and $V_n=\tfrac12\E\|\theta_n-\theta^\star\|_H^2$ is its expected excess risk above $B$. It obeys
+Under \cref{as:local}, $\mathcal R_n=B+V_n$, where $B$ is the excess risk of the best model in the family, $p_{\theta^\star}$, and $V_n=\tfrac12\E\|\theta_n-\theta^\star\|_H^2$ is the expected excess risk above $B$. The recursion is
 \begin{equation}
 V_n=(1-fa_n)^2\bigl(V_{n-1}+\tau_n^2\bigr)+a_n^2\,V_0.
 \label{eq:spine}
 \end{equation}
-Here, $V_0$ is the sampling-noise risk of one batch fit to real data, and $\tau_n^2$ is the quadratic risk of the mean-zero copy error. The equation is exact under the local quadratic model; for a general learner, it is an approximation whose accuracy depends on how well that model describes training near $\theta^\star$.
+Here, $V_0$ is the sampling-noise risk of one batch fit to real data, and $\tau_n^2$ is the quadratic risk of the mean-zero copy error. The equation is exact under the local quadratic model. For a general learner, it is an approximation whose accuracy depends on how well that model describes training near $\theta^\star$.
 \end{lemma}
 The risk has two parts: $V_n$ is sampling and copy noise, while $B$ is the systematic error that remains even after averaging over training runs. 
 
 In \eqref{eq:spine}, $(1-fa_n)^2(V_{n-1}+\tau_n^2)$ is inherited noise and copy loss, while $a_n^2V_0$ is noise admitted by the new fit. Only the fresh fraction carries new information, so inherited error shrinks by $fa_n$. With exact copying, this is stochastic approximation with step size $a_n$: a constant step leaves a noise floor, while a decaying step removes it (\cref{sec:theory-trust}). Systematic error $B$ is outside this recursion.
 
-We now add the sources of error one at a time: sampling noise (\cref{sec:theory-trust}), copy loss (\cref{sec:theory-copy}), then systematic error (\cref{sec:theory-absorption}).
+We analyze sampling noise, copy loss, and systematic error in turn (\cref{sec:theory-trust,sec:theory-copy,sec:theory-absorption}).
 
 \subsection{Trust}
 \label{sec:theory-trust}
-We first suppose that sampling noise is the only source of error: the family contains $P_\star$, so $B=0$, and the copy is exact, so $\tau_n=0$. Then $\mathcal R_n=V_n$ and $\meff(n)=NV_0/V_n$. Thus, the level of a lineage is decided by how its trust changes over generations.
+First consider a realizable family ($B=0$) and exact copying ($\tau_n=0$), so sampling noise is the only error. Then $\mathcal R_n=V_n$ and $\meff(n)=NV_0/V_n$. The trust schedule determines how this noise accumulates.
 
 \begin{proposition}[Constant trust]
 \label{prop:constant}
 For a constant weight $a_n=a\in(0,1]$, $\meff(n)\to Nf(2-fa)/a$. The lineage \satu{saturates} for every $a$, and \degr{degrades} if $a>2f/(1+f^2)$.
 \end{proposition}
-A learner that refits its batch ($a=1$) has the limit $Nf(2-f)<N$: the lineage ends below generation~0, because every generation takes in a full batch of noise, part of it from synthetic examples that carry no new information. This is the statistical approximation error of \citet{shumailov2024collapse}: sampling noise that compounds from one generation to the next. More trust prevents the degradation, but no constant trust escapes saturation, as it gives the inherited model a fixed weight, while the evidence behind that model keeps growing.
+Refitting each batch ($a=1$) gives the limit $Nf(2-f)<N$: sampling noise compounds, matching the statistical approximation error described by \citet{shumailov2024collapse}. More trust prevents degradation, but any constant trust still saturates because the inherited model's evidence keeps growing while its weight stays fixed.
 
 \begin{proposition}[Growing trust]
 \label{prop:schedule}
 The schedule $a_n=f/(1+nf^2)$ minimizes $\mathcal R_n$ at every $n$ over all schedules and gives $\mathcal R_n=V_0/(1+nf^2)$. Hence, $\meff(n)=N(1+nf^2)$ and $\eta_n=(1+nf^2)/(1+nf)\to f>0$: the lineage shows \noco{no collapse}.
 \end{proposition}
-Trust has to grow in step with the evidence behind the inherited model, so the weight on the batch decays as $a_n\approx1/(fn)$, the Robbins--Monro rate. The limit is $f$ rather than $1$, and this is the price of unlabelled synthetic data in the batch. Without labels, each generation's $fN$ fresh examples add only $f^2N$ effective ones. The learner need not know $f$: any $a_n\approx1/(cn)$ with $0<c<2f$ also shows no collapse (\cref{app:proofs}).
+The optimal batch weight decays as $a_n\approx1/(fn)$, the Robbins--Monro rate. Efficiency tends to $f$. Unlabelled synthetic examples dilute the information in each batch, so its $fN$ fresh examples add only $f^2N$ effective examples. The learner need not know $f$. Any $a_n\approx1/(cn)$ with $0<c<2f$ also avoids collapse (\cref{app:proofs}).
 
 \subsection{Copy loss}
 \label{sec:theory-copy}
-Previously, we assumed that the new model faithfully inherits what its predecessor knew. In practice, it often cannot. Successive generations of a model usually differ in architecture or size, so weights cannot be carried over, and what the predecessor knew passes only through its outputs, by training the new model to reproduce them \citep{hinton2015distilling}. However, a neural network trained from scratch can fail to reproduce its predecessor even when given no new data. We call this failure \emph{copy loss}. In \eqref{eq:spine}, it is the term $\tau_n^2$, added to the inherited noise before the update. It applies to everything the new model inherits, whether that arrives through the anchor or through the synthetic examples, because the model has to learn both. As trust grows, $a_n\to0$, and the copy error is carried forward almost in full. We still keep $B=0$.
+We now allow imperfect inheritance. When generations differ in architecture or size, the predecessor's knowledge must pass through its outputs, and a student trained from scratch may fail to reproduce it \citep{hinton2015distilling}. We call this error \emph{copy loss}. In \eqref{eq:spine}, it is $\tau_n^2$. It affects knowledge passed through both the anchor and synthetic examples. As $a_n\to0$, copy error is carried forward almost in full. We continue to assume $B=0$ to isolate this effect.
 
 \begin{proposition}[Ceiling under copy loss]
 \label{prop:inexact}
 (i)~If $\tau_n^2\ge\tau^2>0$ for all $n$, the lineage \satu{saturates} under every schedule, and \degr{degrades} under every schedule if $\tau^2>f^2V_0/(1-f^2)$; for small $\tau$, its ESS is $O(Nf\sqrt{V_0}/\tau)$. (ii)~If $\tau_n^2=O(n^{-2})$, the schedule of \cref{prop:schedule} still shows \noco{no collapse}.
 \end{proposition}
-No schedule compensates for a persistent copy loss. Under a constant copy loss, the best schedule raises its trust at first and then holds it level. A schedule whose trust keeps growing does worse, as it relies ever more on a copy that adds the same error every generation, so these errors accumulate and the lineage eventually degrades. Therefore, for a lineage to show \noco{no collapse}, the copy has to be exact or become more faithful over time, the analogue of summable errors in inexact proximal methods \citep{rockafellar1976monotone,schmidt2011inexact}.
+No schedule compensates for persistent copy loss. With constant loss, the best schedule eventually holds trust fixed. Continually increasing trust instead accumulates copy error and can cause degradation. Thus, no collapse requires an exact copy or copy error that decays sufficiently fast, analogous to summable errors in inexact proximal methods \citep{rockafellar1976monotone,schmidt2011inexact}.
 
 \subsection{Absorption loss}
 \label{sec:theory-absorption}
@@ -261,11 +261,11 @@ So far, we assumed that the family contains $P_\star$, so $B=0$ and all error is
 
 \begin{proposition}[Systematic error]
 \label{prop:systematic}
-Let the family be fixed, with $B>0$, and let $\tau_n=0$. Then, $B$ is the same for every schedule, and $V_n$ follows the same recursion as in \cref{sec:theory-trust}. Hence, (i)~the schedule of \cref{prop:schedule} still minimizes $\mathcal R_n$ at every $n$ and gives $\mathcal R_n=B+V_0/(1+nf^2)$; (ii)~under it, each update removes the share $fa_n$ of the current noise and nothing else: $\mathcal R_{n-1}-\mathcal R_n=fa_n\,V_{n-1}$.
+Let the family be fixed, with $B>0$, and let $\tau_n=0$. Then $B$ is the same for every schedule, and $V_n$ follows the recursion in \cref{sec:theory-trust}. (i)~The schedule of \cref{prop:schedule} still minimizes $\mathcal R_n$ at every $n$, giving $\mathcal R_n=B+V_0/(1+nf^2)$. (ii)~Under this schedule, each update removes the share $fa_n$ of the current noise: $\mathcal R_{n-1}-\mathcal R_n=fa_n\,V_{n-1}$.
 \end{proposition}
-With growing trust and an exact copy, the update removes sampling noise. Under a fixed family, it cannot remove the family's systematic error: every fit is constrained to the same family, and discarded batches cannot be pooled to refit a richer model. This fixed-family case is captured by Proposition~\ref{prop:systematic}. To describe changing capacity, we separately consider a sequence of families with systematic errors $B_n$. If each batch alone provides too little evidence to resolve new structure, then that evidence is lost when the batch is discarded; the lineage's $B_n$ can shrink more slowly than it would if all real data were pooled. We call this loss of progress \emph{absorption loss}; $B_n$ is the residual systematic error it leaves. The rate at which $B_n$ shrinks determines whether the lineage saturates, has vanishing efficiency, or avoids collapse.
+With growing trust and exact copying, the update removes sampling noise but cannot remove systematic error within a fixed family. For growing capacity, let $B_n$ denote the best achievable risk at generation $n$. Fresh real examples provide evidence about structure missing from the current model. If one batch is insufficient to learn that structure, discarding it prevents evidence from accumulating across generations. We call this loss of progress \emph{absorption loss}. It makes $B_n$ shrink more slowly than under pooled training, and its rate determines whether the lineage saturates, loses efficiency, or avoids collapse.
 
-How much of a model's error is systematic can be read from its learning curve. If the curve is a power law, $\mathcal R_{\mathrm{real}}(m)=\mathcal R_0\,(m/N)^{-\alpha}$, and every fit resolves as much of the target as minimizes its risk, then the exponent $\alpha$ is the share of the error that is noise (\cref{lem:share} in \cref{app:proofs}): $\alpha=1$ when all of it is, and less when a fit is also limited by what it has not resolved. For a model fit on all $M_n$ real examples, the risk falls as $n^{-\alpha}$ and the noise stays the same share $\alpha$ of it, so its systematic error also shrinks as $n^{-\alpha}$. Whether a lineage collapses depends on whether its own systematic error keeps up. Write $B_n$ for the systematic error of the family that generation $n$ works in.
+For a power-law learning curve, $\mathcal R_{\mathrm{real}}(m)=\mathcal R_0(m/N)^{-\alpha}$, the exponent $\alpha$ is the noise share when each fit chooses its capacity to minimize risk (\cref{lem:share} in \cref{app:proofs}). Thus $\alpha=1$ when all error is noise and $\alpha<1$ when limited capacity also contributes systematic error. A pooled fit's systematic error then shrinks at rate $n^{-\alpha}$. The lineage avoids vanishing efficiency only if its own risk keeps pace.
 
 \begin{corollary}[The level is set by the systematic error]
 \label{cor:levels}
