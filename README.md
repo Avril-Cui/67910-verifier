@@ -24,3 +24,6 @@ three causes: too little trust in the previous model, an imperfect copy of it, a
 | `_shared/` | Helpers for the Gaussian and logistic code | |
 | `archive/` | Code and results that the report does not use | |
 
+## License
+
+The code in this repository is released under the [MIT License](LICENSE). The report and the presentation in `writeup/` (text and figures) are © 2026 Avril Cui and Joy Zhuo, all rights reserved.
