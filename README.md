@@ -8,7 +8,7 @@ three causes: too little trust in the previous model, an imperfect copy of it, a
 
 - Report: [`writeup/final/main.pdf`](writeup/final/main.pdf)
 - Slides: [`writeup/presentation/slides.pdf`](writeup/presentation/slides.pdf)
-- Notebook: [`notebooks/tractable_causes.ipynb`](notebooks/tractable_causes.ipynb), the three causes in tractable models
+- Notebook: [`notebooks/tractable_causes.ipynb`](notebooks/tractable_causes.ipynb), the three causes in tractable models, and the histogram growth rates
 
 ## Layout
 
